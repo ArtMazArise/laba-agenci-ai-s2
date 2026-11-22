@@ -24,13 +24,13 @@ Lokalnie po edycji odśwież stronę; w razie potrzeby uruchom ponownie `npm run
 
 ## Wyszukiwanie i źródła
 
-W zainstalowanym AI SDK 6 używamy `stepCountIs(5)` (nie ma eksportu `isStepCount`). Zachowujemy opcję `system`, właściwą dla tej wersji, i istniejący structured output. Implementację sprawdzono w `node_modules/ai/docs/03-ai-sdk-core/15-tools-and-tool-calling.mdx`, `09-troubleshooting/14-tool-calling-with-structured-outputs.mdx`, `04-ai-sdk-ui/02-chatbot.mdx` oraz typach providera.
+W zainstalowanym AI SDK 7 używamy `isStepCount(5)`, opcji `instructions` i istniejącego structured output. Strumień UI tworzy `toUIMessageStream({ stream: result.stream, sendSources: true })`. Implementację sprawdzono w `node_modules/ai/docs/03-ai-sdk-core/15-tools-and-tool-calling.mdx`, `09-troubleshooting/14-tool-calling-with-structured-outputs.mdx`, `04-ai-sdk-ui/02-chatbot.mdx` oraz typach providera.
 
 OpenRouter otrzymuje `openrouter.tools.webSearch({ maxResults: 3, engine: "native" })`. Bezpośrednie Gemini, używające osobnego klucza Google, otrzymuje `google.tools.googleSearch({})` pod nazwą `google_search`. Nie zmieniono modeli ani kluczy. Wyszukiwanie odbywa się tylko wtedy, gdy wywoła je model; treść stron nie może zmieniać instrukcji firmy. Dotychczasowy zakaz pytań o jedzenie nadal obowiązuje.
 
 Źródła są przekazywane przez `toUIMessageStream({ sendSources: true })`. W structured output przesyłane są źródła i podgląd szkicu, a gotowy JSON dopiero po walidacji. Pod odpowiedzią widać tytuły, linki i „pobrano” z czasem odebrania źródła na serwerze, wyświetlanym w strefie Europe/Warsaw. To nie data publikacji artykułu. Linki są ograniczone do HTTP/HTTPS, duplikaty pomijane. Źródła nie są dopisywane do czteropolowego JSON i nie są wymyślane przy braku wyników.
 
-Zgodnie z dokumentacją OpenRouter natywna wyszukiwarka może ignorować limit maxResults; aplikacja przekazuje wartość 3, ale pokazuje wszystkie faktycznie otrzymane źródła. `stepCountIs(5)` ogranicza kroki AI SDK, a nie wewnętrzne operacje serwerowego narzędzia. [Dokumentacja narzędzia OpenRouter](https://openrouter.ai/docs/guides/features/server-tools/web-search).
+Zgodnie z dokumentacją OpenRouter natywna wyszukiwarka może ignorować limit maxResults; aplikacja przekazuje wartość 3, ale pokazuje wszystkie faktycznie otrzymane źródła. `isStepCount(5)` ogranicza kroki AI SDK, a nie wewnętrzne operacje serwerowego narzędzia. [Dokumentacja narzędzia OpenRouter](https://openrouter.ai/docs/guides/features/server-tools/web-search).
 
 Test w przeglądarce: zapytaj „Jakie są najnowsze wiadomości o misjach NASA? Użyj wyszukiwania i podaj źródła.” Sprawdź klikalne tytuły i datę odbioru. Jeśli skonfigurowany model nie obsługuje natywnego wyszukiwania lub jego połączenia z JSON Schema, aplikacja pokazuje błąd; nie zmienia modelu ani nie przechodzi samodzielnie na inny silnik. Pierwszy rzeczywisty test uruchamia użytkownik. Testy automatyczne używają tylko lokalnych odpowiedzi HTTP/SDK.
 
@@ -98,7 +98,7 @@ Porównanie kursów ma teraz stały opis wyliczony przez kod z udanego wyniku NB
 
 Każda nowa odpowiedź strumieniowa może zawierać osobne `data-timing`, niezależne od czteropolowego wyniku modelu. W zwykłym czacie rozwijane „Czasy (JSON)” pokazuje `{ "timing": ... }` i ma własny przycisk kopii. „Kopiuj z JSON”, kopie czatu i całości z JSON dopisują diagnostykę osobno; zwykłe kopie i przycisk kopiujący sam wynik JSON zachowują dotychczasową zawartość. Analiza nie wyświetla surowego JSON.
 
-Pomiary pochodzą z monotonicznego zegara serwera i callbacków zainstalowanego SDK: `experimental_onStepStart`, `onStepFinish`, `experimental_onToolCallStart`, `experimental_onToolCallFinish`. Nie zawierają promptów, argumentów, wyników narzędzi, kluczy ani surowych błędów dostawcy. Są ignorowane przy przekazywaniu historii do modelu.
+Pomiary pochodzą z monotonicznego zegara serwera i callbacków zainstalowanego SDK: `onStepStart`, `onStepEnd`, `onToolExecutionStart`, `onToolExecutionEnd`. Nie zawierają promptów, argumentów, wyników narzędzi, kluczy ani surowych błędów dostawcy. Są ignorowane przy przekazywaniu historii do modelu.
 
 - `totalMs`: czas po stronie serwera od wejścia do endpointu do zapisu diagnostyki. Nie obejmuje transportu odpowiedzi do przeglądarki, dlatego różni się od czasu obok nazwy AI.
 - `modelBeforeToolMs`: etapy SDK do pierwszego wykonanego narzędzia, po odjęciu czasu wykonywania funkcji. Bez narzędzi cały czas modelu jest tutaj.
@@ -211,7 +211,7 @@ Od v03.44 czat oraz analiza korzystają z `POST /api/agent`. Sprawdzenie sesji p
 
 Zachowane przejściowo `/api/chat` i `/api/image` umożliwiają powrót i ręczny Generator. Nie usuwamy ich przed sprawdzeniem nowej ścieżki na rzeczywistym modelu. `/api/image` jest też współdzielonym wykonawcą narzędzia (wywołanie funkcji na serwerze, bez żądania sieciowego do własnej aplikacji).
 
-SDK 6: API zweryfikowane w `node_modules/ai/docs/03-ai-sdk-core/15-tools-and-tool-calling.mdx`, `10-generating-structured-data.mdx`, typach `@ai-sdk/provider-utils` i dokumentacji providera Google. W tej wersji obowiązują `system`, `stepCountIs(5)`, `tool({ inputSchema, execute, toModelOutput })`.
+SDK 7: API zweryfikowane w `node_modules/ai/docs/03-ai-sdk-core/15-tools-and-tool-calling.mdx`, `10-generating-structured-data.mdx`, typach `@ai-sdk/provider-utils` i dokumentacji providera Google. W tej wersji obowiązują `instructions`, `isStepCount(5)`, `tool({ inputSchema, execute, toModelOutput })`.
 
 Sprawdzenia lokalne: `tests/agent-route.test.mjs` uruchamia prawdziwy SDK i providerów z lokalnymi atrapami HTTP. Obejmuje sesję, dwa narzędzia i obraz, brak base64 w kontynuacji modelu, limit kroków, wynik analizy dla obu providerów, cztery błędne schematy, odmowę, ucięcie i błędy dostawcy. Nie wykonuje zapytań do modeli ani do publicznego internetu.
 
@@ -302,3 +302,10 @@ Powitania, pytania o rolę (np. „Co tu robisz?”) oraz zwykła godzina/data z
 Prosty czat ma limit SDK 20 sekund, pozostałe zadania 55 sekund. Przekroczenie kończy się błędem `CHAT_TIMEOUT`, czytelnym komunikatem i możliwością ręcznego ponowienia. Timeout jest sprawdzony na atrapach zarówno przy braku nagłówków, jak i otwartym pustym streamie. Nie udajemy odpowiedzi ani nie zatwierdzamy częściowego wyniku. Proste zapytanie nie jest automatycznie ponawiane także przy HTTP 429. Żądania nadal sprawdzają sesję przed modelem; nie zmieniamy modelu ani klucza.
 
 Diagnostyka `requestPolicy` pokazuje profil, limit, użycie structured output i listę dostępnych narzędzi. Testy porównują rzeczywiste payloady providera Google w trzech wariantach: zwykły tekst bez tools/schema, tools + JSON Schema, poprawiony prosty czat (JSON Schema bez tools). To test protokołu na atrapach, nie pomiar szybkości prawdziwego Gemini. Rzeczywisty test wykonuje użytkownik w przeglądarce.
+
+
+## Jawne użycie internetu
+
+Pod odpowiedzią i w kopiach widać „Internet / zewnętrzne API” z konkretną usługą: API NBP, API Open-Meteo, API Nager.Holidays, wyszukiwarka Google albo wyszukiwarka OpenRouter (native). Zdarzenia są niezależne od flagi ukrywania nazw narzędzi. Publiczne API są rejestrowane w momencie rzeczywistego fetch (także nieudanej próby); same błędne parametry lub prośba o miasto bez pobrania danych nie oznaczają użycia internetu. Lokalny zegar i przeliczenia stref nie są pobieraniem danych z sieci. Źródła i daty pobrania pozostają przy odpowiedzi; przy nieudanym wyszukiwaniu nie udajemy potwierdzonego źródła. Identyfikatory usług są walidowane, bez wyświetlania kluczy ani adresów z parametrami lokalizacji.
+
+Migracja v04.00: AI SDK 7, @ai-sdk/react 4, @ai-sdk/google 4, OpenRouter provider 3 i Zod 4. Wymagany Node.js >=22 (ESM). API sprawdzono w `node_modules/ai/docs/08-migration-guides/23-migration-guide-7-0.mdx` i typach zainstalowanych bibliotek. OpenRouter imageModel używa teraz `/images`; identyfikator modelu odczytujemy z odpowiedzi HTTP, bez zastępowania go nazwą z konfiguracji. Lockfile pozostaje w repozytorium.

@@ -2,7 +2,17 @@
 export function captureModelFetch(fetcher: typeof fetch, report: (model: string) => void): typeof fetch {
   return async (input, init) => {
     const response = await fetcher(input, init);
-    if (!response.ok || !response.body || !response.headers.get("content-type")?.includes("text/event-stream")) return response;
+    if (!response.ok || !response.body) return response;
+    if (!response.headers.get("content-type")?.includes("text/event-stream")) {
+      if (response.headers.get("content-type")?.includes("application/json")) {
+        try {
+          const data = await response.clone().json();
+          const model = data.model ?? data.modelVersion;
+          if (typeof model === "string" && /^[A-Za-z0-9][A-Za-z0-9._/:@-]{0,199}$/.test(model)) report(model);
+        } catch { /* Nie zastępuj błędu providera ani nazwy brakiem z konfiguracji. */ }
+      }
+      return response;
+    }
     const decoder = new TextDecoder();
     let buffer = "", data: string[] = [];
     const line = (value: string) => {

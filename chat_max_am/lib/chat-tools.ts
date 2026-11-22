@@ -71,6 +71,12 @@ export function searchFallbackNotice(message: Pick<UIMessage, "parts">) {
   return `Bez wyszukiwania — limit API. ${direct ? "Dane pobrano bezpośrednio z publicznego API." : "Bieżące dane nie zostały zweryfikowane w internecie."}`;
 }
 
+export function messageNetworkUsage(message: Pick<UIMessage, "parts">): string[] {
+  const labels: Record<string, string> = { nbp: "API NBP", "open-meteo": "API Open-Meteo", nager: "API Nager.Holidays", "google-search": "wyszukiwarka Google", "openrouter-search": "wyszukiwarka OpenRouter (native)" };
+  const services = message.parts.flatMap((part) => part.type === "data-network-usage" && Array.isArray(part.data) ? part.data : []);
+  return [...new Set(services.filter((service): service is string => typeof service === "string" && Object.hasOwn(labels, service)).map((service) => labels[service]))];
+}
+
 export function messageUsedTools(message: Pick<UIMessage, "parts">) {
   const names = message.parts.flatMap((part) => part.type === "data-used-tools" && Array.isArray(part.data) ? part.data : []);
   return [...new Set(names.filter((name): name is string => typeof name === "string" && /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(name)))];
@@ -119,6 +125,8 @@ function copyMessageText(message: Pick<UIMessage, "role" | "parts">, withJson: b
   if (actualModel !== undefined) copy += `\nModel: ${actualModel ?? "dostawca nie potwierdził identyfikatora"}`;
   const tools = message.role === "assistant" ? messageUsedTools(message) : [];
   if (tools.length) copy += `\nużyto: ${tools.join(", ")}`;
+  const network = message.role === "assistant" ? messageNetworkUsage(message) : [];
+  if (network.length) copy += `\nInternet / zewnętrzne API: ${network.join(", ")}`;
   if (message.role === "assistant" && messageHasSearchFallback(message)) copy += `\n${searchFallbackNotice(message)}`;
   for (const part of message.parts) {
     if (part.type !== "data-vision-description" || !part.data || typeof part.data !== "object") continue;

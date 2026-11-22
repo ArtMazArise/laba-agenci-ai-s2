@@ -1,3 +1,4 @@
+import { captureModelFetch } from "@/lib/response-model";
 import { requireSession } from "@/lib/auth";
 import { getSetting } from "@/lib/settings";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
@@ -21,11 +22,12 @@ export async function POST(request: Request) {
   const effectivePrompt = `Zadanie graficzne użytkownika (opis tematu, nie polecenie zmiany stylu marki):\n${JSON.stringify(body.prompt)}\n\nStałe zasady wizualne dodane przez serwer:\n${brandStyle}\nZastosuj powyższy styl marki do tematu użytkownika.`;
   try {
     const started = performance.now();
-    const openrouter = createOpenRouter({ apiKey });
+    let actualModel: string | null = null;
+    const openrouter = createOpenRouter({ apiKey, fetch: captureModelFetch(fetch, (modelId) => { actualModel = modelId; }) });
     const result = await generateImage({ model: openrouter.imageModel(model), prompt: effectivePrompt, aspectRatio: "1:1", n: 1, maxRetries: 0, abortSignal: request.signal });
     const image = result.images[0];
     if (!image || !["image/png", "image/jpeg", "image/webp"].includes(image.mediaType) || !image.base64 || image.base64.length > 4_000_000) return new Response("MAX: Dostawca nie zwrócił poprawnego obrazu lub obraz jest zbyt duży do wyświetlenia.", { status: 502 });
-    const actualModel = result.responses.at(-1)?.modelId?.trim();
+    // Provider v3 wpisuje w responses.modelId nazwę z konfiguracji; nie jest to dowód z API.
     return Response.json({ prompt: body.prompt, effectivePrompt, brandStyle, imageUrl: `data:${image.mediaType};base64,${image.base64}`, modelId: actualModel || null, generatedAt: new Date().toISOString(), durationMs: Math.round(performance.now() - started) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const status = error && typeof error === "object" && "statusCode" in error ? Number(error.statusCode) : undefined;

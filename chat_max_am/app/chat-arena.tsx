@@ -16,7 +16,7 @@ import imagePrompts from "../config/image-prompts.json";
 import SaveImageButton from "./save-image-button";
 import CopyButton from "./copy-button";
 import { submitOnEnter } from "@/lib/form-submit";
-import { assistantPresentation, broadcastMessage, formatCombinedConversation, formatConversation, formatMessage, messageText, clientMessageText, messageResult, retryLastChatRequest, analyzeClientMessage, formatResponseTime, messageSources, formatSourceDate, messageHasSearchFallback, messageUsedTools, searchFallbackNotice, messageTiming, messageRequest, messageResponseModel, sendWithWeatherLocation, completeWeatherQuestion, messageImageUrls, formatMessageHtml, calendarDetailsText } from "@/lib/chat-tools";
+import { assistantPresentation, broadcastMessage, formatCombinedConversation, formatConversation, formatMessage, messageText, clientMessageText, messageResult, retryLastChatRequest, analyzeClientMessage, formatResponseTime, messageSources, formatSourceDate, messageHasSearchFallback, messageUsedTools, messageNetworkUsage, searchFallbackNotice, messageTiming, messageRequest, messageResponseModel, sendWithWeatherLocation, completeWeatherQuestion, messageImageUrls, formatMessageHtml, calendarDetailsText } from "@/lib/chat-tools";
 
 const authenticatedFetch: typeof fetch = async (input, init) => {
   const response = await fetch(input, init);
@@ -133,12 +133,13 @@ function PanelHeading({ title, modelName, chat, responseTime, children }: {
 
 function ToolBadges({ message }: { message: UIMessage }) {
   const labels: Record<string, string> = { web_search: "🔎 wyszukiwanie", google_search: "🔎 wyszukiwanie", generujObraz: "🎨 generujObraz", generujKalendarz: "🗓 generujKalendarz", pogodaKalendarzaOpenMeteo: "🌦 pogodaKalendarzaOpenMeteo", pogodaOpenMeteo: "🌦 pogodaOpenMeteo", kursWalutyNBP: "💱 kursWalutyNBP", aktualnyCzas: "🕒 aktualnyCzas", dniWolnePL: "📅 dniWolnePL", przeliczStrefyCzasowe: "🌍 przeliczStrefyCzasowe" };
-  return <div className="tool-badges">{messageUsedTools(message).map((name) => <small className="tool-badge" key={name}>{labels[name] ?? name}</small>)}</div>;
+  return <div className="tool-badges">{messageNetworkUsage(message).map((name) => <small className="tool-badge" key={`network:${name}`} title="Zewnętrzna usługa wywołana w tym zadaniu">🌐 {name}</small>)}{messageUsedTools(message).map((name) => <small className="tool-badge" key={name}>{labels[name] ?? name}</small>)}</div>;
 }
 
 function UsedTools({ message }: { message: UIMessage }) {
   const tools = messageUsedTools(message);
-  return tools.length ? <small className="message-metadata">użyto: {tools.join(", ")}</small> : null;
+  const network = messageNetworkUsage(message);
+  return <>{tools.length > 0 && <small className="message-metadata">użyto: {tools.join(", ")}</small>}{network.length > 0 && <small className="message-metadata">Internet / zewnętrzne API: {network.join(", ")}</small>}</>;
 }
 
 function Sources({ message }: { message: UIMessage }) {
@@ -440,7 +441,7 @@ function ChatPanel({ chat, title, modelName, mode, dueling, canDuel, onStartDuel
     <div className="panel-feedback">
       {generating && <p className="chat-feedback" role="status">Generuję obraz…</p>}
       {generationError && <p className="chat-feedback chat-error" role="alert">{generationError}</p>}
-      {chat.isBusy && <p className="chat-feedback" role="status">{chat.status === "submitted" ? "MAX budzi się w krypcie…" : "MAX pisze z zaświatów…"}</p>}
+      {chat.isBusy && <p className="chat-feedback" role="status">{chat.status === "submitted" ? "MAX myśli…" : "Agent pisze…"}</p>}
       {chat.error && <div className="chat-feedback chat-error chat-retry" role="alert"><span>{chat.error.message.startsWith("MAX:") ? chat.error.message : "Nie udało się połączyć z MAX-em. Sprawdź połączenie i spróbuj ponownie."}</span><button type="button" className="copy-button" disabled={chat.isBusy || dueling || generating || !chat.messages.some((message) => message.role === "user")} onClick={() => { if (!dueling) void chat.retryLastRequest(); }}>Ponów</button></div>}
     </div>
     <form onSubmit={handleSubmit}>

@@ -23,3 +23,13 @@ test('brak modelu w API nie jest zastępowany skonfigurowaną nazwą', async () 
   await (await wrapped('http://fake')).text();
   assert.deepEqual(models, []);
 });
+
+
+test('JSON obrazów: model pochodzi z odpowiedzi API, a treść pozostaje dostępna providerowi', async () => {
+  for (const payload of [{ model: 'actual/image-version', data: [{ b64_json: 'local-fixture' }] }, { data: [] }, { model: '<invalid>', data: [] }]) {
+    const models = [];
+    const wrapped = module.namespace.captureModelFetch(async () => Response.json(payload), (model) => models.push(model));
+    assert.deepEqual(await (await wrapped('http://fake')).json(), payload);
+    assert.deepEqual(models, payload.model === 'actual/image-version' ? ['actual/image-version'] : []);
+  }
+});

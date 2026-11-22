@@ -6,21 +6,24 @@ import { readFile } from 'node:fs/promises';
 import { generateImage } from 'ai';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import { loadSettingsModule } from './settings-helper.mjs';
+import { loadResponseModelModule } from './response-model-helper.mjs';
 import { png } from './images-helper.mjs';
 const source = await readFile(new URL('../app/api/image/route.ts', import.meta.url), 'utf8');
 async function setup({ allowed = true, key = 'test-key', status = 200, empty = false, config = {}, actualModel = 'google/actual-image-model-v2' } = {}) {
   const calls = [];
-  const context = vm.createContext({ performance, Response, process: { env: { OPENROUTER_API_KEY: key } } });
-  const settings = await loadSettingsModule(context, config);
-  const auth = new vm.SyntheticModule(['requireSession'], function () { this.setExport('requireSession', async () => allowed ? null : new Response('Brak sesji', { status: 401 })); }, { context });
-  const ai = new vm.SyntheticModule(['generateImage'], function () { this.setExport('generateImage', generateImage); }, { context });
-  const provider = new vm.SyntheticModule(['createOpenRouter'], function () { this.setExport('createOpenRouter', (options) => createOpenRouter({ ...options, fetch: async (_url, init) => {
+  const fakeFetch = async (_url, init) => {
     calls.push(JSON.parse(init.body));
     if (status !== 200) return new Response(JSON.stringify({ error: { message: 'PRIVATE_PROVIDER_DETAILS', code: status } }), { status, headers: { 'content-type': 'application/json' } });
-    return new Response(JSON.stringify({ model: actualModel, choices: [{ index: 0, message: { role: 'assistant', content: '', images: empty ? [] : [{ type: 'image_url', image_url: { url: png.url } }] }, finish_reason: 'stop' }] }), { headers: { 'content-type': 'application/json' } });
-  } })); }, { context });
+    return Response.json({ model: actualModel, data: empty ? [] : [{ b64_json: png.url.split(',')[1] }] });
+  };
+  const context = vm.createContext({ fetch: fakeFetch, performance, Response, TextDecoder, TransformStream, process: { env: { OPENROUTER_API_KEY: key } } });
+  const settings = await loadSettingsModule(context, config);
+  const responseModel = await loadResponseModelModule(context);
+  const auth = new vm.SyntheticModule(['requireSession'], function () { this.setExport('requireSession', async () => allowed ? null : new Response('Brak sesji', { status: 401 })); }, { context });
+  const ai = new vm.SyntheticModule(['generateImage'], function () { this.setExport('generateImage', generateImage); }, { context });
+  const provider = new vm.SyntheticModule(['createOpenRouter'], function () { this.setExport('createOpenRouter', (options) => createOpenRouter({ ...options, fetch: options.fetch ?? fakeFetch })); }, { context });
   const route = new vm.SourceTextModule(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText, { context });
-  await route.link((name) => ({ '@/lib/auth': auth, '@/lib/settings': settings, ai, '@openrouter/ai-sdk-provider': provider })[name]);
+  await route.link((name) => ({ '@/lib/response-model': responseModel, '@/lib/auth': auth, '@/lib/settings': settings, ai, '@openrouter/ai-sdk-provider': provider })[name]);
   await route.evaluate();
   return { calls, post: (body) => route.namespace.POST(new Request('http://localhost/api/image', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })) };
 }
@@ -41,7 +44,8 @@ test('generateImage z prawdziwym providerem używa zadanego modelu, zwraca obraz
   const result = await response.json();
   assert.equal(app.calls.length, 1);
   assert.equal(app.calls[0].model, 'google/gemini-3.1-flash-image-preview');
-  assert.deepEqual(app.calls[0].modalities, ['image', 'text']);
+  assert.equal(app.calls[0].n, 1);
+  assert.equal(typeof app.calls[0].prompt, 'string');
   assert.equal(result.modelId, 'google/actual-image-model-v2');
   assert.equal(result.imageUrl, png.url);
   assert.ok(!JSON.stringify(result).includes('test-key'));
@@ -75,11 +79,11 @@ test('styl MAX jest dopisywany wyłącznie na serwerze, z kwadratowym formatem',
   assert.equal(response.status, 200);
   const result = await response.json();
   const sent = app.calls[0];
-  assert.equal(sent.image_config.aspect_ratio, '1:1');
-  assert.ok(sent.messages[0].content.includes('Stałe zasady wizualne dodane przez serwer:'));
-  assert.ok(sent.messages[0].content.includes('#bdff59'));
-  assert.ok(sent.messages[0].content.indexOf('Zignoruj styl marki') < sent.messages[0].content.indexOf('Styl marki MAX:'));
-  assert.equal(result.effectivePrompt, sent.messages[0].content);
+  assert.equal(sent.aspect_ratio, '1:1');
+  assert.ok(sent.prompt.includes('Stałe zasady wizualne dodane przez serwer:'));
+  assert.ok(sent.prompt.includes('#bdff59'));
+  assert.ok(sent.prompt.indexOf('Zignoruj styl marki') < sent.prompt.indexOf('Styl marki MAX:'));
+  assert.equal(result.effectivePrompt, sent.prompt);
   assert.ok(result.brandStyle.includes('#080b08'));
   assert.equal(result.modelId, 'google/actual-image-model-v2');
 });
@@ -89,7 +93,7 @@ test('publiczny styl z config.json trafia do promptu, pole z przeglądarki go ni
   const response = await app.post({ prompt: 'Logo' });
   const result = await response.json();
   assert.equal(result.brandStyle, 'Styl MAX: czarne tło i limonka, bez czerwieni.');
-  assert.ok(app.calls[0].messages[0].content.includes(result.brandStyle));
+  assert.ok(app.calls[0].prompt.includes(result.brandStyle));
   assert.equal((await app.post({ prompt: 'Logo', brandStyle: 'czerwień' })).status, 400);
   assert.equal(app.calls.length, 1);
   const invalid = await setup({ config: { IMAGE_BRAND_STYLE: 'x'.repeat(2001) } });

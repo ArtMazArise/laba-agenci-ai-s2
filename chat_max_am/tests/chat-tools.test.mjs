@@ -546,3 +546,10 @@ test('kopia JSON zachowuje profil prostego requestu, limit i pustą listę narz�
   assert.match(copy, /"timeoutMs": 20000/);
   assert.match(copy, /"toolNames": \[\]/);
 });
+
+test('Internet: kopie wskazują konkretną wyszukiwarkę i API, bez duplikatów i nieznanych pól', () => {
+  const message = { role: 'assistant', parts: [{ type: 'text', text: 'Odpowiedź.' }, { type: 'data-network-usage', data: ['google-search', 'nbp', 'nbp', 'unknown-provider'] }] };
+  assert.deepEqual([...module.namespace.messageNetworkUsage(message)], ['wyszukiwarka Google', 'API NBP']);
+  for (const withJson of [false, true]) assert.match(formatMessage(message, 'MAX', withJson), /Internet \/ zewnętrzne API: wyszukiwarka Google, API NBP/);
+  assert.deepEqual([...module.namespace.messageNetworkUsage({ parts: [{ type: 'data-used-tools', data: ['aktualnyCzas', 'pogodaOpenMeteo'] }] })], []);
+});

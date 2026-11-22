@@ -18,18 +18,19 @@ import { loadResponseModelModule } from './response-model-helper.mjs';
 const valid = { category: 'unknown', priority: 'normal', draft: 'Gotowe.', needs_review: false };
 const user = (text) => [{ id: 'u', role: 'user', parts: [{ type: 'text', text }] }];
 const compile = (s) => ts.transpileModule(s, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-async function setup({ allowed = true, steps = [], result = valid, finish = 'stop', status = 200, imageStatus = 200, signed = false, errorMessage = 'PRIVATE', stall = false, stallBody = false, timeoutScale, googleModel = 'test-google' } = {}) {
+async function setup({ allowed = true, steps = [], result = valid, finish = 'stop', status = 200, imageStatus = 200, signed = false, errorMessage = 'PRIVATE', stall = false, stallBody = false, timeoutScale, googleModel = 'test-google', config = {} } = {}) {
   const requests = [], images = [], timeouts = [];
   let step = 0;
   const fakeFetch = async (url, init) => {
     if (String(url).includes('nagerholidays.com/api/v4/')) return Response.json([{ date: '2026-12-25', name: 'Christmas Day', countryCode: 'PL', nationalHoliday: true, holidayTypes: ['Public'], subdivisionCodes: null }]);
     if (String(url).includes('geocoding-api.open-meteo.com')) return Response.json({ results: [{ name: 'Kraków', country: 'Polska', latitude: 50.06, longitude: 19.94 }] });
     if (String(url).includes('api.open-meteo.com/v1/forecast')) return Response.json({ timezone: 'Europe/Warsaw', daily: { time: ['2026-11-18', '2026-11-19'], temperature_2m_min: [5, 7], temperature_2m_max: [10, 12], precipitation_sum: [0, 5.2], weather_code: [0, 61] } });
+    if (String(url).startsWith('https://api.nbp.pl/')) return Response.json({ code: 'EUR', rates: [{ no: 'test', effectiveDate: '2032-05-03', mid: 4.2 }] });
     const body = JSON.parse(init.body);
-    if (body.modalities?.includes('image')) {
+    if (String(url).endsWith('/images')) {
       images.push(body);
       if (imageStatus !== 200) return Response.json({ error: { message: 'PRIVATE', code: imageStatus } }, { status: imageStatus });
-      return Response.json({ model: 'actual/image-model', choices: [{ index: 0, message: { role: 'assistant', content: '', images: [{ type: 'image_url', image_url: { url: png.url } }] }, finish_reason: 'stop' }] });
+      return Response.json({ model: 'actual/image-model', data: [{ b64_json: png.url.split(',')[1] }] });
     }
     requests.push(body);
     if (stall) return new Promise((_resolve, reject) => {
@@ -54,7 +55,7 @@ async function setup({ allowed = true, steps = [], result = valid, finish = 'sto
     return new Response(chunks.map((x) => `data: ${JSON.stringify(x)}\n\n`).join('') + 'data: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } });
   };
   const context = vm.createContext({ fetch: fakeFetch, Buffer, Request, Response, Headers, URL, URLSearchParams, AbortSignal, TextDecoder, TransformStream, atob, performance, process: { env: { OPENROUTER_API_KEY: 'test-key', OPENROUTER_MODEL: 'test-model', GOOGLE_GENERATIVE_AI_API_KEY: 'test-key', GEMINI_MODEL: googleModel } } });
-  const settings = await loadSettingsModule(context);
+  const settings = await loadSettingsModule(context, config);
   const publicTools = await loadPublicToolsModule(context);
   const timing = await loadTimingModule(context);
   const imagesModule = await loadImagesModule(context);
@@ -111,7 +112,7 @@ test('chat: dwa różne narzędzia w jednym zadaniu, kolejność etykiet, stream
     assert.deepEqual(out.chunks.find((c) => c.type === 'data-chat-result')?.data, valid);
     assert.ok(JSON.stringify(app.requests.at(-1)).includes('obraz wygenerowany'));
     assert.ok(!JSON.stringify(app.requests).includes(png.url.split(',')[1]));
-    assert.ok(app.images[0].messages[0].content.includes('Styl marki MAX'));
+    assert.ok(app.images[0].prompt.includes('Styl marki MAX'));
   }
 });
 
@@ -224,8 +225,8 @@ test('obraz zachowuje osobno dokładny tekst użytkownika i opis przygotowany pr
   const image = out.chunks.find((c) => c.type === 'data-generated-image')?.data;
   assert.equal(image.userPrompt, original);
   assert.equal(image.prompt, description);
-  assert.ok(app.images[0].messages[0].content.includes(description));
-  assert.ok(!app.images[0].messages[0].content.includes(original));
+  assert.ok(app.images[0].prompt.includes(description));
+  assert.ok(!app.images[0].prompt.includes(original));
 });
 
 test('obraz ze zwykłego czatu ma pełne polecenie z wiadomości, bez podstawiania opisu AI', async () => {
@@ -249,7 +250,7 @@ test('tryb bez przerabiania: oba AI przekazują identyczny tekst i styl, mimo in
     assert.equal(image.userPrompt, original);
     assert.ok(!image.effectivePrompt.includes(rewritten));
     assert.ok(image.effectivePrompt.includes(JSON.stringify(original)));
-    effectivePrompts.push(app.images[0].messages[0].content);
+    effectivePrompts.push(app.images[0].prompt);
     const call = out.chunks.find((c) => c.type === 'data-request').data.toolCalls.find((c) => c.name === 'generujObraz');
     assert.equal(call.input.prompt, rewritten);
     assert.equal(call.effectiveInput.prompt, original);
@@ -564,7 +565,7 @@ test('kalendarz używa modelu obrazów i zwraca jego rzeczywisty identyfikator o
   assert.equal(picture.modelId, 'actual/image-model');
   assert.notEqual(picture.imageUrl, png.url);
   assert.equal(picture.width, 1800);
-  assert.ok(app.images[0].messages[0].content.includes('Fantazyjna nocna ilustracja'));
+  assert.ok(app.images[0].prompt.includes('Fantazyjna nocna ilustracja'));
   assert.ok(out.chunks.filter((c) => c.type === 'data-used-tools').at(-1).data.includes('generujObraz'));
 });
 
@@ -646,4 +647,27 @@ test('Gemini: wywołanie zegara mimo braku narzędzi nie wykonuje go ani nie two
   assert.equal(app.requests.length, 1);
   assert.deepEqual(out.chunks.find((c) => c.type === 'data-timing').data.tools, []);
   assert.ok(!out.chunks.some((c) => c.type === 'data-chat-result'));
+});
+
+test('użycie internetu: rzeczywiste wywołanie API NBP jest jawne także przy ukrytych nazwach narzędzi', async () => {
+  const app = await setup({ config: { CHAT_SHOW_USED_TOOLS: false }, steps: [{ name: 'kursWalutyNBP', input: { currency: 'EUR', date: '' } }] });
+  const out = await app.post({ mode: 'chat', messages: user('Jaki jest kurs EUR?') });
+  assert.ok(out.chunks.some((c) => c.type === 'data-network-usage' && c.data.includes('nbp')));
+});
+
+test('pytanie o miejscowość i lokalny zegar nie są oznaczane jako pobieranie danych z internetu', async () => {
+  for (const item of [
+    { text: 'Jaka dziś pogoda?', action: { name: 'pogodaOpenMeteo', input: { city: '', startOffsetDays: 0, days: 1 } } },
+    { text: 'Która jest DOKŁADNIE godzina? Podaj ms.', action: { name: 'aktualnyCzas', input: {} } },
+  ]) {
+    const app = await setup({ steps: [item.action] });
+    const out = await app.post({ mode: 'chat', messages: user(item.text) });
+    assert.ok(!out.chunks.some((c) => c.type === 'data-network-usage'));
+  }
+});
+
+test('własne wyszukiwanie Gemini jawnie oznacza usługę Google Search', async () => {
+  const app = await setup({ steps: [{ name: 'web_search', input: { query: 'Aktualne publiczne informacje' } }] });
+  const out = await app.post({ provider: 'google', mode: 'chat', messages: user('Wyszukaj aktualne publiczne wiadomości.') });
+  assert.ok(out.chunks.some((c) => c.type === 'data-network-usage' && c.data.includes('google-search')));
 });

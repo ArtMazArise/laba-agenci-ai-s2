@@ -30,7 +30,7 @@ export async function generateLoginJokes(signal: AbortSignal, previousProvider?:
     try {
       const result = await generateText({
         model: provider.create({ apiKey: provider.key.trim() })(provider.model.trim()),
-        system: 'Zwracaj wyłącznie obiekt JSON z jednym polem "joke" zawierającym gotowy żart. Bez Markdown, analizy, planu ani opisu rozumowania. Żart po polsku, maksymalnie 320 znaków.',
+        instructions: 'Zwracaj wyłącznie obiekt JSON z jednym polem "joke" zawierającym gotowy żart. Bez Markdown, analizy, planu ani opisu rozumowania. Żart po polsku, maksymalnie 320 znaków.',
         prompt: 'Użytkownik pomylił hasło do warsztatowego chatbota MAX. Wymyśl łagodny, żartobliwie mroczny żart o szkieletach, czaszkach lub krypcie. Nie obrażaj użytkownika ani nie sugeruj hasła. Maksymalnie dwa zdania. Format odpowiedzi: {"joke":"gotowy żart"}.',
         providerOptions: provider.name === "MAX · OpenRouter" ? { openrouter: { reasoning: { effort: "none", exclude: true } } } : undefined,
         maxOutputTokens: provider.maxTokens,

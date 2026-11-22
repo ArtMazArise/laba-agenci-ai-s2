@@ -9,12 +9,14 @@ import { chatResultJsonSchema, isChatResult, type ChatResult } from "@/lib/chat-
 import { createPublicTools, requestedPublicTools, parseWeatherLocation, currencyComparisonRequest, explicitWeatherCity } from "@/lib/public-tools";
 import {
   Output,
+  ToolChoiceViolationError,
   jsonSchema,
   createUIMessageStream,
   createUIMessageStreamResponse,
   convertToModelMessages,
   streamText,
-  stepCountIs,
+  toUIMessageStream,
+  isStepCount,
   wrapLanguageModel,
   validateUIMessages,
   type UIMessage,
@@ -161,18 +163,22 @@ export async function POST(request: Request) {
     const requiredTools = requestedPublicTools(intentText);
     const comparison = requiredTools.includes("kursWalutyNBP") ? currencyComparisonRequest(intentText) : undefined;
     const weatherCity = requiredTools.includes("pogodaOpenMeteo") ? explicitWeatherCity(question) : undefined;
-    const publicTools = createPublicTools(request.signal, location, comparison, weatherCity);
+    const networkServices = new Set<string>();
+    let emitNetwork: (() => void) | undefined;
+    const noteNetwork = (service: string) => { networkServices.add(service); emitNetwork?.(); };
+    const publicTools = createPublicTools(request.signal, location, comparison, weatherCity, noteNetwork);
     const requestInfo: ChatRequestDiagnostics = { endpoint: "/api/chat", provider, model, mode, message: question, historyMessageCount: modelMessages.length, location: location ?? null, toolCalls: [], images: messages.at(-1)!.parts.filter((part) => part.type === "file").map((file) => ({ filename: file.filename ?? "zdjecie", mediaType: file.mediaType, sizeBytes: imageByteLength(file) })) };
     const simpleRequestTime = !requiredTools.length && /godzin|jaki.*dzi[śs].*dzie[ńn]/i.test(question);
     let attemptNumber = 0;
     const generate = (withSearch: boolean) => {
       const attempt = ++attemptNumber;
+      let currentStep = 0;
       actualModel = null;
       return streamText({
-      experimental_onStepStart: ({ stepNumber }) => timing.startStep(attempt, stepNumber),
-      onStepFinish: ({ stepNumber }) => timing.endStep(attempt, stepNumber),
-      experimental_onToolCallStart: ({ stepNumber, toolCall }) => {
-        timing.startTool(attempt, stepNumber ?? 0, toolCall.toolCallId, toolCall.toolName);
+      onStepStart: ({ stepNumber }) => { currentStep = stepNumber; timing.startStep(attempt, stepNumber); },
+      onStepEnd: ({ stepNumber }) => timing.endStep(attempt, stepNumber),
+      onToolExecutionStart: ({ toolCall }) => {
+        timing.startTool(attempt, currentStep, toolCall.toolCallId, toolCall.toolName);
         const keys = toolCall.toolName === "pogodaOpenMeteo" ? ["city", "startOffsetDays", "days"] : toolCall.toolName === "kursWalutyNBP" ? ["currency", "date"] : [];
         const input: Record<string, string | number | boolean | null> = {};
         if (toolCall.input && typeof toolCall.input === "object") for (const [key, value] of Object.entries(toolCall.input)) {
@@ -181,9 +187,9 @@ export async function POST(request: Request) {
         const effectiveInput = { ...input };
         if (toolCall.toolName === "pogodaOpenMeteo" && weatherCity) effectiveInput.city = weatherCity;
         if (toolCall.toolName === "kursWalutyNBP" && comparison?.date) effectiveInput.date = comparison.date;
-        requestInfo.toolCalls.push({ attempt, step: stepNumber ?? 0, name: toolCall.toolName, input, effectiveInput });
+        requestInfo.toolCalls.push({ attempt, step: currentStep, name: toolCall.toolName, input, effectiveInput });
       },
-      experimental_onToolCallFinish: ({ toolCall, success }) => timing.endTool(attempt, toolCall.toolCallId, success),
+      onToolExecutionEnd: ({ toolCall, toolOutput }) => timing.endTool(attempt, toolCall.toolCallId, toolOutput.type === "tool-result"),
       model: selectedModel,
       tools: requiredTools.length ? publicTools : visionRequest || simpleRequestTime || !withSearch ? undefined : google
         ? { google_search: google.tools.googleSearch({}) }
@@ -196,12 +202,12 @@ export async function POST(request: Request) {
           // Wywołanie funkcji zwraca argumenty narzędzia, a nie końcowy JSON szkicu.
           // Gemini odrzuca połączenie wymuszonego function calling z responseFormat JSON.
           model: wrapLanguageModel({ model: selectedModel, middleware: {
-            specificationVersion: "v3",
+            specificationVersion: "v4",
             transformParams: async ({ params }) => ({ ...params, responseFormat: undefined }),
           } }),
         } : { activeTools: [], toolChoice: "none" as const };
       } } : {}),
-      stopWhen: stepCountIs(5),
+      stopWhen: isStepCount(5),
       ...(!duel ? { output: Output.object({
         name: "studio_novamax_response",
         schema: jsonSchema<ChatResult>(chatResultJsonSchema, {
@@ -210,7 +216,7 @@ export async function POST(request: Request) {
             : { success: false, error: new Error("Nieprawidłowy schemat odpowiedzi.") },
         }),
       }) } : {}),
-      system: (visionRequest
+      instructions: (visionRequest
         ? `Jesteś asystentem Vision do rzetelnej analizy zdjęć, grafik, produktów i zrzutów ekranu. Pisz po polsku, konkretnie i bez zbędnych powitań. Twoim zadaniem jest analiza obrazu, a nie przygotowanie odpowiedzi klientowi Studio NovaMAX.
 Domyślnie w polu draft podaj trzy numerowane punkty, każdy w osobnej linii:
 1. Co przedstawia obraz: nazwij rozpoznawalny obiekt i najważniejsze elementy, zamiast pisać tylko „grafika” lub „kształt głowy”. Jeśli widzisz stylizowaną czaszkę, nazwij ją czaszką i opisz jej widoczne cechy.
@@ -266,6 +272,8 @@ Nie obiecuj na podstawie przykładu dostępności spotkań grupowych i nie wylic
     return createUIMessageStreamResponse({ stream: createUIMessageStream({
       execute: async ({ writer }) => {
         writer.write({ type: "start" });
+        emitNetwork = () => { try { writer.write({ type: "data-network-usage", id: "network", data: [...networkServices] }); } catch { /* Klient mógł już zakończyć odbiór. */ } };
+        if (networkServices.size) emitNetwork();
         writer.write({ type: "data-chat-mode", data: mode });
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
@@ -275,7 +283,7 @@ Nie obiecuj na podstawie przykładu dostępności spotkań grupowych i nie wylic
             const sourceChunks: { chunk: Extract<UIMessageChunk, { type: "source-url" }>; fetchedAt: string; direct?: boolean }[] = [];
             const sources = (async () => {
               try {
-                for await (const chunk of result.toUIMessageStream({ sendSources: true, sendReasoning: false, onError: () => "Błąd wyszukiwania." })) {
+                for await (const chunk of toUIMessageStream({ stream: result.stream, sendSources: true, sendReasoning: false, onError: () => "Błąd wyszukiwania." })) {
                   if (chunk.type === "source-url") sourceChunks.push({ chunk, fetchedAt: new Date().toISOString() });
                 }
               } catch { /* Wynik rozstrzyga pełny strumień i walidacja. */ }
@@ -291,10 +299,11 @@ Nie obiecuj na podstawie przykładu dostępności spotkań grupowych i nie wylic
             let streamError: unknown;
             let reason;
             try {
-              for await (const part of result.fullStream) {
+              for await (const part of result.stream) {
                 if (part.type === "error") streamError = part.error;
                 if (part.type === "tool-result") {
                   usedTools.add(part.toolName);
+                  if (part.toolName === "web_search" || part.toolName === "google_search") noteNetwork(provider === "google" ? "google-search" : "openrouter-search");
                   const output = part.output;
                   if (comparison && part.toolName === "kursWalutyNBP" && output && typeof output === "object" && "ok" in output && output.ok === true && "comparisonDraft" in output && typeof output.comparisonDraft === "string") {
                     comparisonDraft = output.comparisonDraft;
@@ -310,12 +319,12 @@ Nie obiecuj na podstawie przykładu dostępności spotkań grupowych i nie wylic
                   }
                 }
                 // Natywne wyszukiwanie nie zawsze emituje tool-result.
-                if (attempt === 0 && part.type === "source" && part.sourceType === "url") usedTools.add(provider === "google" ? "google_search" : "web_search");
+                if (attempt === 0 && part.type === "source" && part.sourceType === "url") { usedTools.add(provider === "google" ? "google_search" : "web_search"); noteNetwork(provider === "google" ? "google-search" : "openrouter-search"); }
                 if (attempt === 0 && provider === "google" && part.type === "finish-step") {
                   const metadata = part.providerMetadata?.google;
                   if (metadata && typeof metadata === "object") {
                     const items = [metadata.groundingMetadata, ...(Array.isArray(metadata.groundingMetadataPerRequest) ? metadata.groundingMetadataPerRequest : [])];
-                    if (items.some((item) => item && typeof item === "object" && "webSearchQueries" in item && Array.isArray(item.webSearchQueries) && item.webSearchQueries.length > 0)) usedTools.add("google_search");
+                    if (items.some((item) => item && typeof item === "object" && "webSearchQueries" in item && Array.isArray(item.webSearchQueries) && item.webSearchQueries.length > 0)) { usedTools.add("google_search"); noteNetwork("google-search"); }
                   }
                 }
               }
@@ -324,8 +333,11 @@ Nie obiecuj na podstawie przykładu dostępności spotkań grupowych i nie wylic
             if (reason === "length") throw new Error("CHAT_TRUNCATED");
             if (reason === "content-filter") throw new Error("CHAT_REFUSED");
             if (streamError) {
+              if (ToolChoiceViolationError.isInstance(streamError)) {
+                throw Error(streamError.toolChoice.type === "none" ? "CHAT_TOOL_UNEXPECTED" : "CHAT_TOOL_NOT_USED");
+              }
               if (typeof streamError === "object" && "name" in streamError &&
-                ["AI_NoObjectGeneratedError", "AI_TypeValidationError", "AI_JSONParseError"].includes(String(streamError.name))) throw new Error("CHAT_FORMAT");
+                ["AI_NoObjectGeneratedError", "AI_NoOutputGeneratedError", "AI_TypeValidationError", "AI_JSONParseError"].includes(String(streamError.name))) throw new Error("CHAT_FORMAT");
               throw streamError;
             }
             if (reason !== "stop") throw new Error("CHAT_INCOMPLETE");
@@ -378,6 +390,7 @@ Nie obiecuj na podstawie przykładu dostępności spotkań grupowych i nie wylic
         if (usedFallback && providerErrorStatus(error) === 429) return "MAX: Gemini zgłasza limit także bez wyszukiwania (HTTP 429). To limit generowania odpowiedzi. Poczekaj i sprawdź limit modelu u dostawcy.";
         if (code === "CHAT_TRUNCATED") return "MAX: Odpowiedź została ucięta. Spróbuj krótszej wiadomości.";
         if (code === "CHAT_REFUSED") return "MAX: Model odmówił odpowiedzi. Spróbuj przeformułować wiadomość.";
+        if (code === "CHAT_TOOL_UNEXPECTED") return "MAX: Model próbował użyć niedostępnego narzędzia. Odpowiedź odrzucono; nie wykonano tego narzędzia.";
         if (code === "CHAT_TOOL_NOT_USED") return "MAX: Model pominął wymagane narzędzie. Odpowiedź odrzucono. Kliknij Ponów; jeśli problem wraca, sprawdź obsługę function calling przez ustawiony model.";
         if (code === "CHAT_UNSUPPORTED") return publicError({ name: "AI_UnsupportedFunctionalityError" }, provider, analysis);
         if (code === "CHAT_FORMAT" || code === "CHAT_INCOMPLETE") return "MAX: Model nie zwrócił kompletnego JSON zgodnego ze schematem. Odpowiedź odrzucono.";
