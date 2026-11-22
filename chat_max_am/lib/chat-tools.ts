@@ -72,7 +72,7 @@ export function searchFallbackNotice(message: Pick<UIMessage, "parts">) {
 }
 
 export function messageNetworkUsage(message: Pick<UIMessage, "parts">): string[] {
-  const labels: Record<string, string> = { nbp: "API NBP", "open-meteo": "API Open-Meteo", nager: "API Nager.Holidays", "google-search": "wyszukiwarka Google", "openrouter-search": "wyszukiwarka OpenRouter (native)" };
+  const labels: Record<string, string> = { wikipedia: "polska Wikipedia", nbp: "API NBP", "open-meteo": "API Open-Meteo", nager: "API Nager.Holidays", "google-search": "wyszukiwarka Google", "openrouter-search": "wyszukiwarka OpenRouter (native)" };
   const services = message.parts.flatMap((part) => part.type === "data-network-usage" && Array.isArray(part.data) ? part.data : []);
   return [...new Set(services.filter((service): service is string => typeof service === "string" && Object.hasOwn(labels, service)).map((service) => labels[service]))];
 }

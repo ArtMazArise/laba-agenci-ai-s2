@@ -326,3 +326,23 @@ test('przeliczenie UTC i GMT nie wymusza narzędzia walutowego', () => {
   assert.deepEqual(plain(requestedPublicTools('MAX, przelicz czas GMT na czas Polski.')), []);
   assert.deepEqual(plain(requestedPublicTools('Przelicz 150 PLN na EUR.')), ['kursWalutyNBP']);
 });
+
+test('NBP przelicza kwotę w obie strony, zachowuje sam kurs i odrzuca złą kwotę', async () => {
+  const deps = { now, fetcher: async () => reply({ code: 'EUR', rates: [{ mid: 4.2, effectiveDate: '2026-11-13', no: 'test' }] }) };
+  const to = await kursWalutyNBP({ currency: 'EUR', date: '', amount: 100 }, deps);
+  assert.equal(to.conversion.result, 420);
+  const from = await kursWalutyNBP({ currency: 'EUR', date: '', amount: 420, direction: 'fromPLN' }, deps);
+  assert.equal(from.conversion.result, 100);
+  assert.equal((await kursWalutyNBP({ currency: 'EUR', date: '', amount: 0 }, deps)).conversion.result, 0);
+  for (const amount of [-1, Infinity, '100', 1e15]) assert.equal((await kursWalutyNBP({ currency: 'EUR', date: '', amount }, { fetcher: () => { throw Error('No network'); } })).ok, false);
+});
+
+test('czas: strefa IANA, zmiana dnia oraz zła strefa', async () => {
+  const time = aktualnyCzas({ now: () => new Date('2032-01-01T20:00:00.123Z') }, 'Asia/Tokyo');
+  assert.equal(time.date, '2032-01-02'); assert.equal(time.time, '05:00:00.123'); assert.equal(time.timezone, 'Asia/Tokyo');
+  assert.equal(aktualnyCzas({ now }, 'Invalid/Zone').ok, false);
+  const tools = createPublicTools(new AbortController().signal);
+  assert.equal((await tools.aktualnyCzas.inputSchema.validate({ timezone: 'UTC' })).success, true);
+  assert.equal((await tools.aktualnyCzas.inputSchema.validate({ timezone: 2 })).success, false);
+  assert.equal((await tools.kursWalutyNBP.inputSchema.validate({ currency: 'EUR', date: '', amount: '100' })).success, false);
+});

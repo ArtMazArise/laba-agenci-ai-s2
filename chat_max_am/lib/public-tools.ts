@@ -10,7 +10,7 @@ export function parseWeatherLocation(value: unknown): WeatherLocation | undefine
   if (typeof latitude !== "number" || !Number.isFinite(latitude) || Math.abs(latitude) > 90 || typeof longitude !== "number" || !Number.isFinite(longitude) || Math.abs(longitude) > 180) return;
   return { latitude: Math.round(latitude * 1000) / 1000, longitude: Math.round(longitude * 1000) / 1000 };
 }
-type CurrencyInput = { currency: string; date: string };
+type CurrencyInput = { currency: string; date: string; amount?: number | null; direction?: "toPLN" | "fromPLN" };
 type WeatherInput = { city: string; startOffsetDays: number; days: number };
 const object = (value: unknown): Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
@@ -30,6 +30,8 @@ async function requestJson(url: string, deps: Dependencies) {
 }
 
 export async function kursWalutyNBP(input: CurrencyInput, deps: Dependencies = {}) {
+  if (!input || typeof input.currency !== "string" || typeof input.date !== "string") return failed("Podaj walutę i datę kursu (lub pusty tekst).", deps);
+  if (input.amount != null && (!finite(input.amount) || input.amount < 0 || input.amount > 1e12) || input.direction !== undefined && !["toPLN", "fromPLN"].includes(input.direction)) return failed("Kwota musi być liczbą od 0 do biliona, a kierunek toPLN lub fromPLN.", deps);
   const currency = input.currency.trim().toUpperCase();
   const date = input.date.trim();
   if (!/^[A-Z]{3}$/.test(currency)) return failed("Podaj trzyliterowy kod waluty, np. EUR, USD lub CHF. Jeśli nie podano waluty, zapytaj klienta, o jaką chodzi.", deps);
@@ -52,7 +54,9 @@ export async function kursWalutyNBP(input: CurrencyInput, deps: Dependencies = {
           return failed("NBP zwrócił nieprawidłowe dane. Kurs nie został potwierdzony.", deps);
         }
         const rate = rates.sort((left, right) => String(right.effectiveDate).localeCompare(String(left.effectiveDate)))[0];
-        return { ok: true as const, currency, quoteCurrency: "PLN", rateType: "średni kurs NBP za 1 jednostkę waluty", rate: rate.mid as number, effectiveDate: rate.effectiveDate as string, tableNumber: rate.no as string, requestedDate: date || null, usedEarlierDate: Boolean(date && rate.effectiveDate !== date), sourceUrl, fetchedAt: instant(deps).toISOString() };
+        const convertedAmount = input.amount == null ? undefined : input.direction === "fromPLN" ? input.amount / Number(rate.mid) : input.amount * Number(rate.mid);
+        if (convertedAmount !== undefined && !Number.isFinite(convertedAmount)) return failed("Przeliczona kwota jest poza zakresem liczb.", deps);
+        return { ok: true as const, ...(convertedAmount === undefined ? {} : { conversion: { amount: input.amount!, from: input.direction === "fromPLN" ? "PLN" : currency, to: input.direction === "fromPLN" ? currency : "PLN", result: Number(convertedAmount.toFixed(2)), approximate: true } }), currency, quoteCurrency: "PLN", rateType: "średni kurs NBP za 1 jednostkę waluty", rate: rate.mid as number, effectiveDate: rate.effectiveDate as string, tableNumber: rate.no as string, requestedDate: date || null, usedEarlierDate: Boolean(date && rate.effectiveDate !== date), sourceUrl, fetchedAt: instant(deps).toISOString() };
       }
     }
     return failed(`NBP nie opublikował kursu ${currency}${date ? ` na ${date} ani w ciągu 14 wcześniejszych dni` : " w tabelach A/B"}. Nie wymyślaj wartości.`, deps);
@@ -157,11 +161,14 @@ export async function pogodaOpenMeteo(input: WeatherInput, deps: Dependencies = 
   } catch { return failed("Nie udało się pobrać pogody z Open-Meteo (brak połączenia lub przekroczony czas). Spróbuj później; nie zgaduj prognozy.", deps); }
 }
 
-export function aktualnyCzas(deps: Dependencies = {}) {
+export function aktualnyCzas(deps: Dependencies = {}, timezone = "Europe/Warsaw") {
+  if (typeof timezone !== "string" || timezone.length > 100) return failed("Podaj poprawną strefę IANA, np. Europe/Warsaw lub Asia/Tokyo.", deps);
+  timezone = timezone.trim() || "Europe/Warsaw";
+  try { new Intl.DateTimeFormat("pl-PL", { timeZone: timezone }); } catch { return failed("Nieznana strefa czasowa. Podaj nazwę IANA, np. Europe/Warsaw lub Asia/Tokyo.", deps); }
   const now = instant(deps);
-  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", fractionalSecondDigits: 3, hourCycle: "h23" }).formatToParts(now);
+  const parts = new Intl.DateTimeFormat("en-GB", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", fractionalSecondDigits: 3, hourCycle: "h23" }).formatToParts(now);
   const value = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
-  return { ok: true as const, date: `${value("year")}-${value("month")}-${value("day")}`, weekday: new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", weekday: "long" }).format(now), time: `${value("hour")}:${value("minute")}:${value("second")}.${value("fractionalSecond")}`, timezone: "Europe/Warsaw", fetchedAt: now.toISOString(), clockSource: "Zegar serwera w momencie wykonania narzędzia; milisekundy oznaczają precyzję zapisu, nie gwarantowaną dokładność synchronizacji." };
+  return { ok: true as const, date: `${value("year")}-${value("month")}-${value("day")}`, weekday: new Intl.DateTimeFormat("pl-PL", { timeZone: timezone, weekday: "long" }).format(now), time: `${value("hour")}:${value("minute")}:${value("second")}.${value("fractionalSecond")}`, timezone, fetchedAt: now.toISOString(), clockSource: "Zegar serwera w momencie wykonania narzędzia; milisekundy oznaczają precyzję zapisu, nie gwarantowaną dokładność synchronizacji." };
 }
 
 
@@ -253,6 +260,7 @@ export function requestedPublicTools(text: string): PublicToolName[] {
   if (/kurs|notowan|przelicz|wymian/.test(plain) && (/walut|euro|dolar|frank|funt|jen|koron|hryw|forint|lira|lir[ey]|juan|yuan|zlot/.test(plain) || /\b(?:eur|usd|gbp|chf|jpy|czk|sek|nok|dkk|huf|uah|cny|aud|cad|nzd|try|ron|bgn|brl|inr|kwd|sar|aed|xdr)\b/.test(plain) || /\b[A-Z]{3}\b/.test(text) && /kurs|notowan|walut|wymian/.test(plain))) names.push("kursWalutyNBP");
   if (/pogod|prognoz|temperatur|bedzie padac|czy pada|\bopad|deszcz|snieg/.test(plain)) names.push("pogodaOpenMeteo");
   if (/dokladn\w*\s+(?:aktualn\w*\s+)?(?:godzin|czas)|(?:godzin|\bczas)\w*[^.!?\n]{0,30}(?:dokladnosc|milisek|\bms\b)|milisek|\bms\b/.test(plain)) names.push("aktualnyCzas");
+  if (!names.includes("aktualnyCzas") && /(?:ktora|aktualn|teraz|obecnie)/.test(plain) && /godzin|czas/.test(plain) && /stref|UTC|[A-Za-z]+\/[A-Za-z_]+|tokio|londyn|nowym jorku/i.test(text)) names.push("aktualnyCzas");
   return names;
 }
 
@@ -263,13 +271,15 @@ export function explicitWeatherCity(text: string): string | undefined {
 
 export function createPublicTools(signal: AbortSignal, location?: WeatherLocation, comparison?: { date?: string }, weatherCity?: string, onNetwork?: (service: string) => void) {
   const networkFetch = (service: string): typeof fetch => (input, init) => { onNetwork?.(service); return fetch(input, init); };
-  const currencySchema = jsonSchema<CurrencyInput>({ type: "object", properties: { currency: { type: "string", description: "Kod waluty ISO, np. EUR. Pusty tekst, jeśli klient nie podał waluty." }, date: { type: "string", description: "RRRR-MM-DD dla konkretnej daty lub pusty tekst dla ostatniego opublikowanego kursu. Przy braku tabeli we wskazanym dniu narzędzie pobierze najbliższą wcześniejszą, maksymalnie 14 dni wstecz. Podaj rzeczywistą datę publikacji." } }, required: ["currency", "date"], additionalProperties: false }, { validate: (v) => {
-    const input = object(v); return Object.keys(input).length === 2 && typeof input.currency === "string" && typeof input.date === "string" ? { success: true, value: input as CurrencyInput } : { success: false, error: new Error("Nieprawidłowe parametry NBP.") };
+  const currencySchema = jsonSchema<CurrencyInput>({ type: "object", properties: { currency: { type: "string", description: "Kod waluty ISO, np. EUR. Pusty tekst, jeśli klient nie podał waluty." }, date: { type: "string", description: "RRRR-MM-DD dla konkretnej daty lub pusty tekst dla ostatniego opublikowanego kursu. Przy braku tabeli we wskazanym dniu narzędzie pobierze najbliższą wcześniejszą, maksymalnie 14 dni wstecz. Podaj rzeczywistą datę publikacji." }, amount: { type: ["number", "null"], description: "Opcjonalna kwota do przeliczenia (0–1e12); null oznacza sam kurs." }, direction: { type: "string", enum: ["toPLN", "fromPLN"], description: "toPLN: waluta na złote (domyślnie), fromPLN: złote na walutę." } }, required: ["currency", "date"], additionalProperties: false }, { validate: (v) => {
+    const input = object(v); return Object.keys(input).every((key) => ["currency", "date", "amount", "direction"].includes(key)) && typeof input.currency === "string" && typeof input.date === "string" && (input.amount == null || finite(input.amount) && input.amount >= 0 && input.amount <= 1e12) && (input.direction === undefined || ["toPLN", "fromPLN"].includes(String(input.direction))) ? { success: true, value: input as CurrencyInput } : { success: false, error: new Error("Nieprawidłowe parametry NBP.") };
   } });
   const weatherSchema = jsonSchema<WeatherInput>({ type: "object", properties: { city: { type: "string", maxLength: 100, description: "Miejscowość z wiadomości lub odpowiedzi na pytanie o lokalizację; pusty tekst, jeśli jej nie podano." }, startOffsetDays: { type: "integer", description: "Dziś: 0, jutro: 1, za tydzień: 7. Poza zakresem 0–15 narzędzie zwróci komunikat." }, days: { type: "integer", minimum: 1, maximum: 16, description: "Liczba dni prognozy. Trzy najbliższe dni: 3, od dziś (offset 0)." } }, required: ["city", "startOffsetDays", "days"], additionalProperties: false }, { validate: (v) => {
     const input = object(v); return Object.keys(input).length === 3 && typeof input.city === "string" && input.city.length <= 100 && Number.isInteger(input.startOffsetDays) && Number.isInteger(input.days) && Number(input.days) >= 1 && Number(input.days) <= 16 ? { success: true, value: input as WeatherInput } : { success: false, error: new Error("Nieprawidłowe parametry Open-Meteo.") };
   } });
-  const emptySchema = jsonSchema<Record<string, never>>({ type: "object", properties: {}, additionalProperties: false }, { validate: (v) => v !== null && typeof v === "object" && !Array.isArray(v) && Object.keys(v).length === 0 ? { success: true, value: {} } : { success: false, error: new Error("Narzędzie czasu nie przyjmuje parametrów.") } });
+  const timeSchema = jsonSchema<{ timezone?: string }>({ type: "object", properties: { timezone: { type: "string", description: "Strefa IANA np. Asia/Tokyo. Pusta lub pominięta: Europe/Warsaw." } }, additionalProperties: false }, { validate: (v) => {
+    const input = object(v); return v !== null && typeof v === "object" && !Array.isArray(v) && Object.keys(input).every((key) => key === "timezone") && (input.timezone === undefined || typeof input.timezone === "string" && input.timezone.length <= 100) ? { success: true, value: input as { timezone?: string } } : { success: false, error: new Error("Nieprawidłowa strefa czasowa.") };
+  } });
   const calendarSchema = jsonSchema<{ from: string; to: string }>({ type: "object", properties: { from: { type: "string", description: "Początek RRRR-MM-DD; pusty tekst oznacza dziś w Polsce." }, to: { type: "string", description: "Koniec RRRR-MM-DD włącznie; pusty tekst oznacza tylko datę from. Zakres do 62 dni." } }, required: ["from", "to"], additionalProperties: false }, { validate: (value) => {
     const v = object(value); return Object.keys(v).length === 2 && typeof v.from === "string" && typeof v.to === "string" ? { success: true, value: v as { from: string; to: string } } : { success: false, error: new Error("Nieprawidłowe daty kalendarza.") };
   } });
@@ -280,8 +290,8 @@ export function createPublicTools(signal: AbortSignal, location?: WeatherLocatio
   return {
     przeliczStrefyCzasowe: tool({ description: "Przelicz termin konsultacji lub inną datę i godzinę pomiędzy strefami czasowymi, np. Warszawa–Nowy Jork. Korzysta z lokalnej bazy IANA, uwzględnia zmianę daty i czasu letniego. Nie wykonuje rezerwacji, nie sprawdza dostępności i nie służy do walut ani zwykłego pytania o aktualną godzinę w Polsce. Gdy brak daty, godziny lub miejsca klienta, poproś o doprecyzowanie. Nie wybieraj sam wystąpienia godziny powtórzonej podczas zmiany czasu.", inputSchema: zonesSchema, execute: (input) => przeliczStrefyCzasowe(input) }),
     dniWolnePL: tool({ description: "Sprawdź, czy wskazana data albo zakres do 62 dni to weekend lub ogólnopolskie święto w Polsce. Użyj przy pytaniach o dni wolne, święta, dni robocze lub dni tygodnia w konkretnym terminie. Pobiera kalendarz Nager.Holidays bez klucza; nie sprawdza kalendarza rezerwacji, urlopu, grafiku firmy ani świąt innych krajów. Nie używaj przy zwykłym pytaniu o cenę lub czas konsultacji, pogodę, kurs waluty ani na powitanie.", inputSchema: calendarSchema, execute: (input) => dniWolnePL(input, { signal, fetcher: networkFetch("nager") }) }),
-    kursWalutyNBP: tool({ description: "Pobierz prawdziwy średni kurs waluty względem PLN z publicznego API NBP. Używaj zawsze przy pytaniach o kurs i walutę, także dziś lub dla daty historycznej. Zwraca datę publikacji i pobrania; ostatnia tabela może pochodzić z dnia roboczego. Nie jest kursem kantoru ani prognozą. Przy porównaniu z bieżącym przekaż datę historyczną: jedno wykonanie zwróci oba kursy oraz obliczoną zmianę, więc nie potrzebujesz drugiego wywołania.", inputSchema: currencySchema, execute: async (input) => comparison ? await porownajKursWalutyNBP({ ...input, date: comparison.date ?? input.date }, { signal, fetcher: networkFetch("nbp") }) : await kursWalutyNBP(input, { signal, fetcher: networkFetch("nbp") }) }),
+    kursWalutyNBP: tool({ description: "Pobierz prawdziwy średni kurs waluty względem PLN z publicznego API NBP. Używaj zawsze przy pytaniach o kurs i walutę, także dziś lub dla daty historycznej. Zwraca datę publikacji i pobrania; ostatnia tabela może pochodzić z dnia roboczego. Nie jest kursem kantoru ani prognozą. Przy porównaniu z bieżącym przekaż datę historyczną: jedno wykonanie zwróci oba kursy oraz obliczoną zmianę, więc nie potrzebujesz drugiego wywołania. Jeśli użytkownik poda kwotę, przekaż amount i direction (toPLN lub fromPLN); narzędzie obliczy przeliczenie po kursie średnim, bez opłat kantoru.", inputSchema: currencySchema, execute: async (input) => comparison ? await porownajKursWalutyNBP({ ...input, date: comparison.date ?? input.date }, { signal, fetcher: networkFetch("nbp") }) : await kursWalutyNBP(input, { signal, fetcher: networkFetch("nbp") }) }),
     pogodaOpenMeteo: tool({ description: "Pobierz bieżące warunki i prognozę z Open-Meteo. Używaj zawsze przy pytaniach o pogodę, dziś, jutro, za tydzień i na kilka dni. Bez miasta wywołaj z city='': narzędzie użyje lokalizacji przeglądarki, jeśli została udostępniona, albo poprosi o miejscowość. Nie zakładaj lokalizacji. Kod pogody to WMO, temperatura °C, opady mm.", inputSchema: weatherSchema, execute: (input) => pogodaOpenMeteo({ ...input, city: weatherCity ?? input.city }, { signal, location, fetcher: networkFetch("open-meteo") }) }),
-    aktualnyCzas: tool({ description: "Pobierz świeżą datę, dzień tygodnia i godzinę zegara serwera w Europe/Warsaw z milisekundami. Używaj do DOKŁADNEJ godziny lub żądania precyzji ms. Proste pytania o godzinę, dziś, jutro i za ile dni nadal korzystają z czasu podanego w instrukcji requestu.", inputSchema: emptySchema, execute: () => aktualnyCzas() }),
+    aktualnyCzas: tool({ description: "Pobierz świeżą datę, dzień tygodnia i godzinę zegara serwera w podanej strefie IANA z milisekundami (domyślnie Europe/Warsaw). Używaj do DOKŁADNEJ godziny, żądania precyzji ms lub aktualnej godziny w innej strefie. Proste pytania o godzinę, dziś, jutro i za ile dni nadal korzystają z czasu podanego w instrukcji requestu.", inputSchema: timeSchema, execute: (input) => aktualnyCzas({}, input.timezone) }),
   };
 }

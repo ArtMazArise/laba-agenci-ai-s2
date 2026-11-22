@@ -23,6 +23,7 @@ async function setup({ allowed = true, steps = [], result = valid, finish = 'sto
   let step = 0;
   const fakeFetch = async (url, init) => {
     if (String(url).includes('nagerholidays.com/api/v4/')) return Response.json([{ date: '2026-12-25', name: 'Christmas Day', countryCode: 'PL', nationalHoliday: true, holidayTypes: ['Public'], subdivisionCodes: null }]);
+    if (String(url).includes('pl.wikipedia.org/api/rest_v1/')) return Response.json({ title: 'Testowe hasło', extract: 'Krótki opis hasła.', type: 'standard' });
     if (String(url).includes('geocoding-api.open-meteo.com')) return Response.json({ results: [{ name: 'Kraków', country: 'Polska', latitude: 50.06, longitude: 19.94 }] });
     if (String(url).includes('api.open-meteo.com/v1/forecast')) return Response.json({ timezone: 'Europe/Warsaw', daily: { time: ['2026-11-18', '2026-11-19'], temperature_2m_min: [5, 7], temperature_2m_max: [10, 12], precipitation_sum: [0, 5.2], weather_code: [0, 61] } });
     if (String(url).startsWith('https://api.nbp.pl/')) return Response.json({ code: 'EUR', rates: [{ no: 'test', effectiveDate: '2032-05-03', mid: 4.2 }] });
@@ -68,14 +69,14 @@ async function setup({ allowed = true, steps = [], result = valid, finish = 'sto
   const reactModule = new vm.SyntheticModule(['createElement'], function () { this.setExport('createElement', createElement); }, { context });
   const ogModule = new vm.SyntheticModule(['ImageResponse'], function () { this.setExport('ImageResponse', ImageResponse); }, { context });
   const modules = { react: reactModule, 'next/og': ogModule, "node:zlib": zlib, ai: aiModule, '@/lib/settings': settings, '@/lib/auth': auth, '@/lib/public-tools': publicTools, '@/lib/chat-timing': timing, '@/lib/chat-images': imagesModule, '@/lib/response-model': responseModel, '@openrouter/ai-sdk-provider': router, '@ai-sdk/google': google };
-  for (const [name, file] of [['@/lib/chat-result', '../lib/chat-result.ts'], ['@/app/api/image/route', '../app/api/image/route.ts'], ['./calendar-image', '../lib/calendar-image.ts'], ['./calendar-events', '../lib/calendar-events.ts'], ['./calendar-weather', '../lib/calendar-weather.ts'], ['./calendar-poster', '../lib/calendar-poster.ts'], ['@/lib/agent-tools', '../lib/agent-tools.ts'], ['agent', '../app/api/agent/route.ts']]) {
+  for (const [name, file] of [['@/lib/extra-tools', '../lib/extra-tools.ts'], ['@/lib/chat-result', '../lib/chat-result.ts'], ['@/app/api/image/route', '../app/api/image/route.ts'], ['./calendar-image', '../lib/calendar-image.ts'], ['./calendar-events', '../lib/calendar-events.ts'], ['./calendar-weather', '../lib/calendar-weather.ts'], ['./calendar-poster', '../lib/calendar-poster.ts'], ['@/lib/agent-tools', '../lib/agent-tools.ts'], ['agent', '../app/api/agent/route.ts']]) {
     const module = new vm.SourceTextModule(compile(await readFile(new URL(file, import.meta.url), 'utf8')), { context });
     await module.link((id) => { assert.ok(modules[id], `Unexpected import: ${id}`); return modules[id]; });
     modules[name] = module;
   }
   await modules.agent.evaluate();
-  return { requests, images, timeouts, fetch: fakeFetch, tools: modules['@/lib/agent-tools'].namespace, async post(body = { mode: 'chat', messages: user('Przygotuj grafikę.') }) {
-    const response = await modules.agent.namespace.POST(new Request('http://localhost/api/agent', { method: 'POST', headers: { 'content-type': 'application/json', cookie: 'test-cookie' }, body: JSON.stringify(body) }));
+  return { requests, images, timeouts, fetch: fakeFetch, tools: modules['@/lib/agent-tools'].namespace, async post(body = { mode: 'chat', messages: user('Przygotuj grafikę.') }, cookie = 'test-cookie') {
+    const response = await modules.agent.namespace.POST(new Request('http://localhost/api/agent', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(body) }));
     const text = await response.text();
     return { response, text, chunks: text.split('\n').filter((x) => x.startsWith('data: ') && !x.includes('[DONE]')).map((x) => JSON.parse(x.slice(6))) };
   } };
@@ -670,4 +671,30 @@ test('własne wyszukiwanie Gemini jawnie oznacza usługę Google Search', async 
   const app = await setup({ steps: [{ name: 'web_search', input: { query: 'Aktualne publiczne informacje' } }] });
   const out = await app.post({ provider: 'google', mode: 'chat', messages: user('Wyszukaj aktualne publiczne wiadomości.') });
   assert.ok(out.chunks.some((c) => c.type === 'data-network-usage' && c.data.includes('google-search')));
+});
+
+
+test('nowe narzędzia: oba modele, etykiety, źródła i diagnostyka bez wartości sekretów', async () => {
+  const cases = [
+    ['wikipedia', { title: 'Testowe hasło' }, 'Opisz hasło z Wikipedii.', 'wikipedia'],
+    ['swietaNagerDate', { country: 'PL', year: 2026 }, 'Podaj święta w Polsce w całym 2026 roku.', 'nager'],
+    ['kalkulator', { operation: 'multiply', a: 12, b: 7 }, 'Oblicz 12 razy 7.'],
+    ['diagnostyka', {}, 'Pokaż diagnostykę konfiguracji.'],
+    ['notatki', { action: 'save', text: 'Testowa notatka' }, 'Zapisz notatkę: Testowa notatka.'],
+  ];
+  for (const provider of ['openrouter', 'google']) for (const [name, input, question, network] of cases) {
+    const app = await setup({ steps: [{ name, input }] });
+    const out = await app.post({ provider, mode: 'chat', messages: user(question) }, 'max_session=synthetic-session');
+    assert.ok(!out.chunks.some((c) => c.type === 'error'), out.text);
+    assert.ok(out.chunks.filter((c) => c.type === 'data-used-tools').at(-1).data.includes(name));
+    assert.deepEqual(out.chunks.find((c) => c.type === 'data-chat-result').data, valid);
+    const continuation = JSON.stringify(app.requests[1]);
+    assert.ok(!continuation.includes('synthetic-session'));
+    if (network) {
+      assert.ok(out.chunks.some((c) => c.type === 'source-url'));
+      assert.ok(out.chunks.filter((c) => c.type === 'data-network-usage').at(-1).data.includes(network));
+    }
+    if (name === 'diagnostyka') { assert.ok(continuation.includes('CHAT_PASSWORD')); assert.ok(continuation.includes('stepLimit')); assert.ok(!continuation.includes('test-key')); }
+    if (name === 'notatki') assert.ok(continuation.includes('Testowa notatka'));
+  }
 });

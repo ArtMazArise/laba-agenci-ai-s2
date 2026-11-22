@@ -132,7 +132,7 @@ function PanelHeading({ title, modelName, chat, responseTime, children }: {
 }
 
 function ToolBadges({ message }: { message: UIMessage }) {
-  const labels: Record<string, string> = { web_search: "🔎 wyszukiwanie", google_search: "🔎 wyszukiwanie", generujObraz: "🎨 generujObraz", generujKalendarz: "🗓 generujKalendarz", pogodaKalendarzaOpenMeteo: "🌦 pogodaKalendarzaOpenMeteo", pogodaOpenMeteo: "🌦 pogodaOpenMeteo", kursWalutyNBP: "💱 kursWalutyNBP", aktualnyCzas: "🕒 aktualnyCzas", dniWolnePL: "📅 dniWolnePL", przeliczStrefyCzasowe: "🌍 przeliczStrefyCzasowe" };
+  const labels: Record<string, string> = { swietaNagerDate: "📅 swietaNagerDate", wikipedia: "📖 wikipedia", kalkulator: "🧮 kalkulator", notatki: "📝 notatki", diagnostyka: "⚙ diagnostyka", web_search: "🔎 wyszukiwanie", google_search: "🔎 wyszukiwanie", generujObraz: "🎨 generujObraz", generujKalendarz: "🗓 generujKalendarz", pogodaKalendarzaOpenMeteo: "🌦 pogodaKalendarzaOpenMeteo", pogodaOpenMeteo: "🌦 pogodaOpenMeteo", kursWalutyNBP: "💱 kursWalutyNBP", aktualnyCzas: "🕒 aktualnyCzas", dniWolnePL: "📅 dniWolnePL", przeliczStrefyCzasowe: "🌍 przeliczStrefyCzasowe" };
   return <div className="tool-badges">{messageNetworkUsage(message).map((name) => <small className="tool-badge" key={`network:${name}`} title="Zewnętrzna usługa wywołana w tym zadaniu">🌐 {name}</small>)}{messageUsedTools(message).map((name) => <small className="tool-badge" key={name}>{labels[name] ?? name}</small>)}</div>;
 }
 
@@ -393,6 +393,18 @@ function ChatPanel({ chat, title, modelName, mode, dueling, canDuel, onStartDuel
     const area = conversationRef.current;
     if (area) area.scrollTop = area.scrollHeight;
   }, [chat.messages, chat.status]);
+  useEffect(() => {
+    const area = conversationRef.current;
+    if (!area) return;
+    // Zmiana samego CSS nie aktualizuje wiadomości. Dopasuj przewinięcie po
+    // zmianie szerokości, zachowując czytanie starszych wiadomości.
+    let atBottom = area.scrollHeight - area.scrollTop - area.clientHeight < 48;
+    const trackScroll = () => { atBottom = area.scrollHeight - area.scrollTop - area.clientHeight < 48; };
+    const observer = new ResizeObserver(() => { if (atBottom) area.scrollTop = area.scrollHeight; });
+    observer.observe(area);
+    area.addEventListener("scroll", trackScroll, { passive: true });
+    return () => { observer.disconnect(); area.removeEventListener("scroll", trackScroll); };
+  }, []);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -309,3 +309,34 @@ Diagnostyka `requestPolicy` pokazuje profil, limit, użycie structured output i 
 Pod odpowiedzią i w kopiach widać „Internet / zewnętrzne API” z konkretną usługą: API NBP, API Open-Meteo, API Nager.Holidays, wyszukiwarka Google albo wyszukiwarka OpenRouter (native). Zdarzenia są niezależne od flagi ukrywania nazw narzędzi. Publiczne API są rejestrowane w momencie rzeczywistego fetch (także nieudanej próby); same błędne parametry lub prośba o miasto bez pobrania danych nie oznaczają użycia internetu. Lokalny zegar i przeliczenia stref nie są pobieraniem danych z sieci. Źródła i daty pobrania pozostają przy odpowiedzi; przy nieudanym wyszukiwaniu nie udajemy potwierdzonego źródła. Identyfikatory usług są walidowane, bez wyświetlania kluczy ani adresów z parametrami lokalizacji.
 
 Migracja v04.00: AI SDK 7, @ai-sdk/react 4, @ai-sdk/google 4, OpenRouter provider 3 i Zod 4. Wymagany Node.js >=22 (ESM). API sprawdzono w `node_modules/ai/docs/08-migration-guides/23-migration-guide-7-0.mdx` i typach zainstalowanych bibliotek. OpenRouter imageModel używa teraz `/images`; identyfikator modelu odczytujemy z odpowiedzi HTTP, bez zastępowania go nazwą z konfiguracji. Lockfile pozostaje w repozytorium.
+
+### Zestaw ośmiu narzędzi (v04.04)
+
+`/api/agent` najpierw sprawdza sesję. W czacie model otrzymuje narzędzia i wybiera je na podstawie opisu; wynik strukturalny, limit pięciu kroków, wyszukiwanie, obraz, kalendarz i przeliczanie stref pozostają dostępne. Proste powitanie nadal korzysta z krótkiej ścieżki bez narzędzi. Tryb analizy wiadomości nadal zwraca sam walidowany wynik.
+
+| Funkcja | Nazwa w agencie | Argumenty |
+| --- | --- | --- |
+| Pogoda | `pogodaOpenMeteo` | `city`, `startOffsetDays`, `days` (0–15 dni naprzód) |
+| Waluty | `kursWalutyNBP` | `currency`, `date`; opcjonalnie `amount`, `direction`: `toPLN` / `fromPLN` |
+| Święta | `swietaNagerDate` | kod kraju `country`, `year` (2000–2100); oznacza regionalne święta |
+| Wikipedia | `wikipedia` | `title`; krótki tekst z polskiej Wikipedii i link |
+| Kalkulator | `kalkulator` | `operation`, osobne liczby `a`, `b`; bez eval, kodu i parsowania wyrażeń |
+| Czas | `aktualnyCzas` | opcjonalnie `timezone` (IANA), domyślnie Europe/Warsaw |
+| Notatki | `notatki` | `action`: `save` / `list`, `text` (pusty przy list) |
+| Diagnostyka | `diagnostyka` | pusty obiekt; nazwa ustawiona i potwierdzona przez API, dostępne narzędzia, limit, flagi konfiguracji |
+
+`dniWolnePL` nadal służy do weekendów i świąt w krótkim zakresie dat w Polsce. Proste pytanie o godzinę nadal używa czasu requestu; inna strefa lub milisekundy korzystają z narzędzia. Przeliczenie walut to orientacyjny wynik po średnim kursie NBP (dwa miejsca dziesiętne), bez opłat kantoru.
+
+Notatki są odseparowane podpisaną sesją, trzymane wyłącznie w pamięci procesu (do 30 notatek po 2000 znaków na sesję, do 200 sesji, usuwanie po 8 h). Restart, inna instancja hostingu lub nowe logowanie oznaczają brak poprzednich notatek. Treść notatek i identyfikator sesji nie są dopisywane do diagnostyki requestu. Diagnostyka ujawnia wyłącznie obecność ustawień jako boolean, nigdy wartości; obecność klucza nie dowodzi jego poprawności.
+
+Wszystkie nowe narzędzia walidują ścisły inputSchema, wyniki mają fetchedAt, błędy API dają komunikat po polsku. Wikipedia i święta emitują źródła i etykietę Internet / zewnętrzne API. Kalkulator, czas, notatki i diagnostyka działają lokalnie.
+
+Dokumentacja sprawdzona przed implementacją:
+- [Open-Meteo — geokodowanie](https://open-meteo.com/en/docs/geocoding-api), [prognoza](https://open-meteo.com/en/docs): results z koordynatami → forecast z timezone i daily.
+- [NBP Web API](https://api.nbp.pl/): rates/mid/effectiveDate, tabele A/B, JSON, 404 przy braku publikacji.
+- [Nager.Date — oficjalne przykłady v4](https://github.com/nager/Nager.Date/blob/main/doc/examples/rest-api.md): aktualny adres nagerholidays.com/api/v4/Holidays/{countryCode}/{year}; nationalHoliday, subdivisionCodes, holidayTypes. Dawne date.nager.at prowadzi do nowej usługi; v3 ma termin końca wsparcia 31.01.2027.
+- [Wikimedia REST API](https://www.mediawiki.org/wiki/Wikimedia_REST_API/en), [specyfikacja streszczeń](https://www.mediawiki.org/wiki/Page_Previews/API_Specification): pl.wikipedia.org/api/rest_v1/page/summary/{title}, extract i typ disambiguation.
+- [Intl.DateTimeFormat](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/DateTimeFormat), [Math](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Math); notatki i diagnostyka nie używają zewnętrznego API.
+- AI SDK 7: lokalna dokumentacja `node_modules/ai/docs/03-ai-sdk-core/15-tools-and-tool-calling.mdx` i typy biblioteki (tool z inputSchema i execute).
+
+Test ręczny w przeglądarce: „Przelicz 100 EUR na PLN”, „Jakie są święta w Niemczech w 2032 roku?”, „Co według Wikipedii oznacza fotosynteza?”, „Oblicz 12 razy 7”, „Która jest teraz godzina w Asia/Tokyo?”, „Zapisz notatkę: test”, „Pokaż moje notatki”, „Pokaż diagnostykę”. Sprawdź etykiety, źródła i brak wartości kluczy w diagnostyce. Automatyczne testy korzystają tylko z lokalnych atrap HTTP/SDK; nie wywołują modeli.

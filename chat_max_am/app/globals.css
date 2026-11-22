@@ -627,3 +627,17 @@ html[data-layout="mobile"] .decor-upper { top: 20%; }
 html[data-layout="mobile"] .decor-lower { top: 74%; }
 html[data-layout="mobile"]:is([data-theme="gothic"], [data-theme="halloween"]) .arena { width: calc(100% - 64px); }
 @media (prefers-reduced-motion: reduce) { .decor-rail *, .decor-rail { animation: none !important; } }
+
+/* Nagłówek i formularz nie mogą zredukować rozmowy do zera po zmianie układu. */
+.chat-grid .chat-panel { display: grid; grid-template-rows: auto minmax(180px, 1fr) auto auto; min-height: min-content; }
+.chat-grid .conversation { min-height: 180px; }
+@media (max-width: 850px) {
+  html:not([data-layout="desktop"]) .skeleton-left { left: -9px; right: auto; }
+  html:not([data-layout="desktop"]) .skeleton-right { right: -9px; left: auto; }
+  html:not([data-layout="desktop"]) .skeleton { width: 46px; opacity: .6; top: 26%; }
+  html:not([data-layout="desktop"])[data-theme="skeleton"] .arena { width: calc(100% - 64px); }
+}
+html[data-layout="mobile"] .skeleton-left { left: max(-9px, calc(50% - 410px)); right: auto; }
+html[data-layout="mobile"] .skeleton-right { right: max(-9px, calc(50% - 410px)); left: auto; }
+html[data-layout="mobile"] .skeleton { width: 46px; opacity: .6; top: 26%; }
+html[data-layout="mobile"][data-theme="skeleton"] .arena { width: calc(100% - 64px); }
