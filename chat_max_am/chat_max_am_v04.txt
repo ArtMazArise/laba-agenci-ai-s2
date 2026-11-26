@@ -87,3 +87,12 @@ Asystent podróży: wybór OpenRouter/Gemini checkboxami, niezależne podsumowan
 
 v04.31
 Asystent podróży: Ponów przy błędzie podsumowania uruchamia wyłącznie wskazane AI na istniejących kartach, bez ponownego pobierania danych i resetowania drugiego wyniku. Serwer sprawdza sesję, dostawcę i komplet kart; licznik narzędzi ponowienia wynosi zero.
+
+v04.32
+Asystent podróży: podsumowania AI nad kartami. Porównaj zachowuje jedno wspólne podsumowanie na AI; instrukcja wymaga nazw i konkretnych danych obu miast oraz uzasadnienia różnicy. Przy podsumowaniu widać parę porównywanych miast. Bez zwiększania liczby wywołań.
+
+v04.33
+Kopiuj całość w Asystencie podróży: najpierw podsumowania obu AI, następnie karty miast, zgodnie z układem strony. Podsumowania i miasta w kopiach oddzielone liniami jak w czacie; zachowano zwarte punkty i eksport JSON.
+
+v04.34
+Usunięto puste linie wokół separatorów z kresek w kopiach Asystenta podróży.

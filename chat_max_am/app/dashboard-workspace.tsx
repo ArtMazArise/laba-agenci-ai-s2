@@ -110,6 +110,16 @@ export default function DashboardWorkspace({ enabled, onBusyChange }: { enabled:
       <button disabled={busy}>{busy ? "Ładuję…" : cards.length ? "Odśwież" : "Pokaż karty"}</button>
     </form>
     <p className="message-metadata">{compare ? "Ta sama data dla obu miast. " : ""}Pogoda i święta dotyczą wybranego terminu; powietrze pokazuje stan bieżący, Wikipedia opis ogólny. Oba AI korzystają z tych samych kart, pobranych raz.</p>
+    <div className="dashboard-grid dashboard-analyses" data-count={analyses.length}>
+      {analyses.map((analysis) => <article className="dashboard-summary" key={analysis.provider} aria-busy={busy && !analysis.summary && !analysis.error}>
+        <div className="panel-heading"><h3>MAX · {providerName(analysis.provider)}</h3><div className="panel-copy-actions">{analysis.error && <button type="button" className="copy-button" disabled={busy || !enabled[analysis.provider]} onClick={() => void retrySummary(analysis)}>Ponów</button>}<CopyButton label="Kopiuj podsumowanie" text={analysis.summary || analysis.error ? copyPanelAnalyses([analysis]) : ""} /></div></div>
+        {cities.length > 1 && <p className="message-metadata">Porównanie: {cities.join(" ↔ ")}</p>}
+        {analysis.summary ? <p>{analysis.summary}</p> : <p role="status">{analysis.error || "MAX myśli…"}</p>}
+        {analysis.stale && <p className="message-metadata">Podsumowanie sprzed ponowienia karty. Kliknij główne „Odśwież”, aby je zaktualizować.</p>}
+        {analysis.stats && <small className="message-metadata">{panelStatsText(analysis.stats)}</small>}
+        {analysis.model && <small>Model: {analysis.model}</small>}
+      </article>)}
+    </div>
     <div className="dashboard-grid" data-count={cities.length}>
       {cities.map((name) => <section key={name}><div className="panel-heading"><h3>{name}</h3><CopyButton label="Kopiuj miasto" text={copyPanelCity(cards.filter((card) => card.city === name), copyContext)} /></div>{cards.filter((card) => card.city === name).map((card) => <article className="dashboard-card" key={card.kind} data-status={card.status} aria-busy={card.status === "loading"}>
         <header><h4>{dashboardTitles[card.kind]}</h4><span role="status">{card.status === "loading" ? "Ładuję…" : card.status === "ok" ? "OK" : "Brak danych"}</span>{card.status === "error" && <button type="button" className="copy-button" disabled={busy} onClick={() => void retryCard(card)}>Ponów</button>}<CopyButton label="Kopiuj kartę" text={copyPanelCard(card)} /></header>
@@ -119,15 +129,6 @@ export default function DashboardWorkspace({ enabled, onBusyChange }: { enabled:
       </article>)}</section>)}
     </div>
     {missing && <p className="questions-error" role="status">{missing}</p>}
-    <div className="dashboard-grid dashboard-analyses" data-count={analyses.length}>
-      {analyses.map((analysis) => <article className="dashboard-summary" key={analysis.provider} aria-busy={busy && !analysis.summary && !analysis.error}>
-        <div className="panel-heading"><h3>MAX · {providerName(analysis.provider)}</h3><div className="panel-copy-actions">{analysis.error && <button type="button" className="copy-button" disabled={busy || !enabled[analysis.provider]} onClick={() => void retrySummary(analysis)}>Ponów</button>}<CopyButton label="Kopiuj podsumowanie" text={analysis.summary || analysis.error ? copyPanelAnalyses([analysis]) : ""} /></div></div>
-        {analysis.summary ? <p>{analysis.summary}</p> : <p role="status">{analysis.error || "MAX myśli…"}</p>}
-        {analysis.stale && <p className="message-metadata">Podsumowanie sprzed ponowienia karty. Kliknij główne „Odśwież”, aby je zaktualizować.</p>}
-        {analysis.stats && <small className="message-metadata">{panelStatsText(analysis.stats)}</small>}
-        {analysis.model && <small>Model: {analysis.model}</small>}
-      </article>)}
-    </div>
     {error && <p className="questions-error" role="alert">{error}</p>}
     <details className="panel-data-credits message-metadata"><summary>Źródła danych</summary><p>Lista stolic: <a href="https://www.geonames.org/export/" target="_blank" rel="noopener noreferrer">GeoNames — CC BY</a> (polskie nazwy i wybór danych dostosowano). Źródła danych miast znajdują się przy kartach.</p></details>
   </section>;

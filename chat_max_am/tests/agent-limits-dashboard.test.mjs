@@ -146,3 +146,13 @@ test('Ponów podsumowanie: sesja, ścisły schemat kart i uprawnienia przed mode
  const disabled=await setup({enabled:false});const failed=await disabled.post(body);
  assert.ok(failed.events.some(e=>e.type==='summary-error'&&e.provider==='google'));assert.equal(disabled.models.length,0);assert.equal(disabled.calls.length,0);
 });
+test('porównanie: oba AI dostają oba miasta i instrukcję jednego wspólnego porównania',async()=>{
+ const app=await setup();const out=await app.post({cities:['Lizbona','Rzym'],date:app.date,providers:['openrouter','google']});
+ assert.equal(out.events.filter(e=>e.type==='summary').length,2);
+ assert.equal(app.models.length,2);
+ for(const options of app.models){
+  assert.deepEqual(JSON.parse(options.prompt).cities,['Lizbona','Rzym']);
+  assert.match(options.instructions,/JEDNO wspólne porównanie OBU miast/);
+  assert.match(options.instructions,/konkretne dane dla każdego/);
+ }
+});
