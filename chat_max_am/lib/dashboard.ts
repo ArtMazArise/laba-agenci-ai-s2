@@ -53,7 +53,7 @@ export async function dashboardCard(kind: DashboardKind, city: string, date: str
     })]);
     return { ...base, fetchedAt: new Date().toISOString(), status: "ok", ...data };
   } catch (error) {
-    return { ...base, status: "error", text: `Brak danych — spróbuj odświeżyć. ${stop.aborted ? "źródło nie odpowiada" : error instanceof Error && !/TURBOPACK|is not a function|__webpack|Cannot read|ReferenceError/i.test(error.message) ? error.message.slice(0, 240) : "Nie udało się pobrać danych tej karty. Spróbuj ponownie."}`, sources: [] };
+    return { ...base, status: "error", text: `Brak danych — spróbuj ponownie. ${stop.aborted ? "źródło nie odpowiada" : error instanceof Error && !/TURBOPACK|is not a function|__webpack|Cannot read|ReferenceError/i.test(error.message) ? error.message.slice(0, 240) : "Nie udało się pobrać danych tej karty. Spróbuj ponownie."}`, sources: [] };
   } finally { if (onAbort) stop.removeEventListener("abort", onAbort); }
 }
 

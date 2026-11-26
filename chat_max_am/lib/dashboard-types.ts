@@ -5,3 +5,11 @@ export type DashboardCard = { city: string; kind: DashboardKind; status: "ok" | 
 
 export type DashboardProvider = "openrouter" | "google";
 export type DashboardAnalysis = { provider: DashboardProvider; summary: string; model: string | null; error: string; stats?: { modelSteps: number; toolCalls: number; elapsedMs: number }; stale?: boolean };
+
+export function sameDashboardCity(first: string, second: string): boolean {
+  const key = (city: string) => city.normalize("NFKC").trim().replace(/\s+/g, " ").toLocaleLowerCase("pl");
+  return Boolean(first.trim() && second.trim() && key(first) === key(second));
+}
+export function selectedDashboardCities(city: string, other: string, compare: boolean): string[] {
+  return compare && !sameDashboardCity(city, other) ? [city.trim(), other.trim()] : [city.trim()];
+}

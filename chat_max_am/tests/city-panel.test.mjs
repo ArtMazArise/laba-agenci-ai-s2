@@ -82,3 +82,45 @@ test('kopie miasta i całości zawierają oba podsumowania, ich błędy i inform
  const whole=copy.namespace.copyWholePanel({...context,cards,date:'2026-11-26'},true);
  const json=JSON.parse(whole.split('\n\nJSON:\n')[1]);assert.equal(json.analyses.length,2);assert.equal(json.analyses[0].stale,true);
 });
+test('takie same miasta: jeden wynik, pięć unikalnych kart zamiast dziesięciu', async () => {
+ const types=await load(new URL('../lib/dashboard-types.ts',import.meta.url).href);await types.evaluate();
+ const {sameDashboardCity,selectedDashboardCities,dashboardKinds}=types.namespace;
+ assert.equal(sameDashboardCity(' Waszyngton, Stany Zjednoczone ', 'waszyngton,  Stany Zjednoczone'),true);
+ const selected=selectedDashboardCities('Waszyngton, Stany Zjednoczone','Waszyngton, Stany Zjednoczone',true);
+ assert.equal(selected.length,1);
+ assert.equal(selected.flatMap(city=>dashboardKinds.map(kind=>`${city}:${kind}`)).length,5);
+ assert.equal(selectedDashboardCities('Radom','Warszawa',true).length,2);
+ assert.equal(selectedDashboardCities('Radom','Warszawa',false).length,1);
+});
+test('kopia JSON pojedynczej karty i AI zachowuje dane oraz statystyki, bez linków', () => {
+ const card={city:'Radom',kind:'air',status:'error',text:'Brak danych',sources:[{title:'Źródło',url:'https://example.org'}],fetchedAt:''};
+ const cardCopy=copy.namespace.copyPanelCard(card,true);
+ const json=JSON.parse(cardCopy.split('\nJSON:\n')[1]);
+ assert.equal(json.kind,'air');assert.equal(json.status,'error');assert.equal(json.text,'Brak danych');assert.equal(cardCopy.includes('https://'),false);
+ const analysis={provider:'google',summary:'Porównanie miast.',model:'test-model',error:'',stats:{modelSteps:1,toolCalls:10,elapsedMs:1000}};
+ const output=JSON.parse(copy.namespace.copyPanelAnalyses([analysis],true).split('\nJSON:\n')[1]);
+ assert.equal(output.provider,'google');assert.equal(output.stats.toolCalls,10);
+});
+test('katalog: wszystkie 50 stolic stanów USA oraz duże i znane miasta, bez dublowania państw i miast Polski', async () => {
+ const source=JSON.parse(await readFile(new URL('../config/city-regions.json',import.meta.url),'utf8'));
+ const stateCapitals=source.cities.filter(city=>city.countryCode==='US'&&city.featureCode==='PPLA');
+ assert.equal(new Set(stateCapitals.map(city=>city.regionCode)).size,50);
+ assert.ok(source.cities.filter(city=>city.featureCode==='PPLA').length>=3400);
+ const {cityOptions,filterCityOptions}=cities.namespace;
+ assert.ok(cityOptions.length>3900);
+ for(const name of ['Los Angeles','Las Vegas','San Francisco','Chicago','Miami','Orlando','Beverly Hills','Key West','Aspen','Sacramento','Albany','Annapolis','Monachium','Sydney']) assert.ok(cityOptions.some(city=>city.name===name),name);
+ assert.equal(cityOptions.filter(city=>city.name==='Warszawa'&&city.countryCode==='PL').length,1);
+ for(const city of stateCapitals) assert.ok(cityOptions.some(option=>option.countryCode==='US' && [option.name,...option.aliases].includes(city.name)),city.name);
+ assert.ok(filterCityOptions('Los Angeles Kalifornia').some(city=>city.name==='Los Angeles'));
+ assert.ok(filterCityOptions('Springfield Illinois').some(city=>city.value==='Springfield, Illinois, US'));
+ assert.ok(filterCityOptions('Springfield Missouri').some(city=>city.value==='Springfield, Missouri, US'));
+ assert.ok(filterCityOptions('Springfield Massachusetts').some(city=>city.value==='Springfield, Massachusetts, US'));
+ assert.equal(cityOptions.filter(city=>city.name==='Waszyngton'&&city.countryCode==='US').length,1);
+});
+test('geokodowanie: region i kraj rozdzielone, stara składnia bez zmian', async () => {
+ const geo=await load(new URL('../lib/geocoding.ts',import.meta.url).href);await geo.evaluate();
+ assert.equal(geo.namespace.cityGeocodingParams('Springfield, Illinois, US').name,'Springfield, Illinois');
+ assert.equal(geo.namespace.cityGeocodingParams('Springfield, Illinois, US').countryCode,'US');
+ assert.equal(geo.namespace.cityGeocodingParams('Radom, Polska').name,'Radom, Polska');
+ assert.equal(geo.namespace.cityGeocodingParams('Radom, Polska').countryCode,undefined);
+});

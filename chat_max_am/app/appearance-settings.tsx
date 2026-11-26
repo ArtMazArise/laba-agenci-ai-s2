@@ -50,6 +50,7 @@ export default function AppearanceSettings() {
         {themes.map((item) => <button type="button" className="theme-option" key={item.id} aria-pressed={theme === item.id} onClick={() => choose(item.id, layout)}><span aria-hidden="true">{item.icon}</span><span>{item.name}</span></button>)}
       </div>
       <label className="layout-option"><span>Układ</span><select aria-label="Układ aplikacji" value={layout} onChange={(event) => choose(theme, event.target.value)}><option value="auto">Auto</option><option value="mobile">Telefon</option><option value="desktop">Komputer</option></select></label>
+      <div id="appearance-logout" />
     </div>
   </aside>;
 }

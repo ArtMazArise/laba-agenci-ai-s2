@@ -642,3 +642,11 @@ test('statystyki narzędzi i czasu w kopii są walidowane niezależnie od krokó
  assert.match(formatMessage(msg,'MAX'),/Kroki modelu: 2 \/ 6/);
  assert.equal(module.namespace.messageBudget({parts:[{type:'data-agent-budget',data:{toolCalls:17,toolLimit:16,elapsedMs:100}}]}),undefined);
 });
+test('kopia czatu: brak pustych linii przy kreskach, także przy końcowych enterach wiadomości i w HTML', () => {
+ const user={id:'compact-user',role:'user',parts:[{type:'text',text:'Pytanie\n\n'}]};
+ const reply={id:'compact-reply',role:'assistant',parts:[{type:'text',text:'Odpowiedź\n\n'}]};
+ for(const text of [formatConversation([user,reply],'MAX'),formatCombinedConversation([user,reply],[])]) assert.doesNotMatch(text,/\n\n-{63}|-{63}\n\n/);
+ const html=formatConversation([user,reply],'MAX',false,{},true);
+ assert.match(html,/<hr style="margin:0;/);
+ assert.match(html,/<article style="margin:0;padding:0">/);
+});

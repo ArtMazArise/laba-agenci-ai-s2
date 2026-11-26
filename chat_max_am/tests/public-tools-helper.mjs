@@ -10,6 +10,8 @@ export async function loadPublicToolsModule(context) {
     this.setExport("tool", tool);
     this.setExport("jsonSchema", jsonSchema);
   }, { context });
-  await module.link((name) => { if (name === "ai") return ai; throw Error(`Unexpected public-tools import: ${name}`); });
+  const geocoding = new vm.SourceTextModule(ts.transpileModule(await readFile(new URL("../lib/geocoding.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText, { context });
+  await geocoding.link(() => { throw Error("Unexpected geocoding import"); });
+  await module.link((name) => { if (name === "./geocoding") return geocoding; if (name === "ai") return ai; throw Error(`Unexpected public-tools import: ${name}`); });
   return module;
 }

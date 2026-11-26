@@ -62,6 +62,7 @@
     "Sprawdź pogodę jutro w Lizbonie. Jeśli źródło nie odpowie w limicie czasu, pokaż komunikat o niedostępności zamiast zgadywać.",
     "Przygotuj zestaw danych do dashboardu Lizbony na jutro: pogoda, bieżąca jakość powietrza, wschód i zachód słońca, święta i opis z Wikipedii. Wyraźnie wskaż każde niedostępne źródło.",
     "Przygotuj zestaw danych dla Krakowa na termin za 30 dni: pogoda, bieżące powietrze, wschód i zachód słońca, święta i Wikipedia. Brak prognozy nie może usuwać pozostałych danych.",
-    "Porównaj Lizbonę i Rzym na jutro pod kątem pleneru: pogoda, bieżące powietrze, światło, święta i opis z Wikipedii. Poleć jedno miasto na podstawie potwierdzonych danych i wymień braki."
+    "Porównaj Lizbonę i Rzym na jutro pod kątem pleneru: pogoda, bieżące powietrze, światło, święta i opis z Wikipedii. Poleć jedno miasto na podstawie potwierdzonych danych i wymień braki.",
+    "Przygotuj budżet wyjazdu do Lizbony w trzech kolejnych etapach. Najpierw sprawdź bieżący średni kurs EUR w NBP narzędziem kursWalutyNBP. Dopiero po otrzymaniu kursu użyj narzędzia kalkulator, aby obliczyć, ile EUR otrzymam za 1500 zł (1500 podziel przez pobrany kurs). Dopiero po otrzymaniu wyniku zapisz narzędziem notatki notatkę z kwotą w PLN i EUR, kursem, datą publikacji kursu i celem podróży. Wykonuj narzędzia kolejno, nie równocześnie. Na koniec pokaż krótkie podsumowanie; zaznacz, że przeliczenie jest orientacyjne i nie uwzględnia opłat. Jeśli któregoś etapu nie uda się wykonać, wskaż brak i nie zapisuj wymyślonego wyniku."
   ]
 }

@@ -9,6 +9,7 @@ import type { WeatherLocation } from "@/lib/public-tools";
 import type { ChatRequestMode } from "@/lib/chat-result";
 import ImageAttachments, { useImageAttachments, prepareImagePart } from "./image-attachments";
 import LogoutButton from "./logout-button";
+import ResponseCard from "./response-card";
 import DashboardWorkspace from "./dashboard-workspace";
 import HauntedScene, { Skull, Pumpkin } from "./haunted-scene";
 import BuildInfo, { type AppInfo } from "./build-info";
@@ -449,8 +450,7 @@ function ChatPanel({ chat, title, modelName, mode, dueling, canDuel, onStartDuel
         const preview = item.parts.find((part) => part.type === "data-chat-preview");
         const previewText = chat.isBusy && item === chat.messages.at(-1) && preview && "data" in preview && typeof preview.data === "string" ? preview.data : "";
         const presentation = item.role === "assistant" && !result ? assistantPresentation(messageText(item)) : { text: messageText(item), category: undefined, review: undefined };
-        return <div className="conversation-entry" key={item.id}><div className={`message message-${item.role}`}>
-          <div className="message-heading"><span className="message-author">{item.role === "user" ? "Ty" : title}{item.role === "assistant" && <ResponseTime milliseconds={chat.responseTimes[item.id]} />}</span>{item.role === "assistant" && <ToolBadges message={item} />}<div className="message-copy-controls"><CopyButton text={canCopy ? formatMessage(item, title, false, chat.responseTimes[item.id]) : ""} html={canCopy ? formatMessageHtml(item, title, false, chat.responseTimes[item.id]) : undefined} imageUrl={singleImage} /><CopyButton text={canCopy ? formatMessage(item, title, true, chat.responseTimes[item.id]) : ""} html={canCopy ? formatMessageHtml(item, title, true, chat.responseTimes[item.id]) : undefined} imageUrl={singleImage} label="Kopiuj z JSON" /></div></div>
+        return <div className="conversation-entry" key={item.id}><ResponseCard messageRole={item.role} author={<>{item.role === "user" ? "Ty" : title}{item.role === "assistant" && <ResponseTime milliseconds={chat.responseTimes[item.id]} />}</>} badges={item.role === "assistant" && <ToolBadges message={item} />} actions={<><CopyButton text={canCopy ? formatMessage(item, title, false, chat.responseTimes[item.id]) : ""} html={canCopy ? formatMessageHtml(item, title, false, chat.responseTimes[item.id]) : undefined} imageUrl={singleImage} /><CopyButton text={canCopy ? formatMessage(item, title, true, chat.responseTimes[item.id]) : ""} html={canCopy ? formatMessageHtml(item, title, true, chat.responseTimes[item.id]) : undefined} imageUrl={singleImage} label="Kopiuj z JSON" /></>}>
           {isAnalysis && <small className="message-metadata">Szkic odpowiedzi</small>}
           {item.role === "user" && images.map((url, index) => <AnalyzedImage key={index} url={url} index={index} />)}
           <span>{presentation.text || previewText}</span>
@@ -472,7 +472,7 @@ function ChatPanel({ chat, title, modelName, mode, dueling, canDuel, onStartDuel
           {item.role === "assistant" && <TimingDetails message={item} />}
           {item.role === "assistant" && <AgentSteps message={item} />}
           </div>
-        </div></div>;
+        </ResponseCard></div>;
       })}
     </section>
     <div className="panel-feedback">
@@ -815,11 +815,11 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
 
   return <>
     <HauntedScene />
+    <LogoutButton beforeLogout={stopDuel} inToolbar />
     <main className="arena">
       <header>
         <div className="arena-header-row">
           <p className="eyebrow"><span /> PO DRUGIEJ STRONIE EKRANU</p>
-          <LogoutButton beforeLogout={stopDuel} />
         </div>
         <h1>Jestem <span>MAX</span>, od AM</h1>
         <p className="subtitle"><span className="theme-intro theme-intro-skeleton">Komnata kości.</span><span className="theme-intro theme-intro-halloween">Dyniowy zakątek.</span><span className="theme-intro theme-intro-gothic">Gotycki salon.</span>{" "}Wybierz jednego MAX-a lub zaproś obu do pojedynku.</p>

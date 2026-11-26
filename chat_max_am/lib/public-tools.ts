@@ -1,3 +1,4 @@
+import { cityGeocodingParams } from "./geocoding";
 import { jsonSchema, tool } from "ai";
 
 export type WeatherLocation = { latitude: number; longitude: number };
@@ -132,12 +133,14 @@ export async function pogodaOpenMeteo(input: WeatherInput, deps: Dependencies = 
     let location: Record<string, unknown> = { name: "Twoja lokalizacja", ...browserLocation };
     if (city) {
       const geocoding = new URL("https://geocoding-api.open-meteo.com/v1/search");
-      geocoding.search = new URLSearchParams({ name: city, count: "1", language: "pl", format: "json" }).toString();
+      const query = cityGeocodingParams(city);
+      geocoding.search = new URLSearchParams(query).toString();
       const geo = await requestJson(geocoding.href, deps);
       if (!geo.ok) return failed("Open-Meteo nie może teraz wyszukać miejscowości. Spróbuj później.", deps);
       const data = object(geo.data);
       location = object(Array.isArray(data.results) ? data.results[0] : undefined);
       if (!Object.keys(location).length) return failed("Nie znaleziono miejscowości. Podaj jej nazwę z krajem lub regionem.", deps);
+      if (query.countryCode && location.country_code !== query.countryCode) return failed("Nie potwierdzono miejscowości w wybranym kraju. Doprecyzuj lokalizację.", deps);
     }
     if (typeof location.name !== "string" || !finite(location.latitude) || !finite(location.longitude) || Math.abs(location.latitude) > 90 || Math.abs(location.longitude) > 180) return failed("Open-Meteo zwróciło nieprawidłową lokalizację.", deps);
     const forecast = new URL("https://api.open-meteo.com/v1/forecast");

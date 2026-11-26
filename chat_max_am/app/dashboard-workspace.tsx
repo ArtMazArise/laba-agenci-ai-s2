@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { dashboardKinds, dashboardTitles, type DashboardAnalysis, type DashboardProvider } from "@/lib/dashboard-types";
+import { dashboardKinds, dashboardTitles, sameDashboardCity, selectedDashboardCities, type DashboardAnalysis, type DashboardProvider } from "@/lib/dashboard-types";
+import ResponseCard from "./response-card";
 import CityPicker from "./city-picker";
 import CopyButton from "./copy-button";
 import { copyPanelCard, copyPanelCity, copyPanelAnalyses, copyWholePanel, panelStatsText, type PanelCard } from "@/lib/dashboard-copy";
@@ -20,7 +21,8 @@ export default function DashboardWorkspace({ enabled, onBusyChange }: { enabled:
   }
   async function load() {
     if (busy || !city.trim() || compare && !other.trim()) return;
-    const cities = [city.trim(), ...(compare ? [other.trim()] : [])];
+    const cities = selectedDashboardCities(city, other, compare);
+    if (compare && cities.length === 1) { setCompare(false); setOther(""); }
     const providers = (["openrouter", "google"] as const).filter((provider) => enabled[provider] && selected[provider]);
     const controller = new AbortController(); task.current?.abort(); task.current = controller;
     setResultDate(date); setBusy(true); setError("");
@@ -103,33 +105,37 @@ export default function DashboardWorkspace({ enabled, onBusyChange }: { enabled:
     <div className="panel-heading"><h2 id="dashboard-title">Asystent podróży</h2><div className="panel-copy-actions"><CopyButton label="Kopiuj całość" text={copyWholePanel(copyInput)} /><CopyButton label="Kopiuj całość z JSON" text={copyWholePanel(copyInput, true)} /></div></div>
     <div className="chat-mode-buttons"><button type="button" className="chat-mode-button" aria-pressed={!compare} disabled={busy} onClick={() => setCompare(false)}>Jedno miasto</button><button type="button" className="chat-mode-button" aria-pressed={compare} disabled={busy} onClick={() => setCompare(true)}>Porównaj</button></div>
     <form className="dashboard-form" onSubmit={(event) => { event.preventDefault(); void load(); }}>
-      <CityPicker label="Miasto" value={city} onChange={setCity} disabled={busy} />
-      {compare && <CityPicker label="Drugie miasto" value={other} onChange={setOther} disabled={busy} />}
+      <CityPicker label="Miasto" value={city} onChange={(value) => { setCity(value); if (compare && sameDashboardCity(value, other)) { setCompare(false); setOther(""); } }} disabled={busy} />
+      {compare && <CityPicker label="Drugie miasto" value={other} onChange={(value) => { if (sameDashboardCity(city, value)) { setCompare(false); setOther(""); } else setOther(value); }} disabled={busy} />}
       <label>Termin<input type="date" value={date} onChange={(e) => setDate(e.target.value)} required disabled={busy} /></label>
       <fieldset className="dashboard-providers"><legend>Podsumowania AI</legend>{(["openrouter", "google"] as const).map((provider) => <label key={provider}><input type="checkbox" checked={enabled[provider] && selected[provider]} disabled={busy || !enabled[provider]} onChange={(event) => setSelected((old) => ({ ...old, [provider]: event.target.checked }))} />{providerName(provider)}</label>)}</fieldset>
-      <button disabled={busy}>{busy ? "Ładuję…" : cards.length ? "Odśwież" : "Pokaż karty"}</button>
+      <button disabled={busy}>{busy ? "Ładuję…" : compare ? "Porównaj" : "Sprawdź"}</button>
     </form>
     <p className="message-metadata">{compare ? "Ta sama data dla obu miast. " : ""}Pogoda i święta dotyczą wybranego terminu; powietrze pokazuje stan bieżący, Wikipedia opis ogólny. Oba AI korzystają z tych samych kart, pobranych raz.</p>
     <div className="dashboard-grid dashboard-analyses" data-count={analyses.length}>
-      {analyses.map((analysis) => <article className="dashboard-summary" key={analysis.provider} aria-busy={busy && !analysis.summary && !analysis.error}>
-        <div className="panel-heading"><h3>MAX · {providerName(analysis.provider)}</h3><div className="panel-copy-actions">{analysis.error && <button type="button" className="copy-button" disabled={busy || !enabled[analysis.provider]} onClick={() => void retrySummary(analysis)}>Ponów</button>}<CopyButton label="Kopiuj podsumowanie" text={analysis.summary || analysis.error ? copyPanelAnalyses([analysis]) : ""} /></div></div>
-        {cities.length > 1 && <p className="message-metadata">Porównanie: {cities.join(" ↔ ")}</p>}
-        {analysis.summary ? <p>{analysis.summary}</p> : <p role="status">{analysis.error || "MAX myśli…"}</p>}
-        {analysis.stale && <p className="message-metadata">Podsumowanie sprzed ponowienia karty. Kliknij główne „Odśwież”, aby je zaktualizować.</p>}
-        {analysis.stats && <small className="message-metadata">{panelStatsText(analysis.stats)}</small>}
-        {analysis.model && <small>Model: {analysis.model}</small>}
-      </article>)}
+      {analyses.map((analysis) => <ResponseCard key={analysis.provider} className="travel-response" author={`MAX · ${providerName(analysis.provider)}`} busy={busy && !analysis.summary && !analysis.error} actions={<>
+        {analysis.error && <button type="button" className="copy-button" disabled={busy || !enabled[analysis.provider]} onClick={() => void retrySummary(analysis)}>Ponów</button>}
+        <CopyButton text={analysis.summary || analysis.error ? copyPanelAnalyses([analysis]) : ""} />
+        <CopyButton label="Kopiuj z JSON" text={analysis.summary || analysis.error ? copyPanelAnalyses([analysis], true) : ""} />
+      </>}>
+        {cities.length > 1 && <small className="message-metadata">Porównanie: {cities.join(" ↔ ")}</small>}
+        <span role={analysis.error ? "alert" : undefined}>{analysis.summary || analysis.error || "MAX myśli…"}</span>
+        {analysis.stale && <small className="message-metadata">Podsumowanie sprzed ponowienia karty. Kliknij „Sprawdź” lub „Porównaj”, aby je zaktualizować.</small>}
+        <div className="response-facts">{analysis.stats && <small className="message-metadata">{panelStatsText(analysis.stats)}</small>}{analysis.model && <small className="message-metadata">Model: {analysis.model}</small>}</div>
+      </ResponseCard>)}
     </div>
     <div className="dashboard-grid" data-count={cities.length}>
-      {cities.map((name) => <section key={name}><div className="panel-heading"><h3>{name}</h3><CopyButton label="Kopiuj miasto" text={copyPanelCity(cards.filter((card) => card.city === name), copyContext)} /></div>{cards.filter((card) => card.city === name).map((card) => <article className="dashboard-card" key={card.kind} data-status={card.status} aria-busy={card.status === "loading"}>
-        <header><h4>{dashboardTitles[card.kind]}</h4><span role="status">{card.status === "loading" ? "Ładuję…" : card.status === "ok" ? "OK" : "Brak danych"}</span>{card.status === "error" && <button type="button" className="copy-button" disabled={busy} onClick={() => void retryCard(card)}>Ponów</button>}<CopyButton label="Kopiuj kartę" text={copyPanelCard(card)} /></header>
-        <p>{card.text || "Pobieram dane…"}</p>
-        {card.sources.map((source) => <a key={source.url} href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a>)}
-        {card.fetchedAt && <small>pobrano: {new Date(card.fetchedAt).toLocaleString("pl-PL")}</small>}
-      </article>)}</section>)}
+      {cities.map((name) => <section key={name}><div className="panel-heading"><h3>{name}</h3><CopyButton label="Kopiuj miasto" text={copyPanelCity(cards.filter((card) => card.city === name), copyContext)} /></div>{cards.filter((card) => card.city === name).map((card) => <ResponseCard key={card.kind} className="travel-response" data-status={card.status} busy={card.status === "loading"} author={dashboardTitles[card.kind]} badges={<span className="tool-badge" role="status">{card.status === "loading" ? "Ładuję…" : card.status === "ok" ? "OK" : "Brak danych"}</span>} actions={<>
+        {card.status === "error" && <button type="button" className="copy-button" disabled={busy} onClick={() => void retryCard(card)}>Ponów</button>}
+        <CopyButton text={copyPanelCard(card)} /><CopyButton label="Kopiuj z JSON" text={copyPanelCard(card, true)} />
+      </>}>
+        <span>{card.text || "Pobieram dane…"}</span>
+        {card.sources.length > 0 && <div className="message-sources"><h4>Źródła</h4><ul>{card.sources.map((source) => <li key={source.url}><a href={source.url} target="_blank" rel="noopener noreferrer">{source.title}</a></li>)}</ul></div>}
+        {card.fetchedAt && <small className="message-metadata">pobrano: {new Date(card.fetchedAt).toLocaleString("pl-PL")}</small>}
+      </ResponseCard>)}</section>)}
     </div>
     {missing && <p className="questions-error" role="status">{missing}</p>}
     {error && <p className="questions-error" role="alert">{error}</p>}
-    <details className="panel-data-credits message-metadata"><summary>Źródła danych</summary><p>Lista stolic: <a href="https://www.geonames.org/export/" target="_blank" rel="noopener noreferrer">GeoNames — CC BY</a> (polskie nazwy i wybór danych dostosowano). Źródła danych miast znajdują się przy kartach.</p></details>
+    <details className="panel-data-credits message-metadata"><summary>Źródła danych</summary><p>Lista stolic państw i regionów oraz miasta USA: <a href="https://www.geonames.org/export/" target="_blank" rel="noopener noreferrer">GeoNames — CC BY</a> (polskie nazwy i wybór danych dostosowano). Źródła danych miast znajdują się przy kartach.</p></details>
   </section>;
 }

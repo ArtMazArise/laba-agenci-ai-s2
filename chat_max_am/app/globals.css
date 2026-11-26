@@ -874,3 +874,22 @@ html[data-layout="mobile"] .dashboard-grid { grid-template-columns:minmax(0,1fr)
 .dashboard-form .dashboard-providers label { flex: 0 0 auto; flex-direction: row; align-items: center; white-space: nowrap; }
 .dashboard-form .dashboard-providers input { width: 18px; height: 18px; min-height: 0; padding: 0; accent-color: var(--accent); }
 .dashboard-summary > small { display: block; margin-top: 6px; }
+/* Ten sam komponent i bazowe style odpowiedzi w czacie oraz Asystencie podróży. */
+.dashboard-workspace .travel-response { width: 100%; max-width: 100%; margin: 12px 0; align-self: start; }
+.travel-response[data-status="error"] .tool-badge { color: #efa7a7; }
+.travel-response[data-status="loading"] .tool-badge { color: var(--muted); }
+/* Niższy nagłówek; wyjście na prawym końcu paska ustawień. */
+.appearance-inner { min-height: 50px; padding-block: 6px; }
+.appearance-inner > .layout-option { margin-left: auto; }
+#appearance-logout:empty { display: none; }
+#appearance-logout .logout-area button { min-height: 38px; padding: 6px 14px; }
+#appearance-logout .logout-area { position: relative; }
+#appearance-logout .logout-area p { position: absolute; right: 0; top: 100%; z-index: 70; width: 230px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+html[data-layout] .arena { margin-top: 16px; }
+.arena > header { margin-bottom: 16px; }
+.arena > header h1 { margin: 12px 0 8px; }
+@media(max-width: 560px) { .appearance-inner > .theme-options { width: 100%; flex-wrap: wrap; } }
+html[data-layout="mobile"] .appearance-inner > .theme-options { width: 100%; flex-wrap: wrap; }
+.city-picker-options > button { height: 56px; min-height: 56px; max-height: 56px; }
+.city-picker-options > button > span { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; line-height: 1.4; }
+.city-picker-options > button > small { flex: 0 0 auto; }

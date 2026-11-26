@@ -96,3 +96,12 @@ Kopiuj całość w Asystencie podróży: najpierw podsumowania obu AI, następni
 
 v04.34
 Usunięto puste linie wokół separatorów z kresek w kopiach Asystenta podróży.
+
+v04.35
+Zwykły czat: zwarte separatory w tekście i kopii HTML, bez marginesów przy kreskach. Asystent podróży: identyczne miasta automatycznie przełączają formularz na jeden wynik; przycisk Sprawdź/Porównaj. Kopiuj z JSON dla każdej karty i podsumowania. Wspólny komponent ResponseCard dla wiadomości czatu oraz kart i odpowiedzi Asystenta. Niższy nagłówek, Wyjdź przeniesione za Układ na pasek ustawień z zachowaniem zatrzymania pojedynku i usunięcia sesji.
+
+v04.36
+Katalog miast rozszerzony o stolice regionów ADM1 według GeoNames (3476 rekordów, w tym wszystkie 50 stolic stanów USA), duże miasta USA i jawny wybór znanych mniejszych miejsc. Scalono duplikaty z dotychczasową listą, dodano regiony, polskie aliasy i wyszukiwanie po kilku słowach. Długa lista renderowana fragmentami z obsługą klawiatury. Geokodowanie rozdziela region i kod kraju, aby odróżniać miasta o identycznych nazwach. Dodano skrypty pobierania i importu publicznych danych.
+
+v04.37
+Dodano do propozycji poleceń scenariusz budżetu podróży: pobranie kursu EUR z NBP, osobne przeliczenie kalkulatorem i zapis wyniku w notatce, kolejno po wynikach poprzednich narzędzi. Bez wykonywania prawdziwego wywołania modelu.

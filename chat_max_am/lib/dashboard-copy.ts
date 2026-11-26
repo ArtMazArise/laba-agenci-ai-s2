@@ -8,14 +8,15 @@ function cardPoint(card: PanelCard): string {
 }
 export type PanelStats = { modelSteps: number; toolCalls: number; elapsedMs: number };
 export function panelStatsText(stats?: PanelStats): string { return stats ? `Kroki modelu: ${stats.modelSteps} · narzędzia: ${stats.toolCalls} / 16 · czas: ${(stats.elapsedMs / 1000).toFixed(2)} s` : ""; }
-export function copyPanelAnalyses(analyses: DashboardAnalysis[]): string {
-  return analyses.map((analysis) => [
+export function copyPanelAnalyses(analyses: DashboardAnalysis[], withJson = false): string {
+  const text = analyses.map((analysis) => [
     `MAX · ${analysis.provider === "google" ? "Gemini" : "OpenRouter"}`,
     copyPanelSummary(analysis.summary, analysis.model, analysis.stats),
     compact(analysis.error),
     !analysis.summary ? panelStatsText(analysis.stats) : "",
-    analysis.stale ? "Podsumowanie sprzed ponowienia karty. Odśwież całość, aby je zaktualizować." : "",
+    analysis.stale ? "Podsumowanie sprzed ponowienia karty. Sprawdź dane ponownie, aby je zaktualizować." : "",
   ].filter(Boolean).join("\n")).join(separator);
+  return withJson && analyses.length ? `${text}\nJSON:\n${JSON.stringify(analyses.length === 1 ? exportAnalysis(analyses[0]) : analyses.map(exportAnalysis), null, 2)}` : text;
 }
 export function copyPanelCity(cards: PanelCard[], context?: { summary: string; model: string | null; stats?: PanelStats; missing: string; error: string; analyses?: DashboardAnalysis[] }): string {
   if (!cards.length) return "";
@@ -23,7 +24,12 @@ export function copyPanelCity(cards: PanelCard[], context?: { summary: string; m
   const cityText = [compact(cards[0].city), ...cards.map(cardPoint), times.length ? `Pobrano: ${times.join("; ")} (Europe/Warsaw)` : ""].filter(Boolean).join("\n");
   return [cityText, context ? context.analyses ? copyPanelAnalyses(context.analyses) : copyPanelSummary(context.summary, context.model, context.stats) : "", context?.missing ? compact(context.missing) : "", context?.error ? compact(context.error) : ""].filter(Boolean).join(separator);
 }
-export function copyPanelCard(card: PanelCard): string { return copyPanelCity([card]); }
+function exportCard(card: PanelCard) { return { ...card, city: compact(card.city), text: compact(card.text), sources: card.sources.map((source) => ({ title: compact(source.title) })) }; }
+function exportAnalysis(analysis: DashboardAnalysis) { return { ...analysis, summary: compact(analysis.summary), error: compact(analysis.error) }; }
+export function copyPanelCard(card: PanelCard, withJson = false): string {
+  const text = copyPanelCity([card]);
+  return withJson ? `${text}\nJSON:\n${JSON.stringify(exportCard(card), null, 2)}` : text;
+}
 export function copyPanelSummary(summary: string, model: string | null, stats?: PanelStats): string {
   return summary ? `Podsumowanie agenta: ${compact(summary)}\nModel: ${compact(model ?? "dostawca nie potwierdził identyfikatora")}${stats ? `\n${panelStatsText(stats)}` : ""}` : "";
 }
@@ -37,10 +43,10 @@ export function copyWholePanel(input: { cards: PanelCard[]; date: string; summar
   const result = {
     date: input.date,
     cities: [...new Set(input.cards.map((card) => card.city))],
-    ...(input.analyses ? { analyses: input.analyses.map((analysis) => ({ ...analysis, summary: compact(analysis.summary), error: compact(analysis.error) })) } : {}),
+    ...(input.analyses ? { analyses: input.analyses.map(exportAnalysis) } : {}),
     summary: compact(input.summary) || null,
     model: input.model,
-    cards: input.cards.map((card) => ({ ...card, city: compact(card.city), text: compact(card.text), sources: card.sources.map((source) => ({ title: compact(source.title) })) })),
+    cards: input.cards.map(exportCard),
     missing: compact(input.missing) || null,
     error: compact(input.error) || null,
     stats: input.stats ? { modelSteps: input.stats.modelSteps, toolCalls: input.stats.toolCalls, elapsedMs: input.stats.elapsedMs } : null,

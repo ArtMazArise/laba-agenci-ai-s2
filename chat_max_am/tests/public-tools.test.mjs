@@ -346,3 +346,18 @@ test('czas: strefa IANA, zmiana dnia oraz zła strefa', async () => {
   assert.equal((await tools.aktualnyCzas.inputSchema.validate({ timezone: 2 })).success, false);
   assert.equal((await tools.kursWalutyNBP.inputSchema.validate({ currency: 'EUR', date: '', amount: '100' })).success, false);
 });
+test('pogoda miasta z katalogu: zachowuje region i filtr kraju zamiast wybierać inne Springfield', async()=>{
+ const calls=[];
+ const result=await pogodaOpenMeteo({city:'Springfield, Illinois, US',startOffsetDays:0,days:1},{now,fetcher:async url=>{
+  const u=new URL(url);calls.push(u);
+  if(u.hostname.startsWith('geocoding')){
+   assert.equal(u.searchParams.get('name'),'Springfield, Illinois');assert.equal(u.searchParams.get('countryCode'),'US');
+   return reply({results:[{name:'Springfield',country_code:'US',latitude:39.8,longitude:-89.65}]});
+  }
+  assert.equal(u.searchParams.get('latitude'),'39.8');assert.equal(u.searchParams.get('longitude'),'-89.65');
+  return reply({timezone:'America/Chicago',daily:{time:['2026-11-15'],temperature_2m_min:[1],temperature_2m_max:[5],precipitation_sum:[0],weather_code:[0]}});
+ }});
+ assert.equal(result.ok,true);assert.equal(calls.length,2);
+ const wrong=await pogodaOpenMeteo({city:'Springfield, Illinois, US',startOffsetDays:0,days:1},{now,fetcher:async()=>reply({results:[{name:'Springfield',country_code:'CA',latitude:40,longitude:-90}]})});
+ assert.equal(wrong.ok,false);assert.match(wrong.message,/wybranym kraju/);
+});

@@ -1,8 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
-export default function LogoutButton({ beforeLogout }: { beforeLogout: () => void }) {
+import { createPortal } from "react-dom";
+
+export default function LogoutButton({ beforeLogout, inToolbar = false }: { beforeLogout: () => void; inToolbar?: boolean }) {
+  const [toolbar, setToolbar] = useState<HTMLElement | null>(null);
+  useEffect(() => { if (inToolbar) setToolbar(document.getElementById("appearance-logout")); }, [inToolbar]);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   async function leave() {
@@ -16,5 +20,6 @@ export default function LogoutButton({ beforeLogout }: { beforeLogout: () => voi
       window.location.replace("/");
     } catch { setError("Nie udało się wyjść. Spróbuj ponownie."); setPending(false); }
   }
-  return <div className="logout-area"><button className="secondary-button" onClick={() => void leave()} disabled={pending}>{pending ? "Wychodzę…" : "Wyjdź"}</button>{error && <p role="alert">{error}</p>}</div>;
+  const button = <div className="logout-area"><button className="secondary-button" onClick={() => void leave()} disabled={pending}>{pending ? "Wychodzę…" : "Wyjdź"}</button>{error && <p role="alert">{error}</p>}</div>;
+  return inToolbar ? toolbar ? createPortal(button, toolbar) : null : button;
 }

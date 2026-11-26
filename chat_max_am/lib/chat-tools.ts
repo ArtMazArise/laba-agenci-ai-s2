@@ -264,9 +264,9 @@ export function messageImageUrls(message: Pick<UIMessage, "parts">) {
 }
 
 export function formatMessageHtml(message: Pick<UIMessage, "role" | "parts">, assistantName: string, withJson = false, responseTime?: number) {
-  const text = escapeClipboardHtml(formatMessage(message, assistantName, withJson, responseTime));
-  const images = messageImageUrls(message).map((url) => `<p><img src="${url}" alt="Zdjęcie z rozmowy" style="max-width:100%;height:auto"></p>`).join("");
-  return `<article><div style="white-space:pre-wrap">${text}</div>${images}</article>`;
+  const text = escapeClipboardHtml(formatMessage(message, assistantName, withJson, responseTime).trim());
+  const images = messageImageUrls(message).map((url) => `<p style="margin:0"><img src="${url}" alt="Zdjęcie z rozmowy" style="max-width:100%;height:auto"></p>`).join("");
+  return `<article style="margin:0;padding:0"><div style="white-space:pre-wrap;margin:0">${text}</div>${images}</article>`;
 }
 
 export function assistantPresentation(text: string) {
@@ -296,7 +296,7 @@ export function clientMessageText(message: Pick<UIMessage, "role" | "parts">) {
 }
 
 export function formatConversation(messages: UIMessage[], assistantName: string, withJson = false, responseTimes: Record<string, number> = {}, asHtml = false) {
-  return messages.filter((message) => messageText(message).trim() || messageImageUrls(message).length).map((message) => asHtml ? formatMessageHtml(message, assistantName, withJson, responseTimes[message.id]) : formatMessage(message, assistantName, withJson, responseTimes[message.id])).join(asHtml ? "<hr>" : `\n${"-".repeat(63)}\n`);
+  return messages.filter((message) => messageText(message).trim() || messageImageUrls(message).length).map((message) => asHtml ? formatMessageHtml(message, assistantName, withJson, responseTimes[message.id]) : formatMessage(message, assistantName, withJson, responseTimes[message.id])).map((text) => asHtml ? text : text.trim()).join(asHtml ? '<hr style="margin:0;border:0;border-top:1px solid #888">' : `\n${"-".repeat(63)}\n`);
 }
 
 export function formatCombinedConversation(openrouter: UIMessage[], google: UIMessage[], withJson = false, responseTimes: Partial<Record<"openrouter" | "google", Record<string, number>>> = {}, asHtml = false) {
@@ -323,7 +323,7 @@ export function formatCombinedConversation(openrouter: UIMessage[], google: UIMe
     ...(group.question ? [asHtml ? group.question : `Ty: ${group.question}`] : []),
     ...group.openrouter,
     ...group.google,
-  ]).join(asHtml ? "<hr>" : `\n${"-".repeat(63)}\n`);
+  ]).map((text) => asHtml ? text : text.trim()).join(asHtml ? '<hr style="margin:0;border:0;border-top:1px solid #888">' : `\n${"-".repeat(63)}\n`);
 }
 
 export function weatherNeedsLocation(text: string, hasLocation: boolean) {
