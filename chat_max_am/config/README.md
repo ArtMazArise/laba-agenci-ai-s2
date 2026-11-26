@@ -340,3 +340,75 @@ Dokumentacja sprawdzona przed implementacją:
 - AI SDK 7: lokalna dokumentacja `node_modules/ai/docs/03-ai-sdk-core/15-tools-and-tool-calling.mdx` i typy biblioteki (tool z inputSchema i execute).
 
 Test ręczny w przeglądarce: „Przelicz 100 EUR na PLN”, „Jakie są święta w Niemczech w 2032 roku?”, „Co według Wikipedii oznacza fotosynteza?”, „Oblicz 12 razy 7”, „Która jest teraz godzina w Asia/Tokyo?”, „Zapisz notatkę: test”, „Pokaż moje notatki”, „Pokaż diagnostykę”. Sprawdź etykiety, źródła i brak wartości kluczy w diagnostyce. Automatyczne testy korzystają tylko z lokalnych atrap HTTP/SDK; nie wywołują modeli.
+
+### Proste polecenia notatek bez modelu (v04.07)
+
+W trybie czatu polecenia „Dodaj/Zapisz notatkę: …”, „Wypisz/Pokaż notatki” i „Sprawdź, ile jest notatek” obsługuje lokalnie `/api/agent`, po sprawdzeniu sesji i walidacji wiadomości. Nie wywołuje wtedy OpenRouter ani Gemini. Wynik i kopia mają oznaczenie „lokalnie, bez modelu AI”, etykietę notatki i czasy z zerowym czasem modelu. Pozostałe, złożone polecenia nadal może obsłużyć agent przez function calling.
+
+Powtórzona treść jest dozwolona jako nowy wpis. Ta sama wspólna wysyłka do dwóch modeli ma wspólny sharedTurnId i daje jeden zapis w pamięci procesu. Nowa wysyłka ma nowy identyfikator, więc może utworzyć identyczną notatkę. Ponowienie tego samego requestu jest idempotentne. Identyfikatory zapisu nie są wypisywane w wynikach narzędzia. Pamięć nadal jest lokalna dla procesu; osobne instancje hostingu nie współdzielą jej bez bazy danych.
+
+### Dodatkowe narzędzia (v04.09)
+
+- `firmaNIP_MF({nip,date})`: sprawdza sumę kontrolną polskiego NIP i datę (pusta = dziś w Warszawie), następnie pobiera `GET https://wykazpodatnikowvat.mf.gov.pl/api/search/nip/{nip}?date=RRRR-MM-DD`. Z odpowiedzi `result.subject` przekazuje tylko NIP, nazwę i status VAT, datę sprawdzenia, fetchedAt i źródło. Nie przekazuje PESEL, adresów, reprezentantów ani rachunków bankowych. Brak wpisu nie jest dowodem nieistnienia firmy. HTTP 429 pokazuje komunikat o limicie, nie uruchamia pętli ponowień. [Dokumentacja MF](https://www.gov.pl/web/kas/api-wykazu-podatnikow-vat), [opis metod i odpowiedzi](https://www.gov.pl/attachment/f334f334-2c82-457b-9104-67dde27f741f).
+- `swiatloSunriseSunset({city,date})`: geokodowanie miasta w Open-Meteo, następnie `https://api.sunrise-sunset.org/v2` z lat, lng, date i tz. Zwraca wschód, zachód, długość dnia i złotą godzinę w strefie miasta. date przyjmuje YYYY-MM-DD, today, tomorrow lub pusty tekst. Polarne null pozostaje null. Obok danych wyświetla źródło z wymaganym odnośnikiem [Sunrise-Sunset.org](https://sunrise-sunset.org); [dokumentacja v2](https://sunrise-sunset.org/api).
+- `powietrzeOpenMeteo({city})`: geokodowanie miasta, następnie `https://air-quality-api.open-meteo.com/v1/air-quality` z current=european_aqi,pm2_5,pm10 i timezone=auto. Zwraca bieżące dane modelowe, nie pomiary konkretnej stacji: AQI, PM2.5, PM10 z jednostkami, godzinę danych i fetchedAt. Źródło jawnie wymienia Open-Meteo oraz CAMS ENSEMBLE / CAMS global. [Dokumentacja i atrybucja](https://open-meteo.com/en/docs/air-quality-api). Darmowy endpoint Open-Meteo jest przeznaczony do użytku niekomercyjnego, w tym ćwiczeń tego projektu.
+
+Narzędzia nie potrzebują kluczy tych usług. Mają inputSchema, walidację odpowiedzi, limit czasu 6 s na żądanie HTTP, stałe hosty i polskie komunikaty przy brakach/awariach. Wspólny endpoint nadal sprawdza sesję przed modelem i narzędziami. Wyniki otrzymują etykiety i źródła, a kopia zapisuje nazwy wykorzystanych usług. Automatyczne testy korzystają wyłącznie z lokalnych atrap HTTP/SDK.
+
+### Pętla agenta i limit (v04.10)
+
+Główny `/api/agent` używa `isStepCount(6)`. Dodatkowy licznik ogranicza całe zadanie do sześciu wywołań modelu, także przy fallbacku Gemini i wewnętrznym modelowym wyszukiwaniu Google; pomocnicze wyszukiwanie odmawia kolejnego wywołania, gdy budżet się skończył. Narzędzia bez modelu (np. lokalne notatki) nie zużywają kroków modelu. Gotowy kalendarz może zakończyć zadanie wcześniej, także gdy powstał dopiero w szóstym kroku. Nie wykonujemy siódmego wywołania, żeby napisać podsumowanie.
+
+Instrukcja wymaga: narzędzie → odczyt wyniku → decyzja o następnym kroku, bez zgadywania dostępnych danych. Zdarzenia `data-agent-steps` powstają z rzeczywistych wywołań i wyników, nie z treści odpowiedzi modelu; zachowują kolejność, powtórzenia i status (w toku/gotowe/błąd). Numer odnosi się do kroku modelu, więc krok bez wywołania narzędzia nie ma osobnej pozycji. Lista jest nad odpowiedzią i w kopiach; nie zawiera wewnętrznego rozumowania modelu.
+
+Po wyczerpaniu limitu odpowiedź pokazuje „Zatrzymałem się po 6 krokach” i krótkie ustalenia z potwierdzonych wyników narzędzi oraz ich źródła. Błędy i wyniki `ok=false` nie stają się ustaleniami. Częściowe podsumowanie nie jest zatwierdzonym JSON-em ukończonego zadania; diagnostyka ma kod STEP_LIMIT. `lib/agent-progress.ts` wybiera tylko potrzebne pola, bez obrazów base64 i surowych błędów providera.
+
+Sprawdzenia automatyczne: brak siódmego wywołania, zachowanie częściowych ustaleń i źródeł, brak pozornego sukcesu błędnych narzędzi, kolejność z powtórzeniami, poprawny kalendarz w szóstym kroku oraz wspólny budżet z wyszukiwaniem Gemini. Wszystko na lokalnych atrapach SDK/HTTP, bez wywołań modeli.
+
+### Konfigurowalny limit kroków (v04.12)
+
+`CHAT_MAX_STEPS` w `config.json` ustala wspólny budżet kroków modelu na zadanie w `/api/agent`. Domyślnie 6; do testu zatrzymania ustaw 2. Dozwolone liczby całkowite: 1–100. Nieprawidłowa wartość w pliku blokuje błędną konfigurację. Brak pola korzysta z env o tej samej nazwie, a brak poprawnej wartości env oznacza 6. Ustawienie obejmuje pętlę, fallback, pomocnicze wyszukiwanie, instrukcję, diagnostykę i komunikat zatrzymania. Wcześniejsze zakończenie poprawnego zadania nadal jest dozwolone; limit 2 nie wymusza zatrzymania zadania, które skończyło się wcześniej.
+
+Po edycji lokalnie uruchom ponownie serwer (`npm run dev`), na Vercel wypchnij zmianę pliku i wykonaj nowe wdrożenie. Test: przy wartości 2 poproś o porównanie jutrzejszej pogody w czterech miastach. Jeżeli agent potrzebuje dalszych kroków, pokaże „Zatrzymałem się po 2 krokach” i potwierdzone ustalenia. Potem przywróć 6. Zmiana limitu odbywa się w konfiguracji serwera, nie poleceniem w czacie.
+
+### Licznik wykorzystanych kroków (v04.13)
+
+Nad nową odpowiedzią i w kopii tekstowej jest „Kroki modelu: użyte / limit”. Wartość pochodzi z serwerowego licznika budżetu, obejmuje również końcowy krok bez narzędzia, fallback i pomocnicze wyszukiwanie modelowe. Liczba narzędzi nie zastępuje liczby kroków: jedno wywołanie narzędzia i przygotowanie końcowej odpowiedzi to zwykle dwa kroki. Lokalne polecenia notatek mają zero kroków modelu. Starsze odpowiedzi bez zdarzenia licznika nie otrzymują zgadywanej wartości. Zdarzenie `data-agent-step-count` aktualizuje licznik także w trakcie odpowiedzi i przy błędzie lub limicie; structured output nadal ma wyłącznie cztery dotychczasowe pola.
+
+### Pełne, zwijane kroki modelu (v04.14)
+
+Stały licznik jest w metadanych obok „użyto”. Szczegóły są domyślnie zwinięte w „Kroki modelu”, obok „Diagnostyka JSON”. Serwer rejestruje każdy rozpoczęty krok i jego zakończenie/błąd; lista obejmuje przygotowanie odpowiedzi bez narzędzia oraz pomocnicze wyszukiwanie. Wywołania narzędzi są grupowane pod numerem kroku modelu, więc równoległe narzędzia nie zawyżają licznika. Opis wyraźnie odróżnia wybór narzędzia przez model od wykonania funkcji przez aplikację. Nie są pokazywane wewnętrzne rozważania modelu. Kopie zawierają pełną listę; starsze odpowiedzi bez nowego zdarzenia nie otrzymują zgadywanego przebiegu.
+
+### Polecenia zmiany limitu w czacie (v04.17)
+
+Proste polecenia „Zmień na chwilę limit kroków na 2” i „Przywróć limit kroków” nie są wysyłane do modelu. Po sprawdzeniu sesji aplikacja pokazuje aktualny limit i instrukcję zmiany CHAT_MAX_STEPS w config.json. Nie modyfikuje plików, uprawnień ani limitu. Oznaczenie wykonania jest lokalne, licznik wynosi zero; model nie może uruchomić przypadkowej pętli zegara, diagnostyki i kalkulatora. Dotyczy wyłącznie polecenia w trybie chat, bez załączonego obrazu; analiza takiej wiadomości nadal pozostaje analizą danych.
+
+### Lokalny limit w interfejsie (v04.18)
+
+Pole „Limit kroków” nad obszarem pracy pozwala zmniejszyć limit dla następnych zadań w bieżącej karcie, bez restartu. Obowiązuje oba AI, analizę, ponowienie i pojedynek; nie resetuje rozmów. Przycisk „Przywróć maksimum” wraca do CHAT_MAX_STEPS. Odświeżenie strony przywraca konfigurację serwera. To nie zmienia pliku, innych użytkowników ani uprawnień.
+
+Przeglądarka przesyła opcjonalne maxSteps. Serwer po sprawdzeniu sesji wymaga liczby całkowitej 1–CHAT_MAX_STEPS; błędny typ lub przekroczenie maksimum daje 400 przed modelem. Brak pola korzysta z maksimum. Efektywny limit steruje całym budżetem, komunikatem, licznikiem i diagnostyką. Zmiana konfiguracji na serwerze wciąż wymaga restartu/nowego wdrożenia.
+
+### Lokalne narzędzia ustawień z czatu (v04.20)
+
+Polecenia „Ustaw limit kroków na 2”, „Przywróć limit kroków” i „Ustaw wysokość czatów na 800 px” wykonują lokalne narzędzia ustawLimitKrokow / ustawWysokoscCzatu zamiast wyświetlania samej instrukcji. Nie wywołują modelu. Po sprawdzeniu sesji serwer waliduje odpowiednio 1–CHAT_MAX_STEPS i 360–1400 px; wysyła data-ui-settings. Po poprawnym zakończeniu odpowiedzi klient sprawdza akcję ponownie i aktualizuje wspólny stan, również pola formularzy. Wysyłka do obu AI wykonuje tę samą bezwzględną zmianę, więc nie podwaja wartości. Po odświeżeniu pozostają domyślne ustawienia; pliki, globalne limity i inne karty nie są zmieniane. Treść analizy lub obrazu nie wywołuje tych narzędzi. Pasek nad czatami ma po prawej kroki, a za nimi wysokość.
+
+### Łączenie ustawień (v04.21)
+
+„Ustaw limit kroków na 2 i wysokość czatów na 800 px” wykonuje dwie lokalne akcje w jednej odpowiedzi. Można użyć „i” lub „oraz”, z powtórzeniem „Ustaw” albo bez niego. Serwer oraz klient sprawdzają obie wartości i unikalność narzędzi przed zastosowaniem któregokolwiek ustawienia; błędna para nie powoduje częściowej zmiany. Nie wywołuje to modelu ani edycji plików.
+
+Uchwyt zmiany wysokości jest wycentrowany względem całego paska. Ustawienia pozostają razem po prawej; na wąskim pasku przechodzą do osobnego rzędu, aby nie zasłaniać uchwytu.
+
+### Limity i częściowe wyniki (v04.22)
+
+Budżet zadania w /api/agent: maksymalnie 16 wykonań narzędzi (osobno od kroków modelu), 60 s łącznie i 10 s na pojedyncze narzędzie/API. Proste rozmowy nadal mogą kończyć oczekiwanie wcześniej, po 20 s. Fallback korzysta z pozostałego czasu, nie dostaje nowych 60 s. Narzędzia funkcji są rezerwowane przed wykonaniem; dodatkowe żądania po wyczerpaniu budżetu nie uruchamiają funkcji/API. Wyszukiwanie obu dostawców używa otoczki funkcji objętej tym samym budżetem i timeoutem. W środku nadal działa natywne OpenRouter webSearch (maxResults=3, engine=native) lub Google Search. Pomocniczy model zużywa dodatkowy krok; wewnętrzne zapytania samej usługi wyszukiwania nie są osobnymi wywołaniami funkcji aplikacji.
+
+Błąd narzędzia kończy pętlę bez automatycznego ponawiania. Użytkownik dostaje nazwę brakującego źródła/narzędzia i potwierdzone ustalenia; wynik częściowy nie jest zatwierdzanym JSON-em sukcesu. Timeout źródła daje „źródło nie odpowiada”. Częściowy wynik ma statystyki kroków, wykonanych narzędzi i czasu w metadanych oraz w kopii. Ręczne „Ponów” nadal zaczyna nowe zadanie z nowymi limitami.
+
+### Dashboard i Porównaj (v04.22)
+
+Nowy tryb Dashboard: pięć niezależnych kart dla jednego lub dwóch miast — prognoza, bieżąca modelowa jakość powietrza, światło, święta w kraju miasta i polska Wikipedia. Każda karta ma stan „Ładuję…”, „OK” lub „Brak danych”; błędna pokazuje „Brak danych — spróbuj odświeżyć”, bez wartości zastępczych. Dane płyną osobno z /api/dashboard po sprawdzeniu sesji. Awaria pojedynczej karty nie przerywa pozostałych. Pogoda ma dostępny horyzont 0–15 dni; przyszły termin poza horyzontem pozostawia pozostałe karty dostępne. Brak country_code z geokodowania uniemożliwia kartę świąt, bez zgadywania kraju.
+
+Wybrany model podsumowuje wyłącznie karty, w jednym kroku, ze schematem recommendation (wyłącznie jedno z podanych miast albo null) i explanation. Backend waliduje podsumowanie i zawsze dopisuje listę niedostępnych źródeł. Błąd/odmowa/ucięcie podsumowania nie usuwa kart. Czas dashboardu obejmuje źródła i model, maksymalnie 60 s; każde źródło ma oddzielny sygnał 10 s. W Porównaj obie kolumny mają ten sam termin; jakość powietrza i opis encyklopedyczny nie są podawane jako prognoza na wybraną datę.
+
+Testy ręczne: Dashboard → Lizbona i jutro; Porównaj → Lizbona i Rzym, wspólny dzień; Dashboard → Kraków, termin za 30 dni (prognoza niedostępna, pozostałe źródła powinny działać). Test limitu narzędzi ma propozycję 20 oddzielnych obliczeń. Pytania nie gwarantują timeoutu prawdziwej usługi: scenariusze 10 s/60 s oraz awarii pojedynczego źródła są deterministycznie sprawdzane na lokalnych atrapach w tests/agent-limits-dashboard.test.mjs. Nie wykonano płatnych testów modeli.

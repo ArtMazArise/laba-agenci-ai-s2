@@ -47,8 +47,8 @@ function Lantern() {
   </svg>;
 }
 
-function Pumpkin() {
-  return <svg viewBox="0 0 180 180" fill="none" aria-hidden="true">
+function Pumpkin({ className = "" }: { className?: string }) {
+  return <svg className={className} viewBox="0 0 180 180" fill="none" aria-hidden="true">
     <path d="M88 48q-5-26 17-32" stroke="currentColor" strokeWidth="8" strokeLinecap="round" />
     <path d="M90 53C32 24 3 91 32 133q24 30 58 19 34 11 58-19C177 91 148 24 90 53Z" fill="var(--field)" stroke="currentColor" strokeWidth="3" />
     <path d="M74 55c-25 24-25 67 0 94m32-94c25 24 25 67 0 94" stroke="currentColor" opacity=".35" />
@@ -84,4 +84,4 @@ export default function HauntedScene({ className = "" }: { className?: string })
   </div>;
 }
 
-export { Skull };
+export { Skull, Pumpkin };

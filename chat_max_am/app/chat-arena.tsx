@@ -2,27 +2,30 @@
 
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport, type UIMessage, type FileUIPart } from "ai";
-import { useEffect, useId, useRef, useState, type ClipboardEvent, type CSSProperties, type FormEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ClipboardEvent, type CSSProperties, type FormEvent, type PointerEvent, type ReactNode, type RefObject } from "react";
 
 import { createDuelPause, runDuel } from "@/lib/duel";
 import type { WeatherLocation } from "@/lib/public-tools";
 import type { ChatRequestMode } from "@/lib/chat-result";
 import ImageAttachments, { useImageAttachments, prepareImagePart } from "./image-attachments";
 import LogoutButton from "./logout-button";
-import HauntedScene, { Skull } from "./haunted-scene";
+import DashboardWorkspace from "./dashboard-workspace";
+import HauntedScene, { Skull, Pumpkin } from "./haunted-scene";
 import BuildInfo, { type AppInfo } from "./build-info";
 import { DEFAULT_VISION_QUESTION } from "@/lib/chat-images";
 import imagePrompts from "../config/image-prompts.json";
 import SaveImageButton from "./save-image-button";
 import CopyButton from "./copy-button";
 import { submitOnEnter } from "@/lib/form-submit";
-import { assistantPresentation, broadcastMessage, formatCombinedConversation, formatConversation, formatMessage, messageText, clientMessageText, messageResult, retryLastChatRequest, analyzeClientMessage, formatResponseTime, messageSources, formatSourceDate, messageHasSearchFallback, messageUsedTools, messageNetworkUsage, searchFallbackNotice, messageTiming, messageRequest, messageResponseModel, sendWithWeatherLocation, completeWeatherQuestion, messageImageUrls, formatMessageHtml, calendarDetailsText } from "@/lib/chat-tools";
+import { assistantPresentation, broadcastMessage, formatCombinedConversation, formatConversation, formatMessage, messageText, clientMessageText, messageResult, retryLastChatRequest, analyzeClientMessage, formatResponseTime, messageSources, formatSourceDate, messageHasSearchFallback, messageUsedTools, messageNetworkUsage, messageIsLocal, messageAgentSteps, messageAgentStepCount, messageBudget, messageModelSteps, messageUiSettingActions, searchFallbackNotice, messageTiming, messageRequest, messageResponseModel, sendWithWeatherLocation, completeWeatherQuestion, messageImageUrls, formatMessageHtml, calendarDetailsText } from "@/lib/chat-tools";
 
 const authenticatedFetch: typeof fetch = async (input, init) => {
   const response = await fetch(input, init);
   if (response.status === 401) window.location.replace("/");
   return response;
 };
+
+const StepLimitContext = createContext({ limit: 6, maximum: 6, setLimit: (_value: number) => {}, height: 600, setHeight: (_value: number | ((previous: number) => number)) => {} });
 
 const transports = {
   openrouter: new DefaultChatTransport({ api: "/api/agent", body: { provider: "openrouter" }, fetch: authenticatedFetch }),
@@ -43,6 +46,8 @@ function pasteMessage(event: ClipboardEvent<HTMLInputElement | HTMLTextAreaEleme
 }
 
 function useMaxChat(provider: "openrouter" | "google", mode: "chat" | "analysis", id: string = provider, location?: WeatherLocation, onCompleted?: (message: UIMessage) => void) {
+  const uiSettings = useContext(StepLimitContext);
+  const { limit: maxSteps } = uiSettings;
   const startedAt = useRef<number | null>(null);
   const [responseTimes, setResponseTimes] = useState<Record<string, number>>({});
   const lastReply = useRef<string | null>(null);
@@ -57,7 +62,13 @@ function useMaxChat(provider: "openrouter" | "google", mode: "chat" | "analysis"
         const duration = performance.now() - startedAt.current;
         setResponseTimes((previous) => ({ ...previous, [message.id]: duration }));
       }
-      if (!isAbort && !isError && !isDisconnect && messageResult(message)) onCompleted?.(message);
+      if (!isAbort && !isError && !isDisconnect && messageResult(message)) {
+        for (const setting of messageUiSettingActions(message, uiSettings.maximum)) {
+          if (setting.tool === "ustawLimitKrokow") uiSettings.setLimit(setting.value);
+          if (setting.tool === "ustawWysokoscCzatu") uiSettings.setHeight(setting.value);
+        }
+        onCompleted?.(message);
+      }
       startedAt.current = null;
       lastReply.current = isAbort || isError || isDisconnect ? null : message.parts
         .filter((part) => part.type === "text").map((part) => part.text).join("");
@@ -80,14 +91,14 @@ function useMaxChat(provider: "openrouter" | "google", mode: "chat" | "analysis"
       lastMode.current = mode;
       lastLocation.current = location;
       startedAt.current = performance.now();
-      await chat.sendMessage({ text, files, metadata: { sentAt, ...(originalImagePrompt !== undefined ? { originalImagePrompt, exactImagePrompt } : {}), ...(sharedTurnId ? { sharedTurnId } : {}) } }, { body: { mode: mode === "analysis" ? "analyze" : mode, ...(location ? { location } : {}) } });
+      await chat.sendMessage({ text, files, metadata: { sentAt, ...(originalImagePrompt !== undefined ? { originalImagePrompt, exactImagePrompt } : {}), ...(sharedTurnId ? { sharedTurnId } : {}) } }, { body: { maxSteps, mode: mode === "analysis" ? "analyze" : mode, ...(location ? { location } : {}) } });
     },
     async retryLastRequest() {
       if (retrying.current || chat.status !== "error" || !chat.error) return;
       retrying.current = true;
       lastReply.current = null;
       startedAt.current = performance.now();
-      try { await retryLastChatRequest(chat, lastMode.current, lastLocation.current); }
+      try { await retryLastChatRequest(chat, lastMode.current, lastLocation.current, maxSteps); }
       finally { retrying.current = false; }
     },
     async reply(text: string) {
@@ -95,7 +106,7 @@ function useMaxChat(provider: "openrouter" | "google", mode: "chat" | "analysis"
       lastLocation.current = location;
       startedAt.current = performance.now();
       lastReply.current = null;
-      await chat.sendMessage({ text, metadata: { sentAt: Date.now() } }, { body: { mode: "duel", ...(location ? { location } : {}) } });
+      await chat.sendMessage({ text, metadata: { sentAt: Date.now() } }, { body: { maxSteps, mode: "duel", ...(location ? { location } : {}) } });
       return lastReply.current;
     },
   };
@@ -118,7 +129,9 @@ function PanelHeading({ title, modelName, chat, responseTime, children }: {
     : chat.status === "streaming" ? "PRZETWARZA" : "OTWARTA";
   return <div className="chat-topbar">
     <div className="panel-identity">
-      <Skull />
+      <Skull className="panel-theme-icon panel-theme-skeleton" />
+      <Pumpkin className="panel-theme-icon panel-theme-halloween" />
+      <svg className="panel-theme-icon panel-theme-gothic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z" fill="currentColor" /><path d="m17 2 .7 2.3L20 5l-2.3.7L17 8l-.7-2.3L14 5l2.3-.7Z" fill="currentColor" /></svg>
       <div className="panel-labels">
         <span className="panel-title">{title}<ResponseTime milliseconds={responseTime} /></span>
         <span className="model-name" title="Model ustawiony w konfiguracji">{modelName || "model nieustawiony"}</span>
@@ -132,14 +145,23 @@ function PanelHeading({ title, modelName, chat, responseTime, children }: {
 }
 
 function ToolBadges({ message }: { message: UIMessage }) {
-  const labels: Record<string, string> = { swietaNagerDate: "📅 swietaNagerDate", wikipedia: "📖 wikipedia", kalkulator: "🧮 kalkulator", notatki: "📝 notatki", diagnostyka: "⚙ diagnostyka", web_search: "🔎 wyszukiwanie", google_search: "🔎 wyszukiwanie", generujObraz: "🎨 generujObraz", generujKalendarz: "🗓 generujKalendarz", pogodaKalendarzaOpenMeteo: "🌦 pogodaKalendarzaOpenMeteo", pogodaOpenMeteo: "🌦 pogodaOpenMeteo", kursWalutyNBP: "💱 kursWalutyNBP", aktualnyCzas: "🕒 aktualnyCzas", dniWolnePL: "📅 dniWolnePL", przeliczStrefyCzasowe: "🌍 przeliczStrefyCzasowe" };
+  const labels: Record<string, string> = { ustawLimitKrokow: "⚙ ustawLimitKrokow", ustawWysokoscCzatu: "↕ ustawWysokoscCzatu", firmaNIP_MF: "🏢 firmaNIP_MF", swiatloSunriseSunset: "🌅 swiatloSunriseSunset", powietrzeOpenMeteo: "🌬 powietrzeOpenMeteo", swietaNagerDate: "📅 swietaNagerDate", wikipedia: "📖 wikipedia", kalkulator: "🧮 kalkulator", notatki: "📝 notatki", diagnostyka: "⚙ diagnostyka", web_search: "🔎 wyszukiwanie", google_search: "🔎 wyszukiwanie", generujObraz: "🎨 generujObraz", generujKalendarz: "🗓 generujKalendarz", pogodaKalendarzaOpenMeteo: "🌦 pogodaKalendarzaOpenMeteo", pogodaOpenMeteo: "🌦 pogodaOpenMeteo", kursWalutyNBP: "💱 kursWalutyNBP", aktualnyCzas: "🕒 aktualnyCzas", dniWolnePL: "📅 dniWolnePL", przeliczStrefyCzasowe: "🌍 przeliczStrefyCzasowe" };
   return <div className="tool-badges">{messageNetworkUsage(message).map((name) => <small className="tool-badge" key={`network:${name}`} title="Zewnętrzna usługa wywołana w tym zadaniu">🌐 {name}</small>)}{messageUsedTools(message).map((name) => <small className="tool-badge" key={name}>{labels[name] ?? name}</small>)}</div>;
+}
+
+function AgentSteps({ message }: { message: UIMessage }) {
+  const steps = messageModelSteps(message);
+  if (!steps.length) return null;
+  const text = steps.map((step) => `${step.step}. ${step.label}${step.status === "error" ? " · błąd" : step.status === "running" ? " · w toku" : ""}`).join("\n");
+  return <div className="message-json message-metadata"><details><summary>Kroki modelu</summary><p>To kroki wykonane przez model AI. Model wybiera narzędzia i przygotowuje odpowiedź; same funkcje narzędzi wykonuje aplikacja.</p><ol className="model-step-list">{steps.map((step) => <li key={step.step} value={step.step} data-state={step.status}>{step.label}{step.status === "error" ? " · błąd" : step.status === "running" ? " · w toku" : ""}</li>)}</ol></details><CopyButton text={text} /></div>;
 }
 
 function UsedTools({ message }: { message: UIMessage }) {
   const tools = messageUsedTools(message);
   const network = messageNetworkUsage(message);
-  return <>{tools.length > 0 && <small className="message-metadata">użyto: {tools.join(", ")}</small>}{network.length > 0 && <small className="message-metadata">Internet / zewnętrzne API: {network.join(", ")}</small>}</>;
+  const count = messageAgentStepCount(message);
+  const budget = messageBudget(message);
+  return <>{tools.length > 0 && <small className="message-metadata">użyto: {tools.join(", ")}</small>}{count && <small className="message-metadata" title="Kroki wykonane przez model AI / limit">Kroki modelu: {count.used} / {count.limit}</small>}{budget && <small className="message-metadata">Narzędzia: {budget.toolCalls} / {budget.toolLimit} · czas: {(budget.elapsedMs / 1000).toFixed(2)} s</small>}{network.length > 0 && <small className="message-metadata">Internet / zewnętrzne API: {network.join(", ")}</small>}</>;
 }
 
 function Sources({ message }: { message: UIMessage }) {
@@ -156,6 +178,7 @@ function Sources({ message }: { message: UIMessage }) {
 }
 
 function ActualModel({ message }: { message: UIMessage }) {
+  if (messageIsLocal(message)) return <small className="message-metadata">Lokalnie · bez modelu AI</small>;
   const model = messageResponseModel(message);
   return model === undefined ? null : <small className="message-metadata">Model: {model ?? "dostawca nie potwierdził identyfikatora"}</small>;
 }
@@ -165,7 +188,7 @@ function TimingDetails({ message }: { message: UIMessage }) {
   const request = messageRequest(message);
   if (!timing && !request) return null;
   const text = JSON.stringify({ ...(request ? { request } : {}), ...(timing ? { timing } : {}) }, null, 2);
-  return <div className="message-json message-metadata"><details><summary>Żądanie i czasy (JSON)</summary><p>Żądanie zawiera wiadomość i argumenty narzędzi, bez nagłówków, kluczy i instrukcji serwerowej. input to argumenty modelu, effectiveInput to argumenty użyte przez aplikację. </p><p>Czasy serwera w ms. Etapy modelu obejmują sieć, kolejkę i generowanie. Natywne wyszukiwanie jest wliczone w czas modelu; toolMs mierzy wykonanie naszych funkcji. Suma czasów równoległych narzędzi może przekraczać toolMs.</p><pre>{text}</pre></details><CopyButton text={text} /></div>;
+  return <div className="message-json message-metadata"><details><summary title="Żądanie i czasy (JSON)">Diagnostyka JSON</summary><p>Żądanie zawiera wiadomość i argumenty narzędzi, bez nagłówków, kluczy i instrukcji serwerowej. input to argumenty modelu, effectiveInput to argumenty użyte przez aplikację. </p><p>Czasy serwera w ms. Etapy modelu obejmują sieć, kolejkę i generowanie. Natywne wyszukiwanie jest wliczone w czas modelu; toolMs mierzy wykonanie naszych funkcji. Suma czasów równoległych narzędzi może przekraczać toolMs.</p><pre>{text}</pre></details><CopyButton text={text} /></div>;
 }
 
 function ResponseTime({ milliseconds }: { milliseconds?: number }) {
@@ -286,7 +309,7 @@ function AnalysisWorkspace({ active, enabled, modelNames, setActive, onBusyChang
               {reply && <ActualModel message={reply} />}
               {reply && <UsedTools message={reply} />}
               {reply && <Sources message={reply} />}
-              <div className="message-json message-metadata"><details><summary>JSON</summary><pre>{JSON.stringify(result, null, 2)}</pre></details><CopyButton text={JSON.stringify(result, null, 2)} /></div>
+              <div className="response-details"><div className="message-json message-metadata"><details><summary>JSON</summary><pre>{JSON.stringify(result, null, 2)}</pre></details><CopyButton text={JSON.stringify(result, null, 2)} /></div>{reply && <TimingDetails message={reply} />}{reply && <AgentSteps message={reply} />}</div>
             </> : chat.isBusy ? <><p>MAX myśli… sprawdza wiadomość…</p><p className="analysis-draft">{previewText}</p><small>Wynik w trakcie sprawdzania.</small></>
               : !chat.error && <p className="message-metadata">Tutaj pojawi się wynik analizy.</p>}
             {chat.error && <div className="chat-feedback chat-error chat-retry" role="alert"><span>{chat.error.message.startsWith("MAX:") ? chat.error.message : "Analiza została przerwana lub wystąpił błąd dostawcy."}</span><button type="button" className="copy-button" disabled={chat.isBusy} onClick={() => void chat.retryLastRequest()}>Ponów</button></div>}
@@ -429,24 +452,28 @@ function ChatPanel({ chat, title, modelName, mode, dueling, canDuel, onStartDuel
         const previewText = chat.isBusy && item === chat.messages.at(-1) && preview && "data" in preview && typeof preview.data === "string" ? preview.data : "";
         const presentation = item.role === "assistant" && !result ? assistantPresentation(messageText(item)) : { text: messageText(item), category: undefined, review: undefined };
         return <div className="conversation-entry" key={item.id}><div className={`message message-${item.role}`}>
-          <div className="message-heading"><span className="message-author">{item.role === "user" ? "Ty" : title}{item.role === "assistant" && <ResponseTime milliseconds={chat.responseTimes[item.id]} />}</span><div className="message-copy-controls"><CopyButton text={canCopy ? formatMessage(item, title, false, chat.responseTimes[item.id]) : ""} html={canCopy ? formatMessageHtml(item, title, false, chat.responseTimes[item.id]) : undefined} imageUrl={singleImage} /><CopyButton text={canCopy ? formatMessage(item, title, true, chat.responseTimes[item.id]) : ""} html={canCopy ? formatMessageHtml(item, title, true, chat.responseTimes[item.id]) : undefined} imageUrl={singleImage} label="Kopiuj z JSON" /></div></div>
+          <div className="message-heading"><span className="message-author">{item.role === "user" ? "Ty" : title}{item.role === "assistant" && <ResponseTime milliseconds={chat.responseTimes[item.id]} />}</span>{item.role === "assistant" && <ToolBadges message={item} />}<div className="message-copy-controls"><CopyButton text={canCopy ? formatMessage(item, title, false, chat.responseTimes[item.id]) : ""} html={canCopy ? formatMessageHtml(item, title, false, chat.responseTimes[item.id]) : undefined} imageUrl={singleImage} /><CopyButton text={canCopy ? formatMessage(item, title, true, chat.responseTimes[item.id]) : ""} html={canCopy ? formatMessageHtml(item, title, true, chat.responseTimes[item.id]) : undefined} imageUrl={singleImage} label="Kopiuj z JSON" /></div></div>
           {isAnalysis && <small className="message-metadata">Szkic odpowiedzi</small>}
           {item.role === "user" && images.map((url, index) => <AnalyzedImage key={index} url={url} index={index} />)}
-          {item.role === "assistant" && <ToolBadges message={item} />}
           <span>{presentation.text || previewText}</span>
           {!chat.isBusy && !result && preview && <small className="message-metadata">Odpowiedź nie została zatwierdzona.</small>}
           {!result && previewText && <small className="message-metadata">Odpowiedź w trakcie sprawdzania…</small>}
+          {item.role === "assistant" && images.map((url, index) => <figure className="message-image-wrap" key={index}><ChatImagePreview url={url} /><CopyButton text="" imageUrl={url} imageOnly label="Kopiuj obraz" /><SaveImageButton imageUrl={url} description={clientMessageText(item)} />{(() => { const part = item.parts.find((part) => part.type === "data-generated-image" && part.data && typeof part.data === "object" && "imageUrl" in part.data && part.data.imageUrl === url); const data = part && "data" in part ? part.data as Record<string, unknown> : undefined; return data && <figcaption className="message-metadata">{data.renderer === "calendar-hybrid" ? `Ilustracja AI: ${typeof data.modelId === "string" ? data.modelId : "dostawca nie podał modelu"}. Daty i podpisy: kod aplikacji.` : data.renderer === "calendar-code" ? "Wykonanie: kod aplikacji — poprawna siatka dni. Wyróżniono weekendy; święta nie są oznaczone." : `Model obrazu: ${typeof data.modelId === "string" ? data.modelId : "dostawca nie podał"}`}</figcaption>; })()}</figure>)}
+          {item.role === "assistant" && item.parts.filter((part) => part.type === "data-generated-image").map((part, index) => <CalendarDetails key={index} data={"data" in part ? part.data : undefined} />)}
+          <div className="response-facts">
           {result ? <small className="message-metadata">{isAnalysis
             ? `Kategoria: ${result.category} · Priorytet: ${result.priority} · Sprawdzenie: ${result.needs_review ? "wymagane" : "niewymagane"} — nadal szkic`
             : `${result.category} · ${result.priority} · ${String(result.needs_review)}`}</small>
             : (presentation.category || presentation.review) && <small className="message-metadata">{[presentation.category, presentation.review].filter(Boolean).join(" · ")}</small>}
-          {item.role === "assistant" && images.map((url, index) => <figure className="message-image-wrap" key={index}><ChatImagePreview url={url} /><CopyButton text="" imageUrl={url} imageOnly label="Kopiuj obraz" /><SaveImageButton imageUrl={url} description={clientMessageText(item)} />{(() => { const part = item.parts.find((part) => part.type === "data-generated-image" && part.data && typeof part.data === "object" && "imageUrl" in part.data && part.data.imageUrl === url); const data = part && "data" in part ? part.data as Record<string, unknown> : undefined; return data && <figcaption className="message-metadata">{data.renderer === "calendar-hybrid" ? `Ilustracja AI: ${typeof data.modelId === "string" ? data.modelId : "dostawca nie podał modelu"}. Daty i podpisy: kod aplikacji.` : data.renderer === "calendar-code" ? "Wykonanie: kod aplikacji — poprawna siatka dni. Wyróżniono weekendy; święta nie są oznaczone." : `Model obrazu: ${typeof data.modelId === "string" ? data.modelId : "dostawca nie podał"}`}</figcaption>; })()}</figure>)}
-          {item.role === "assistant" && item.parts.filter((part) => part.type === "data-generated-image").map((part, index) => <CalendarDetails key={index} data={"data" in part ? part.data : undefined} />)}
           {item.role === "assistant" && <ActualModel message={item} />}
           {item.role === "assistant" && <UsedTools message={item} />}
+          </div>
           {item.role === "assistant" && clientMessageText(item).trim() && <Sources message={item} />}
+          <div className="response-details">
           {result && <div className="message-json message-metadata"><details><summary>JSON</summary><pre>{JSON.stringify(result, null, 2)}</pre></details><CopyButton text={JSON.stringify(result, null, 2)} /></div>}
           {item.role === "assistant" && <TimingDetails message={item} />}
+          {item.role === "assistant" && <AgentSteps message={item} />}
+          </div>
         </div></div>;
       })}
     </section>
@@ -516,8 +543,19 @@ function QuestionPicker({ questions, value, onChange, disabled, inputRef, onPast
   </div>;
 }
 
-export default function ChatArena({ enabled, modelNames = {}, roundsPerBatch = 5, appInfo, testQuestions = { questions: [], invalid: false } }: { enabled: EnabledProviders; modelNames?: ModelNames; roundsPerBatch?: number; appInfo: AppInfo; testQuestions?: { questions: string[]; invalid: boolean } }) {
-  const [mode, setMode] = useState<"chat" | "analysis" | "generator">("chat");
+type ChatArenaProps = { enabled: EnabledProviders; modelNames?: ModelNames; roundsPerBatch?: number; appInfo: AppInfo; testQuestions?: { questions: string[]; invalid: boolean } };
+
+export default function ChatArena({ maxStepLimit = 6, ...props }: ChatArenaProps & { maxStepLimit?: number }) {
+  const [selectedLimit, setSelectedLimit] = useState(maxStepLimit);
+  const [height, setHeight] = useState(600);
+  const maximum = Math.min(100, Math.max(1, maxStepLimit));
+  const limit = Math.min(maximum, Math.max(1, selectedLimit));
+  return <StepLimitContext.Provider value={{ limit, maximum, height, setHeight, setLimit: (value) => { if (Number.isInteger(value) && value >= 1 && value <= maximum) setSelectedLimit(value); } }}><ChatArenaContent {...props} /></StepLimitContext.Provider>;
+}
+
+function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInfo, testQuestions = { questions: [], invalid: false } }: ChatArenaProps) {
+  const stepControl = useContext(StepLimitContext);
+  const [mode, setMode] = useState<"chat" | "analysis" | "generator" | "dashboard">("chat");
   const [generatingImage, setGeneratingImage] = useState(false);
   const [imageError, setImageError] = useState("");
   const [generatorPrompt, setGeneratorPrompt] = useState("");
@@ -584,7 +622,7 @@ export default function ChatArena({ enabled, modelNames = {}, roundsPerBatch = 5
   const sharedInput = useRef<HTMLTextAreaElement>(null);
   const [selection, setActive] = useState(enabled);
   const active = { openrouter: selection.openrouter && enabled.openrouter, google: selection.google && enabled.google };
-  const [chatHeight, setChatHeight] = useState(600);
+  const { height: chatHeight, setHeight: setChatHeight } = stepControl;
   const [heightDraft, setHeightDraft] = useState("600");
   useEffect(() => { setHeightDraft(String(chatHeight)); }, [chatHeight]);
   const resizeStart = useRef<{ pointerId: number; y: number; height: number } | null>(null);
@@ -774,6 +812,7 @@ export default function ChatArena({ enabled, modelNames = {}, roundsPerBatch = 5
     <button type="button" className="chat-mode-button" aria-pressed={mode === "chat"} disabled={busy || dueling || sendingShared || analysisBusy} onClick={() => setMode("chat")}>Zwykły czat</button>
     <button type="button" className="chat-mode-button" aria-pressed={mode === "analysis"} disabled={busy || dueling || sendingShared || analysisBusy} onClick={() => setMode("analysis")}>Analiza wiadomości</button>
     <button type="button" className="chat-mode-button" aria-pressed={mode === "generator"} disabled={busy || dueling || sendingShared || analysisBusy} onClick={() => setMode("generator")}>Generator</button>
+    <button type="button" className="chat-mode-button" aria-pressed={mode === "dashboard"} disabled={busy || dueling || sendingShared || analysisBusy} onClick={() => setMode("dashboard")}>Dashboard</button>
   </div>;
 
   return <>
@@ -785,8 +824,45 @@ export default function ChatArena({ enabled, modelNames = {}, roundsPerBatch = 5
           <LogoutButton beforeLogout={stopDuel} />
         </div>
         <h1>Jestem <span>MAX</span>, od AM</h1>
-        <p className="subtitle">Twoja krypta. Wybierz jednego MAX-a lub zaproś obu do pojedynku.</p>
+        <p className="subtitle"><span className="theme-intro theme-intro-skeleton">Komnata kości.</span><span className="theme-intro theme-intro-halloween">Dyniowy zakątek.</span><span className="theme-intro theme-intro-gothic">Gotycki salon.</span>{" "}Wybierz jednego MAX-a lub zaproś obu do pojedynku.</p>
       </header>
+      <div className="chat-height-controls top-chat-controls">
+        {mode === "chat" && activeCount > 0 && <>
+
+          <div className="chat-resizer" role="slider" tabIndex={0} aria-label="Wysokość czatów" aria-orientation="vertical" aria-valuemin={360} aria-valuemax={1400} aria-valuenow={chatHeight} aria-valuetext={`${chatHeight} pikseli`} onPointerDown={beginResize} onPointerMove={resizeChats} onPointerUp={endResize} onPointerCancel={endResize} onLostPointerCapture={() => { resizeStart.current = null; }} onKeyDown={(event) => {
+        if (["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
+          event.preventDefault();
+          setChatHeight((height) => event.key === "Home" ? 360 : event.key === "End" ? 1400 : Math.min(1400, Math.max(360, height + (event.key === "ArrowUp" ? 200 : -200))));
+        }
+      }}><span /><span className="resize-caption">Przeciągnij, aby zmienić wysokość {activeCount === 2 ? "obu czatów" : "czatu"}</span></div>
+        </>}
+        <div className="chat-size-settings">
+        <div className="local-step-limit">
+        <label htmlFor="local-step-limit">Kroki <input id="local-step-limit" type="number" min={1} max={stepControl.maximum} step={1} value={stepControl.limit} disabled={busy || analysisBusy || dueling || generatingImage || sendingShared} onChange={(event) => stepControl.setLimit(event.currentTarget.valueAsNumber)} /></label>
+        <small title="Maksimum z konfiguracji · wspólny limit obu AI">/ {stepControl.maximum}</small>
+        <button type="button" className="copy-button" title="Przywróć maksimum" aria-label="Przywróć maksimum" disabled={busy || analysisBusy || dueling || generatingImage || sendingShared || stepControl.limit === stepControl.maximum} onClick={() => stepControl.setLimit(stepControl.maximum)}>↺</button>
+      </div>
+        {mode === "chat" && activeCount > 0 && <label className="height-editor"><span className="height-caption">Wysokość</span>
+          <span className="height-spinbox"><input type="number" min={360} max={1400} step={200} value={heightDraft} aria-label="Wysokość czatów w pikselach" onChange={(event) => {
+            setHeightDraft(event.target.value);
+            const height = event.target.valueAsNumber;
+            if (Number.isFinite(height) && height >= 360 && height <= 1400) setChatHeight(Math.round(height));
+          }} onBlur={() => {
+            const value = Number(heightDraft);
+            const height = heightDraft.trim() && Number.isFinite(value) ? Math.round(Math.min(1400, Math.max(360, value))) : chatHeight;
+            setChatHeight(height);
+            setHeightDraft(String(height));
+          }} onKeyDown={(event) => {
+            if (event.key === "ArrowUp" || event.key === "ArrowDown") { event.preventDefault(); stepChatHeight(event.key === "ArrowUp" ? 200 : -200); }
+            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.blur(); }
+          }} />
+          <span className="height-step-buttons">
+            <button type="button" aria-label="Zwiększ wysokość o 200 pikseli" onClick={() => stepChatHeight(200)}>+</button>
+            <button type="button" aria-label="Zmniejsz wysokość o 200 pikseli" onClick={() => stepChatHeight(-200)}>−</button>
+          </span></span> px
+        </label>}
+        </div>
+      </div>
       {!weatherRequested && location && <div className="location-controls"><span>Lokalizacja do pogody ustawiona</span><button type="button" className="copy-button" disabled={busy || analysisBusy || dueling} onClick={() => { setLocation(undefined); setLocationError(""); }}>Usuń lokalizację</button></div>}
       {mode === "chat" && weatherRequested && <div className="location-controls" data-ready={Boolean(location)}>
         {!location && <span className="location-hint"><strong>Wybierz miejscowość do prognozy</strong> Kliknij miasto poniżej, wpisz własne lub użyj „Moja lokalizacja”.</span>}
@@ -804,6 +880,7 @@ export default function ChatArena({ enabled, modelNames = {}, roundsPerBatch = 5
           <button type="submit" className="secondary-button" disabled={sharedDisabled || analysisBusy || !customWeatherCity.trim()}>Sprawdź pogodę</button>
         </form>
       </div>}
+      <div hidden={mode !== "dashboard"}><DashboardWorkspace enabled={enabled} onBusyChange={setAnalysisBusy} /><div className="mode-toolbar">{modeButtons}</div></div>
       <section hidden={mode !== "generator"} className="generator-workspace" aria-labelledby="generator-title">
         <h2 id="generator-title">Generator grafiki</h2>
         <p className="message-metadata">Styl marki MAX · stosowany automatycznie</p>
@@ -884,32 +961,6 @@ export default function ChatArena({ enabled, modelNames = {}, roundsPerBatch = 5
         <p className="usage-note">Runda to po jednej odpowiedzi obu MAX-ów. Każda odpowiedź zużywa limit API; przy płatnych modelach także środki. Po {roundsPerBatch} rundach następuje pauza i pytanie o kolejną partię.</p>
         {duelError && <p className="chat-feedback chat-error" role="alert">{duelError}</p>}
       </div>
-      {activeCount > 0 && <div className="chat-height-controls"><div className="chat-resizer" role="slider" tabIndex={0} aria-label="Wysokość czatów" aria-orientation="vertical" aria-valuemin={360} aria-valuemax={1400} aria-valuenow={chatHeight} aria-valuetext={`${chatHeight} pikseli`} onPointerDown={beginResize} onPointerMove={resizeChats} onPointerUp={endResize} onPointerCancel={endResize} onLostPointerCapture={() => { resizeStart.current = null; }} onKeyDown={(event) => {
-        if (["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
-          event.preventDefault();
-          setChatHeight((height) => event.key === "Home" ? 360 : event.key === "End" ? 1400 : Math.min(1400, Math.max(360, height + (event.key === "ArrowUp" ? 200 : -200))));
-        }
-      }}><span />Przeciągnij, aby zmienić wysokość {activeCount === 2 ? "obu czatów" : "czatu"}</div>
-        <label className="height-editor">Wysokość
-          <span className="height-spinbox"><input type="number" min={360} max={1400} step={200} value={heightDraft} aria-label="Wysokość czatów w pikselach" onChange={(event) => {
-            setHeightDraft(event.target.value);
-            const height = event.target.valueAsNumber;
-            if (Number.isFinite(height) && height >= 360 && height <= 1400) setChatHeight(Math.round(height));
-          }} onBlur={() => {
-            const value = Number(heightDraft);
-            const height = heightDraft.trim() && Number.isFinite(value) ? Math.round(Math.min(1400, Math.max(360, value))) : chatHeight;
-            setChatHeight(height);
-            setHeightDraft(String(height));
-          }} onKeyDown={(event) => {
-            if (event.key === "ArrowUp" || event.key === "ArrowDown") { event.preventDefault(); stepChatHeight(event.key === "ArrowUp" ? 200 : -200); }
-            if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); event.currentTarget.blur(); }
-          }} />
-          <span className="height-step-buttons">
-            <button type="button" aria-label="Zwiększ wysokość o 200 pikseli" onClick={() => stepChatHeight(200)}>▴</button>
-            <button type="button" aria-label="Zmniejsz wysokość o 200 pikseli" onClick={() => stepChatHeight(-200)}>▾</button>
-          </span></span> px
-        </label>
-      </div>}
       </div>
       <p className="footer-note">Tylko Ty, mrok i dwa głosy z zaświatów.</p>
       <BuildInfo info={appInfo} />

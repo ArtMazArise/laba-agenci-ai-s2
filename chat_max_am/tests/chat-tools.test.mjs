@@ -553,3 +553,92 @@ test('Internet: kopie wskazują konkretną wyszukiwarkę i API, bez duplikatów 
   for (const withJson of [false, true]) assert.match(formatMessage(message, 'MAX', withJson), /Internet \/ zewnętrzne API: wyszukiwarka Google, API NBP/);
   assert.deepEqual([...module.namespace.messageNetworkUsage({ parts: [{ type: 'data-used-tools', data: ['aktualnyCzas', 'pogodaOpenMeteo'] }] })], []);
 });
+
+
+test('kopia lokalnych notatek jasno wskazuje brak wywołania modelu',()=>{
+ const message={role:'assistant',parts:[{type:'data-local-execution',data:'notatki'},{type:'data-chat-result',data:{category:'unknown',priority:'normal',draft:'Liczba notatek: 2.',needs_review:false}},{type:'data-used-tools',data:['notatki']}]};
+ const text=formatMessage(message,'MAX');
+ assert.match(text,/Wykonanie: lokalnie, bez modelu AI/);assert.match(text,/użyto: notatki/);assert.ok(!text.includes('Model:'));
+});
+
+
+test('kroki agenta: kolejność i powtórzenia w kopii, odrzucenie fałszywych numerów',()=>{
+ const message={role:'assistant',parts:[{type:'text',text:'Wynik'},{type:'data-agent-steps',data:[{step:1,tool:'kalkulator',status:'done'},{step:2,tool:'kalkulator',status:'error'},{step:101,tool:'invalid',status:'done'}]}]};
+ assert.equal(module.namespace.messageAgentSteps(message).length,2);
+ assert.match(formatMessage(message,'MAX'),/Kroki: 1\. kalkulator → 2\. kalkulator \(błąd\)/);
+});
+
+test('kroki agenta powyżej 6 pozostają w widoku i kopii',()=>{
+ const message={role:'assistant',parts:[{type:'text',text:'Wynik'},{type:'data-agent-steps',data:[{step:8,tool:'kalkulator',status:'done'}]}]};
+ assert.equal(module.namespace.messageAgentSteps(message)[0].step,8);
+ assert.match(formatMessage(message,'MAX'),/Kroki: 8\. kalkulator/);
+});
+
+test('licznik modelu: walidacja i kopia także bez narzędzi',()=>{
+ const message={role:'assistant',parts:[{type:'text',text:'Wynik'},{type:'data-agent-step-count',data:{used:2,limit:6}}]};
+ assert.deepEqual(JSON.parse(JSON.stringify(module.namespace.messageAgentStepCount(message))),{used:2,limit:6});
+ assert.match(formatMessage(message,'MAX'),/Kroki modelu: 2 \/ 6/);
+ for(const data of [{used:-1,limit:6},{used:7,limit:6},{used:'2',limit:6},{used:1,limit:0},{used:1.5,limit:6}]){
+  assert.equal(module.namespace.messageAgentStepCount({parts:[{type:'data-agent-step-count',data}]}),undefined);
+ }
+ assert.equal(module.namespace.messageAgentStepCount({parts:[]}),undefined);
+});
+
+test('pełne kroki modelu: odpowiedź bez narzędzia, rozróżnienie aplikacji i kopia',()=>{
+ const message={role:'assistant',parts:[{type:'text',text:'Wynik'},
+ {type:'data-agent-step-count',data:{used:2,limit:6}},
+ {type:'data-agent-steps',data:[{step:1,tool:'kalkulator',status:'done'}]},
+ {type:'data-agent-model-steps',data:[{step:1,kind:'response',status:'done'},{step:2,kind:'response',status:'done'}]}]};
+ const steps=module.namespace.messageModelSteps(message);
+ assert.equal(steps.length,2);assert.match(steps[0].label,/Model: wywołanie narzędzi — kalkulator/);
+ assert.equal(steps[1].label,'Model: przygotowanie odpowiedzi');
+ assert.match(formatMessage(message,'MAX'),/2\. Model: przygotowanie odpowiedzi/);
+ assert.match(formatMessage(message,'MAX'),/narzędzia wykonuje aplikacja/);
+});
+test('pełne kroki: walidacja, duplikaty, wyszukiwanie i brak zgadywania starych odpowiedzi',()=>{
+ const msg={parts:[{type:'data-agent-step-count',data:{used:2,limit:6}},{type:'data-agent-model-steps',data:[
+ {step:1,kind:'search',status:'done'},{step:1,kind:'response',status:'done'},
+ {step:2,kind:'response',status:'error'},{step:3,kind:'response',status:'done'},
+ {step:0,kind:'response',status:'done'},{step:1,kind:'bad',status:'done'}]}]};
+ const steps=module.namespace.messageModelSteps(msg);
+ assert.equal(steps.length,2);assert.match(steps[0].label,/wyszukiwanie pomocnicze/);assert.equal(steps[1].status,'error');
+ assert.equal(module.namespace.messageModelSteps({parts:[]}).length,0);
+});
+
+test('pomoc konfiguracji jest oznaczona lokalnie, bez modelu i narzędzi',()=>{
+ const message={role:'assistant',parts:[{type:'data-local-execution',data:'config-help'},{type:'data-agent-step-count',data:{used:0,limit:6}},{type:'text',text:'Limit nie został zmieniony.'}]};
+ assert.equal(module.namespace.messageIsLocal(message),true);assert.match(formatMessage(message,'MAX'),/lokalnie, bez modelu AI/);
+ assert.match(formatMessage(message,'MAX'),/Kroki modelu: 0 \/ 6/);
+});
+
+test('ponów przekazuje wybrany lokalny limit bez dodawania wiadomości',async()=>{
+ let sent;
+ const chat={status:'error',error:new Error('test'),messages:[{id:'u',role:'user',parts:[{type:'text',text:'Test'}]}],regenerate:async(options)=>{sent=options;}};
+ await module.namespace.retryLastChatRequest(chat,'chat',undefined,2);
+ assert.equal(sent.body.maxSteps,2);assert.equal(chat.messages.length,1);
+});
+
+test('lokalne ustawienia klienta: tylko oznaczone akcje w dozwolonym zakresie',()=>{
+ const msg=(data,marked=true)=>({parts:[...(marked?[{type:'data-local-execution',data:'ui-settings'}]:[]),{type:'data-ui-settings',data}]});
+ const read=module.namespace.messageUiSettings;
+ assert.equal(read(msg({tool:'ustawLimitKrokow',value:2}),6).value,2);
+ assert.equal(read(msg({tool:'ustawWysokoscCzatu',value:800}),6).value,800);
+ for(const data of [{tool:'ustawLimitKrokow',value:7},{tool:'ustawLimitKrokow',value:0},{tool:'ustawWysokoscCzatu',value:1401},{tool:'ustawWysokoscCzatu',value:'800'},{tool:'ustawWysokoscCzatu',value:800,send_now:true}]) assert.equal(read(msg(data),6),undefined);
+ assert.equal(read(msg({tool:'ustawLimitKrokow',value:2},false),6),undefined);
+});
+
+test('dwie lokalne akcje klienta są sprawdzane jako całość',()=>{
+ const read=module.namespace.messageUiSettingActions;
+ const msg=(actions)=>({parts:[{type:'data-local-execution',data:'ui-settings'},{type:'data-ui-settings',data:{actions}}]});
+ const steps={tool:'ustawLimitKrokow',value:2},height={tool:'ustawWysokoscCzatu',value:800};
+ assert.equal(read(msg([steps,height]),6).length,2);
+ for(const actions of [[steps,{...height,value:200}],[{...steps,value:7},height],[steps,steps],[steps,height,steps],[]])assert.equal(read(msg(actions),6).length,0);
+});
+
+test('statystyki narzędzi i czasu w kopii są walidowane niezależnie od kroków modelu',()=>{
+ const msg={role:'assistant',parts:[{type:'text',text:'Wynik'},{type:'data-agent-budget',data:{toolCalls:4,toolLimit:16,elapsedMs:1200}},{type:'data-agent-step-count',data:{used:2,limit:6}}]};
+ assert.equal(module.namespace.messageBudget(msg).toolCalls,4);
+ assert.match(formatMessage(msg,'MAX'),/Wywołania narzędzi: 4 \/ 16 · czas: 1.20 s/);
+ assert.match(formatMessage(msg,'MAX'),/Kroki modelu: 2 \/ 6/);
+ assert.equal(module.namespace.messageBudget({parts:[{type:'data-agent-budget',data:{toolCalls:17,toolLimit:16,elapsedMs:100}}]}),undefined);
+});

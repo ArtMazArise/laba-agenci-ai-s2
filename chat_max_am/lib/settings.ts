@@ -9,6 +9,7 @@ const kinds = {
   GEMINI_ENABLED: "boolean",
   CHAT_MAX_ATTEMPTS: "number",
   CHAT_DUEL_ROUNDS: "number",
+  CHAT_MAX_STEPS: "number",
   CHAT_TEST_QUESTIONS_ENABLED: "boolean",
   CHAT_SHOW_USED_TOOLS: "boolean",
   AUTH_LEARNING_MODE: "boolean",
@@ -36,4 +37,10 @@ export function getSetting(key: SettingKey): string | undefined {
   // Ochrona także w runtime: ten mechanizm nigdy nie odczytuje sekretów.
   if (!Object.hasOwn(kinds, key)) throw new Error("Ten parametr nie jest publiczną konfiguracją.");
   return Object.hasOwn(config, key) ? String(config[key]).trim() : process.env[key];
+}
+
+// Tak jak inne parametry: config.json ma pierwszeństwo przed env.
+export function getAgentStepLimit(): number {
+  const value = Number(getSetting("CHAT_MAX_STEPS"));
+  return Number.isInteger(value) && value >= 1 && value <= 100 ? value : 6;
 }

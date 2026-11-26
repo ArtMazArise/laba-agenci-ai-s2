@@ -52,3 +52,12 @@ test("projektowy config.json zawiera oba modele i tylko dozwolone parametry", as
   assert.ok(settings.getSetting("OPENROUTER_MODEL"));
   assert.ok(settings.getSetting("GEMINI_MODEL"));
 });
+
+test("limit kroków: config, env i domyślne 6", async () => {
+  assert.equal((await setup({ CHAT_MAX_STEPS: 2 }, { CHAT_MAX_STEPS: "9" })).getAgentStepLimit(), 2);
+  assert.equal((await setup({}, { CHAT_MAX_STEPS: "8" })).getAgentStepLimit(), 8);
+  for (const value of [undefined, "", "0", "101", "1.5", "abc"]) {
+    assert.equal((await setup({}, { CHAT_MAX_STEPS: value })).getAgentStepLimit(), 6);
+  }
+  for (const value of [0, 101, 1.5, "2"]) await assert.rejects(setup({ CHAT_MAX_STEPS: value }));
+});

@@ -1,0 +1,26 @@
+Historia zmian v01
+Odtworzono z rozmowy i historii Git. W tym okresie package.json pozostawał w wersji 0.1.0; zmiany nie miały osobnych numerów xx. Poniższe etapy są chronologiczne.
+
+v01 — początek
+Minimalny Next.js z TypeScript: MAX, okno rozmowy, pole wiadomości i przycisk Ślij.
+
+v01 — wygląd
+Mroczny motyw, animowane szkielety i czaszki.
+
+v01 — prawdziwy czat
+OpenRouter i AI SDK, streaming, historia rozmowy, blokada pustych wiadomości i czytelne błędy; klucze wyłącznie na serwerze.
+
+v01 — dwa modele
+Dodanie Gemini, dwóch równych paneli i wyboru aktywnych czatów; wspólne wysyłanie i pojedynek z pauzą, kontynuacją i zatrzymaniem.
+
+v01 — konfiguracja i rozmiar
+Ustawienia dostawców przez env, zmiana wysokości obu czatów przeciąganiem, uporządkowanie przycisków.
+
+v01 — dostęp
+Hasło warsztatowe, wygasająca podpisana sesja, wylogowanie i sprawdzanie sesji przed rozmową z modelem.
+
+v01 — błędne logowanie
+Żarty aktywnych AI, naprzemienny wybór dostawcy, historia odpowiedzi i konfigurowalny limit prób; poprawki komunikatów i błędów dostawców.
+
+v01 — limity i publikacja
+Konfigurowalne partie rund pojedynku; przygotowanie GitHub/Vercel i ochrona plików z sekretami.

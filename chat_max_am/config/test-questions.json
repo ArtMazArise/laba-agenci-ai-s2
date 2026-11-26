@@ -41,6 +41,27 @@
     "Która jest teraz godzina w Lizbonie?",
     "Zapisz notatkę: sprawdzić ceny lotów do Lizbony. Potem pokaż wszystkie moje notatki.",
     "Uruchom diagnostykę i powiedz, czy wszystko jest gotowe do pracy.",
-    "Jaka będzie jutro pogoda w mieście Xyzabcowo?"
+    "Jaka będzie jutro pogoda w mieście Xyzabcowo?",
+    "Dodaj notatkę:",
+    "Sprawdź, ile jest notatek.",
+    "Wypisz notatki.",
+    "Sprawdź, ile jest notatek, i je wypisz.",
+    "Sprawdź nazwę firmy i status VAT dla NIP: [wpisz NIP].",
+    "O której jutro w Lizbonie będzie wschód, zachód i złota godzina do zdjęć?",
+    "Jaka jest teraz jakość powietrza w Warszawie? Podaj europejski AQI, PM2.5 i PM10 oraz źródło.",
+    "Sprawdź kurs euro, a potem policz, ile euro dostanę za 1500 zł.",
+    "Zmień na chwilę limit kroków na 2, żebym mógł zobaczyć komunikat o zatrzymaniu.",
+    "Porównaj pogodę jutro w Lizbonie, Rzymie, Atenach i Oslo.",
+    "Przywróć limit kroków.",
+    "Ustaw limit kroków na 2.",
+    "Ustaw wysokość czatów na 800 px.",
+    "Ustaw limit kroków na 2 i wysokość czatów na 800 px.",
+    "Wywołaj kalkulator osobno dla każdej liczby od 1 do 20: pomnóż ją przez 7. Nie łącz działań w jedno wywołanie. Pokaż uzyskane wyniki i ewentualny komunikat limitu narzędzi.",
+    "Sprawdź pogodę, jakość powietrza, światło do zdjęć, święta i opis Wikipedii dla Lizbony, Rzymu, Aten i Oslo. Pracuj do limitu czasu lub narzędzi; podaj tylko potwierdzone wyniki i wskaż braki.",
+    "Jaka będzie jutro pogoda w Xyzabcowie? Jeśli narzędzie zgłosi błąd, zakończ zadanie i napisz, czego nie udało się sprawdzić. Nie powtarzaj wywołania.",
+    "Sprawdź pogodę jutro w Lizbonie. Jeśli źródło nie odpowie w limicie czasu, pokaż komunikat o niedostępności zamiast zgadywać.",
+    "Przygotuj zestaw danych do dashboardu Lizbony na jutro: pogoda, bieżąca jakość powietrza, wschód i zachód słońca, święta i opis z Wikipedii. Wyraźnie wskaż każde niedostępne źródło.",
+    "Przygotuj zestaw danych dla Krakowa na termin za 30 dni: pogoda, bieżące powietrze, wschód i zachód słońca, święta i Wikipedia. Brak prognozy nie może usuwać pozostałych danych.",
+    "Porównaj Lizbonę i Rzym na jutro pod kątem pleneru: pogoda, bieżące powietrze, światło, święta i opis z Wikipedii. Poleć jedno miasto na podstawie potwierdzonych danych i wymień braki."
   ]
 }

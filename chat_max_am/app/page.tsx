@@ -1,4 +1,4 @@
-import { getSetting } from "@/lib/settings";
+import { getSetting, getAgentStepLimit } from "@/lib/settings";
 import ChatArena from "./chat-arena";
 import LoginScreen from "./login-screen";
 import { cookies } from "next/headers";
@@ -19,7 +19,7 @@ export default async function Home() {
   } catch { return <LoginScreen appInfo={appInfo} maxAttempts={getMaxAttempts()} unavailable="Magazyn sesji jest niedostępny. Dostęp zablokowany." />; }
   if (!authenticated) return <LoginScreen appInfo={appInfo} maxAttempts={getMaxAttempts()} unavailable={configured ? undefined : "Logowanie jest zablokowane. Ustaw CHAT_PASSWORD i SESSION_SECRET. Vercel wymaga też prywatnego magazynu sesji Blob."} />;
   // Nazwy modeli są publiczną konfiguracją. Klucze API pozostają na serwerze.
-  return <ChatArena appInfo={appInfo} modelNames={{
+  return <ChatArena maxStepLimit={getAgentStepLimit()} appInfo={appInfo} modelNames={{
     openrouter: getSetting("OPENROUTER_MODEL")?.trim(),
     google: getSetting("GEMINI_MODEL")?.trim(),
   }} testQuestions={await loadTestQuestions()} roundsPerBatch={getDuelBatchSize(getSetting("CHAT_DUEL_ROUNDS"))} enabled={{

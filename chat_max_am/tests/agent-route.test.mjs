@@ -19,14 +19,17 @@ const valid = { category: 'unknown', priority: 'normal', draft: 'Gotowe.', needs
 const user = (text) => [{ id: 'u', role: 'user', parts: [{ type: 'text', text }] }];
 const compile = (s) => ts.transpileModule(s, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 async function setup({ allowed = true, steps = [], result = valid, finish = 'stop', status = 200, imageStatus = 200, signed = false, errorMessage = 'PRIVATE', stall = false, stallBody = false, timeoutScale, googleModel = 'test-google', config = {} } = {}) {
-  const requests = [], images = [], timeouts = [];
+  const requests = [], images = [], timeouts = [], sourceRequests = [];
   let step = 0;
   const fakeFetch = async (url, init) => {
     if (String(url).includes('nagerholidays.com/api/v4/')) return Response.json([{ date: '2026-12-25', name: 'Christmas Day', countryCode: 'PL', nationalHoliday: true, holidayTypes: ['Public'], subdivisionCodes: null }]);
-    if (String(url).includes('pl.wikipedia.org/api/rest_v1/')) return Response.json({ title: 'Testowe hasło', extract: 'Krótki opis hasła.', type: 'standard' });
-    if (String(url).includes('geocoding-api.open-meteo.com')) return Response.json({ results: [{ name: 'Kraków', country: 'Polska', latitude: 50.06, longitude: 19.94 }] });
+    if (String(url).includes('pl.wikipedia.org/api/rest_v1/')) { sourceRequests.push(String(url)); return Response.json({ title: 'Testowe hasło', extract: 'Krótki opis hasła.', type: 'standard' }); }
+    if (String(url).includes('geocoding-api.open-meteo.com')) return Response.json({ results: [{ name: 'Kraków', country: 'Polska', latitude: 50.06, longitude: 19.94, timezone: 'Europe/Warsaw' }] });
     if (String(url).includes('api.open-meteo.com/v1/forecast')) return Response.json({ timezone: 'Europe/Warsaw', daily: { time: ['2026-11-18', '2026-11-19'], temperature_2m_min: [5, 7], temperature_2m_max: [10, 12], precipitation_sum: [0, 5.2], weather_code: [0, 61] } });
     if (String(url).startsWith('https://api.nbp.pl/')) return Response.json({ code: 'EUR', rates: [{ no: 'test', effectiveDate: '2032-05-03', mid: 4.2 }] });
+    if (String(url).includes('wykazpodatnikowvat.mf.gov.pl/api/search/nip/')) return Response.json({result:{subject:{nip:'1234563218',name:'Testowa firma',statusVat:'Czynny'}}});
+    if (String(url).includes('api.sunrise-sunset.org/v2')) return Response.json({date:'2032-01-01',tzid:'Europe/Warsaw',sun_status:'normal',sunrise:'2032-01-01T08:00:00+01:00',sunset:'2032-01-01T16:00:00+01:00',day_length:28800,golden_hour:{morning:{begin:'2032-01-01T07:40:00+01:00',end:'2032-01-01T08:40:00+01:00'},evening:{begin:'2032-01-01T15:20:00+01:00',end:'2032-01-01T16:20:00+01:00'}}});
+    if (String(url).includes('air-quality-api.open-meteo.com')) return Response.json({timezone:'Europe/Warsaw',current:{time:'2032-01-01T12:00',european_aqi:40,pm2_5:10,pm10:20},current_units:{pm2_5:'μg/m³',pm10:'μg/m³'}});
     const body = JSON.parse(init.body);
     if (String(url).endsWith('/images')) {
       images.push(body);
@@ -46,16 +49,21 @@ async function setup({ allowed = true, steps = [], result = valid, finish = 'sto
     const action = steps[step++];
     const google = String(url).includes('generativelanguage');
     if (google) {
-      const parts = action ? [{ functionCall: { name: action.name, args: action.input ?? {} } }] : [{ text: JSON.stringify(result) }];
+      const parts = action?.parallel ? action.parallel.map(a=>({functionCall:{name:a.name,args:a.input??{}}})) : action ? [{ functionCall: { name: action.name, args: action.input ?? {} } }] : [{ text: JSON.stringify(result) }];
       const response = { modelVersion: 'actual-google-version', candidates: [{ content: { role: 'model', parts }, finishReason: finish === 'length' ? 'MAX_TOKENS' : finish === 'content_filter' ? 'SAFETY' : 'STOP' }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 10, totalTokenCount: 20 } };
       return String(url).includes('streamGenerateContent') ? new Response(`data: ${JSON.stringify(response)}\n\n`, { headers: { 'content-type': 'text/event-stream' } }) : Response.json(response);
     }
     if (!body.stream) return Response.json({ id: 'r', model: 'actual/router-model', choices: [{ index: 0, message: { role: 'assistant', content: JSON.stringify(result) }, finish_reason: finish }], usage: { prompt_tokens: 10, completion_tokens: 10, total_tokens: 20 } });
+    if (action?.parallel) {
+      const tool_calls=action.parallel.map((a,i)=>({index:i,id:`call-${step}-${i}`,type:'function',function:{name:a.name,arguments:JSON.stringify(a.input??{})}}));
+      const chunks=[{model:'actual/router-model',choices:[{index:0,delta:{tool_calls},finish_reason:null}]},{model:'actual/router-model',choices:[{index:0,delta:{},finish_reason:'tool_calls'}]}];
+      return new Response(chunks.map(x=>`data: ${JSON.stringify(x)}\n\n`).join('')+'data: [DONE]\n\n',{headers:{'content-type':'text/event-stream'}});
+    }
     const delta = action ? { ...(signed && signed !== 'late' ? { reasoning_details: [{ type: 'reasoning.encrypted', data: 'synthetic-signature', id: `call-${step}`, format: 'google-gemini-v1', index: 0 }] } : {}), tool_calls: [{ index: 0, id: `call-${step}`, type: 'function', function: { name: action.name, arguments: JSON.stringify(action.input ?? {}) } }] } : { content: JSON.stringify(result) };
     const chunks = [{ model: 'actual/router-model', choices: [{ index: 0, delta, finish_reason: null }] }, { model: 'actual/router-model', choices: [{ index: 0, delta: signed === 'late' && action ? { reasoning_details: [{ type: 'reasoning.encrypted', data: 'synthetic-signature', id: `call-${step}`, format: 'google-gemini-v1', index: 0 }] } : {}, finish_reason: action ? 'tool_calls' : finish }] }];
     return new Response(chunks.map((x) => `data: ${JSON.stringify(x)}\n\n`).join('') + 'data: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } });
   };
-  const context = vm.createContext({ fetch: fakeFetch, Buffer, Request, Response, Headers, URL, URLSearchParams, AbortSignal, TextDecoder, TransformStream, atob, performance, process: { env: { OPENROUTER_API_KEY: 'test-key', OPENROUTER_MODEL: 'test-model', GOOGLE_GENERATIVE_AI_API_KEY: 'test-key', GEMINI_MODEL: googleModel } } });
+  const context = vm.createContext({ fetch: fakeFetch, Buffer, Request, Response, Headers, URL, URLSearchParams, AbortSignal, AbortController, TextDecoder, TransformStream, atob, performance, process: { env: { OPENROUTER_API_KEY: 'test-key', OPENROUTER_MODEL: 'test-model', GOOGLE_GENERATIVE_AI_API_KEY: 'test-key', GEMINI_MODEL: googleModel } } });
   const settings = await loadSettingsModule(context, config);
   const publicTools = await loadPublicToolsModule(context);
   const timing = await loadTimingModule(context);
@@ -69,13 +77,13 @@ async function setup({ allowed = true, steps = [], result = valid, finish = 'sto
   const reactModule = new vm.SyntheticModule(['createElement'], function () { this.setExport('createElement', createElement); }, { context });
   const ogModule = new vm.SyntheticModule(['ImageResponse'], function () { this.setExport('ImageResponse', ImageResponse); }, { context });
   const modules = { react: reactModule, 'next/og': ogModule, "node:zlib": zlib, ai: aiModule, '@/lib/settings': settings, '@/lib/auth': auth, '@/lib/public-tools': publicTools, '@/lib/chat-timing': timing, '@/lib/chat-images': imagesModule, '@/lib/response-model': responseModel, '@openrouter/ai-sdk-provider': router, '@ai-sdk/google': google };
-  for (const [name, file] of [['@/lib/extra-tools', '../lib/extra-tools.ts'], ['@/lib/chat-result', '../lib/chat-result.ts'], ['@/app/api/image/route', '../app/api/image/route.ts'], ['./calendar-image', '../lib/calendar-image.ts'], ['./calendar-events', '../lib/calendar-events.ts'], ['./calendar-weather', '../lib/calendar-weather.ts'], ['./calendar-poster', '../lib/calendar-poster.ts'], ['@/lib/agent-tools', '../lib/agent-tools.ts'], ['agent', '../app/api/agent/route.ts']]) {
+  for (const [name, file] of [['@/lib/agent-budget', '../lib/agent-budget.ts'], ['@/lib/ui-settings', '../lib/ui-settings.ts'], ['@/lib/agent-progress', '../lib/agent-progress.ts'], ['@/lib/extra-tools', '../lib/extra-tools.ts'], ['@/lib/chat-result', '../lib/chat-result.ts'], ['@/app/api/image/route', '../app/api/image/route.ts'], ['./calendar-image', '../lib/calendar-image.ts'], ['./calendar-events', '../lib/calendar-events.ts'], ['./calendar-weather', '../lib/calendar-weather.ts'], ['./calendar-poster', '../lib/calendar-poster.ts'], ['@/lib/agent-tools', '../lib/agent-tools.ts'], ['agent', '../app/api/agent/route.ts']]) {
     const module = new vm.SourceTextModule(compile(await readFile(new URL(file, import.meta.url), 'utf8')), { context });
     await module.link((id) => { assert.ok(modules[id], `Unexpected import: ${id}`); return modules[id]; });
     modules[name] = module;
   }
   await modules.agent.evaluate();
-  return { requests, images, timeouts, fetch: fakeFetch, tools: modules['@/lib/agent-tools'].namespace, async post(body = { mode: 'chat', messages: user('Przygotuj grafikę.') }, cookie = 'test-cookie') {
+  return { requests, images, timeouts, sourceRequests, fetch: fakeFetch, tools: modules['@/lib/agent-tools'].namespace, async post(body = { mode: 'chat', messages: user('Przygotuj grafikę.') }, cookie = 'test-cookie') {
     const response = await modules.agent.namespace.POST(new Request('http://localhost/api/agent', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(body) }));
     const text = await response.text();
     return { response, text, chunks: text.split('\n').filter((x) => x.startsWith('data: ') && !x.includes('[DONE]')).map((x) => JSON.parse(x.slice(6))) };
@@ -117,11 +125,11 @@ test('chat: dwa różne narzędzia w jednym zadaniu, kolejność etykiet, stream
   }
 });
 
-test('5 kroków: komunikat zamiast pustego wyniku, bez szóstego wywołania', async () => {
+test('6 kroków: częściowe ustalenia, bez siódmego wywołania', async () => {
   const app = await setup({ steps: Array.from({ length: 6 }, () => ({ name: 'przeliczStrefyCzasowe', input: { date: '2032-05-04', time: '16:00', fromZone: 'Europe/Warsaw', toZone: 'Asia/Seoul' } })) });
   const out = await app.post({ mode: 'chat', messages: user('Wykonaj zadanie.') });
-  assert.equal(app.requests.length, 5);
-  assert.ok(out.chunks.some((c) => c.type === 'text-delta' && c.delta === 'Przerwałem po 5 krokach'), out.text);
+  assert.equal(app.requests.length, 6);
+  assert.ok(out.chunks.some((c) => c.type === 'text-delta' && c.delta.startsWith('Zatrzymałem się po 6 krokach')), out.text);
   assert.ok(!out.chunks.some((c) => c.type === 'data-chat-result'));
 });
 
@@ -166,9 +174,9 @@ test('niedostępny model obrazu: błąd narzędzia bez obrazka i bez zmiany mode
   assert.equal(app.images.length, 1);
   assert.equal(app.images[0].model, 'google/gemini-3.1-flash-image-preview');
   assert.ok(!out.chunks.some((c) => c.type === 'data-generated-image'));
-  assert.ok(out.chunks.some((c) => c.type === 'error'));
+  assert.equal(out.chunks.find(c=>c.type==='data-request').data.failure.code,'TOOL_ERROR');
   assert.ok(!out.chunks.some((c) => c.type === 'data-chat-result'));
-  assert.ok(JSON.stringify(app.requests.at(-1)).includes('Nie wygenerowano obrazu'));
+  assert.equal(app.requests.length,1);assert.match(out.text,/generujObraz/);
 });
 
 
@@ -368,7 +376,7 @@ test('kalendarz z literówką i dodatkami działa dla obu AI; pytanie o braki wr
 test('model nie może pominąć zamówionych wydarzeń i oddać gołego kalendarza', async () => {
   const app = await setup({ steps: [{ name: 'generujKalendarz', input: { year: 2032, month: 5 } }] });
   const out = await app.post({ mode: 'chat', messages: user('Wygeneruj kalendarz na maj 2032, dodaj urodziny osoby A.') });
-  assert.ok(out.chunks.some((c) => c.type === 'error'));
+  assert.equal(out.chunks.find(c=>c.type==='data-request').data.failure.code,'TOOL_ERROR');
   assert.ok(!out.chunks.some((c) => c.type === 'data-generated-image'));
   assert.ok(!out.chunks.some((c) => c.type === 'data-chat-result'));
 });
@@ -399,7 +407,7 @@ test('zgoda na wybór miast nie pozwala oddać brakujących miejsc ani pętli pi
   const app = await setup({ steps: [{ name: 'generujKalendarz', input: incomplete }] });
   const out = await app.post({ mode: 'chat', messages: user('Wygeneruj kalendarz na maj 2032. Spotkania co 10 dni, wybierz miasta dla wszystkich spotkań.') });
   assert.ok(!out.chunks.some((c) => c.type === 'data-generated-image'));
-  assert.ok(out.chunks.some((c) => c.type === 'error'));
+  assert.equal(out.chunks.find(c=>c.type==='data-request').data.failure.code,'TOOL_ERROR');
 });
 
 test('pełna wybrana lista miejsc tworzy wydarzenia z lokalną i warszawską godziną', async () => {
@@ -520,7 +528,7 @@ test('uproszczony schemat transportu nie osłabia limitów kalendarza na serwerz
     const app = await setup({ steps: [{ name: 'generujKalendarz', input: { year: 2032, month: 5, ...extra } }] });
     const out = await app.post({ mode: 'chat', messages: user('Wygeneruj kalendarz na maj 2032.') });
     assert.ok(!out.chunks.some((c) => c.type === 'data-generated-image' || c.type === 'data-chat-result'));
-    assert.ok(out.chunks.some((c) => c.type === 'error'));
+    assert.equal(out.chunks.find(c=>c.type==='data-request').data.failure.code,'TOOL_ERROR');
   }
 });
 
@@ -535,24 +543,25 @@ test('gotowy kalendarz kończy zadanie bez dodatkowej generacji tekstu dla obu p
   }
 });
 
-test('poprawny kalendarz w piątym kroku nie jest przykrywany komunikatem limitu', async () => {
+test('błąd kalendarza kończy zadanie przed próbą naprawy przez kolejne wywołania', async () => {
   const bad = { name: 'generujKalendarz', input: { year: 2032, month: 5 } };
   const good = { name: 'generujKalendarz', input: { year: 2032, month: 5, events: [{ date: '2032-05-08', kind: 'birthday', label: 'Osoba A' }] } };
-  const app = await setup({ steps: [bad, bad, bad, bad, good] });
+  const app = await setup({ steps: [bad, bad, bad, bad, bad, good] });
   const out = await app.post({ provider: 'google', mode: 'chat', messages: user('Wygeneruj kalendarz na maj 2032, dodaj urodziny osoby A dnia 8 maja.') });
-  assert.equal(app.requests.length, 5);
-  assert.ok(out.chunks.some((c) => c.type === 'data-generated-image'));
-  assert.ok(out.chunks.some((c) => c.type === 'data-chat-result'));
-  assert.ok(!out.text.includes('Przerwałem po 5 krokach'));
+  assert.equal(app.requests.length, 1);
+  assert.ok(!out.chunks.some((c) => c.type === 'data-generated-image'));
+  assert.ok(!out.chunks.some((c) => c.type === 'data-chat-result'));
+  assert.equal(out.chunks.find(c=>c.type==='data-request').data.failure.code,'TOOL_ERROR');
+  assert.ok(!out.text.includes('Zatrzymałem się po 6 krokach'));
 });
 
-test('pięć niepoprawnych wywołań kalendarza pokazuje powód i diagnostykę bez udawanego sukcesu', async () => {
-  const app = await setup({ steps: Array.from({ length: 5 }, () => ({ name: 'generujKalendarz', input: { year: 2032, month: 5 } })) });
+test('pierwsze niepoprawne wywołanie kalendarza pokazuje powód i nie powtarza błędu', async () => {
+  const app = await setup({ steps: Array.from({ length: 6 }, () => ({ name: 'generujKalendarz', input: { year: 2032, month: 5 } })) });
   const out = await app.post({ provider: 'google', mode: 'chat', messages: user('Wygeneruj kalendarz na maj 2032, dodaj urodziny osoby A dnia 8 maja.') });
-  assert.equal(app.requests.length, 5);
-  assert.match(out.text, /Przerwałem po 5 krokach/);
-  assert.match(out.text, /nieprawidłowe parametry kalendarza/);
-  assert.equal(out.chunks.find((c) => c.type === 'data-request').data.failure.code, 'STEP_LIMIT');
+  assert.equal(app.requests.length, 1);
+  assert.match(out.text, /Wynik częściowy/);
+  assert.match(out.text, /generujKalendarz: nie udało się sprawdzić danych/);
+  assert.equal(out.chunks.find((c) => c.type === 'data-request').data.failure.code, 'TOOL_ERROR');
   assert.ok(out.chunks.some((c) => c.type === 'data-timing'));
   assert.ok(!out.chunks.some((c) => c.type === 'data-generated-image' || c.type === 'data-chat-result'));
 });
@@ -676,11 +685,14 @@ test('własne wyszukiwanie Gemini jawnie oznacza usługę Google Search', async 
 
 test('nowe narzędzia: oba modele, etykiety, źródła i diagnostyka bez wartości sekretów', async () => {
   const cases = [
+    ['firmaNIP_MF', {nip:'1234563218',date:''}, 'Sprawdź firmę po NIP 1234563218.', 'mf-vat'],
+    ['swiatloSunriseSunset', {city:'Kraków',date:'2032-01-01'}, 'Podaj złotą godzinę w Krakowie 2032-01-01.', 'sunrise-sunset'],
+    ['powietrzeOpenMeteo', {city:'Kraków'}, 'Sprawdź jakość powietrza w Krakowie.', 'open-meteo'],
     ['wikipedia', { title: 'Testowe hasło' }, 'Opisz hasło z Wikipedii.', 'wikipedia'],
     ['swietaNagerDate', { country: 'PL', year: 2026 }, 'Podaj święta w Polsce w całym 2026 roku.', 'nager'],
     ['kalkulator', { operation: 'multiply', a: 12, b: 7 }, 'Oblicz 12 razy 7.'],
     ['diagnostyka', {}, 'Pokaż diagnostykę konfiguracji.'],
-    ['notatki', { action: 'save', text: 'Testowa notatka' }, 'Zapisz notatkę: Testowa notatka.'],
+    ['notatki', { action: 'save', text: 'Testowa notatka' }, 'Zachowaj tę informację jako notatkę: Testowa notatka.'],
   ];
   for (const provider of ['openrouter', 'google']) for (const [name, input, question, network] of cases) {
     const app = await setup({ steps: [{ name, input }] });
@@ -697,4 +709,232 @@ test('nowe narzędzia: oba modele, etykiety, źródła i diagnostyka bez wartoś
     if (name === 'diagnostyka') { assert.ok(continuation.includes('CHAT_PASSWORD')); assert.ok(continuation.includes('stepLimit')); assert.ok(!continuation.includes('test-key')); }
     if (name === 'notatki') assert.ok(continuation.includes('Testowa notatka'));
   }
+});
+
+
+test('proste notatki: zero wywołań modeli, wspólna wysyłka bez duplikatu i nowa wysyłka z duplikatem', async()=>{
+ const app=await setup();
+ const send=(provider,id,sharedTurnId,text)=>app.post({provider,mode:'chat',messages:[{id,role:'user',parts:[{type:'text',text}],metadata:{sharedTurnId}}]},'max_session=local-notes-session');
+ const first=await send('openrouter','r1','shared-notes-one','Dodaj notatkę: Testowa treść');
+ const second=await send('google','g1','shared-notes-one','Dodaj notatkę: Testowa treść');
+ assert.ok(!first.chunks.some(c=>c.type==='error'));assert.ok(!second.chunks.some(c=>c.type==='error'));
+ assert.equal(app.requests.length,0);
+ const read=await send('openrouter','r2',undefined,'Sprawdź, ile jest notatek, i je wypisz.');
+ assert.match(read.chunks.find(c=>c.type==='data-chat-result').data.draft,/Liczba notatek: 1/);
+ await send('google','g2','shared-notes-two','Dodaj notatkę: Testowa treść');
+ const count=await send('google','g3',undefined,'Sprawdź, ile jest notatek.');
+ assert.match(count.chunks.find(c=>c.type==='data-chat-result').data.draft,/Liczba notatek: 2/);
+ assert.ok(count.chunks.some(c=>c.type==='data-local-execution'));
+ assert.equal(count.chunks.find(c=>c.type==='data-timing').data.modelBeforeToolMs,0);
+ assert.equal(count.chunks.find(c=>c.type==='data-timing').data.modelAfterToolMs,0);
+ assert.equal(app.requests.length,0);
+ assert.ok(!JSON.stringify(count.chunks).includes('local-notes-session'));
+});
+
+test('notatki bez sesji: 401, bez modelu i bez lokalnego zapisu',async()=>{
+ const app=await setup({allowed:false});
+ const out=await app.post({mode:'chat',messages:user('Zapisz notatkę: Testowa treść')});
+ assert.equal(out.response.status,401);assert.equal(app.requests.length,0);
+});
+
+test('lokalne usuwanie: pytanie, tak, numery z kropką i czyszczenie bez modelu',async()=>{
+ const app=await setup();const cookie='max_session=deletion-test';
+ const request=(provider,id,text,extra=[])=>app.post({provider,mode:'chat',messages:[...extra,{id,role:'user',parts:[{type:'text',text}]}]},cookie);
+ await request('openrouter','save-a','Dodaj notatkę: Pierwszy wpis');
+ await request('openrouter','save-b','Dodaj notatkę: Drugi wpis');
+ const read=await request('google','read','Wypisz notatki');
+ assert.ok(read.chunks.some(c=>c.type==='data-note-delete-offer'));
+ const offer={id:'offer',role:'assistant',parts:read.chunks.filter(c=>c.type.startsWith('data-')).map(({type,data})=>({type,data}))};
+ const prompt=await request('google','yes','tak',[offer]);assert.match(prompt.chunks.find(c=>c.type==='data-chat-result').data.draft,/Dostępne numery/);
+ const remove=await request('google','delete','1.2',[offer]);assert.match(remove.chunks.find(c=>c.type==='data-chat-result').data.draft,/Usunięto notatek: 2/);
+ await request('openrouter','save-c','Dodaj notatkę: Trzeci wpis');
+ const clear=await request('google','clear','Wyczyść wszystkie notatki');assert.match(clear.chunks.find(c=>c.type==='data-chat-result').data.draft,/Liczba notatek: 0/);
+ assert.equal(app.requests.length,0);
+});
+
+test('ReAct: kolejność wywołań i powtórzenia narzędzi zostają w śladzie',async()=>{
+ const app=await setup({steps:[{name:'kalkulator',input:{operation:'add',a:2,b:3}},{name:'kalkulator',input:{operation:'multiply',a:5,b:4}}]});
+ const out=await app.post({mode:'chat',messages:user('Policz sumę, a potem pomnóż wynik.')});
+ assert.ok(!out.chunks.some(c=>c.type==='error'),out.text);
+ const trace=out.chunks.filter(c=>c.type==='data-agent-steps').at(-1).data;
+ assert.deepEqual(trace.map(x=>[x.step,x.tool,x.status]),[[1,'kalkulator','done'],[2,'kalkulator','done']]);
+});
+
+test('ReAct: limit zachowuje potwierdzone wyniki i źródła, nie zatwierdza błędnego narzędzia',async()=>{
+ for(const provider of ['openrouter','google']){
+  const steps=[{name:'wikipedia',input:{title:'Test'}},...Array.from({length:6},()=>({name:'kalkulator',input:{operation:'divide',a:7,b:0}}))];
+  const app=await setup({steps});
+  const out=await app.post({provider,mode:'chat',messages:user('Ustal informacje i wykonaj obliczenia.')});
+  assert.equal(app.requests.length,2);
+  const text=out.chunks.find(c=>c.type==='text-delta'&&c.id==='partial').delta;
+  assert.match(text,/kalkulator: nie udało się/);assert.match(text,/Krótki opis hasła/);assert.ok(!text.includes('Wynik obliczenia'));
+  assert.ok(out.chunks.some(c=>c.type==='source-url'&&c.url.includes('wikipedia')));
+  const trace=out.chunks.filter(c=>c.type==='data-agent-steps').at(-1).data;assert.equal(trace.length,2);assert.equal(trace.at(-1).status,'error');
+  assert.ok(!out.chunks.some(c=>c.type==='data-chat-result'));
+ }
+});
+
+test('ReAct: pomocnicze wyszukiwanie Gemini również zużywa wspólny limit sześciu wywołań',async()=>{
+ const calc={name:'kalkulator',input:{operation:'add',a:1,b:1}};
+ const app=await setup({steps:[{name:'web_search',input:{query:'Publiczne informacje'}},undefined,calc,calc,calc,calc,calc]});
+ const out=await app.post({provider:'google',mode:'chat',messages:user('Wyszukaj informacje, następnie wykonaj obliczenia.')});
+ assert.equal(app.requests.length,6);assert.match(out.text,/Zatrzymałem się po 6 krokach/);
+ const phases=out.chunks.filter(c=>c.type==='data-agent-model-steps').at(-1).data;
+ assert.equal(phases.length,6);assert.ok(phases.some(p=>p.kind==='search'));assert.ok(phases.every(p=>p.status==='done'));
+});
+
+for (const provider of ['openrouter', 'google']) test(`limit z config=2: ${provider}, bez trzeciego wywołania`, async () => {
+ const app = await setup({ config: { CHAT_MAX_STEPS: 2 }, steps: Array.from({length:4}, () => ({name:'kalkulator',input:{operation:'add',a:2,b:3}})) });
+ const out = await app.post({provider,mode:'chat',messages:user('Policz zadanie.')});
+ assert.equal(app.requests.length,2);
+ assert.match(out.text,/Zatrzymałem się po 2 krokach/);
+ assert.ok(!out.chunks.some(c=>c.type==='data-chat-result'));
+});
+test('limit z config=8 zachowuje kroki powyżej 6', async () => {
+ const app = await setup({config:{CHAT_MAX_STEPS:8},steps:Array.from({length:8},()=>({name:'kalkulator',input:{operation:'add',a:2,b:3}}))});
+ const out = await app.post({mode:'chat',messages:user('Policz zadanie.')});
+ assert.equal(app.requests.length,8);assert.match(out.text,/Zatrzymałem się po 8 krokach/);
+ assert.equal(out.chunks.filter(c=>c.type==='data-agent-steps').at(-1).data.at(-1).step,8);
+});
+
+for (const provider of ['openrouter', 'google']) test(`licznik: ${provider} narzędzie i końcowa odpowiedź to dwa kroki`, async () => {
+ const app=await setup({steps:[{name:'kalkulator',input:{operation:'add',a:2,b:3}}]});
+ const out=await app.post({provider,mode:'chat',messages:user('Oblicz dwa plus trzy.')});
+ assert.equal(app.requests.length,2);
+ assert.deepEqual(out.chunks.filter(c=>c.type==='data-agent-step-count').at(-1).data,{used:2,limit:6});
+});
+test('licznik: prosta odpowiedź, analiza, lokalne notatki i zatrzymanie',async()=>{
+ for(const [mode,text,steps,used,limit] of [
+  ['chat','Co tu robisz?',[],1,6],
+  ['analyze','Nie mogę się zalogować.',[],1,6],
+  ['chat','Wypisz notatki.',[],0,6],
+  ['chat','Policz zadanie.',Array.from({length:3},()=>({name:'kalkulator',input:{operation:'add',a:1,b:2}})),2,2],
+ ]){
+  const app=await setup({config:{CHAT_MAX_STEPS:limit},steps});
+  const out=await app.post({mode,messages:user(text)});
+  assert.deepEqual(out.chunks.filter(c=>c.type==='data-agent-step-count').at(-1).data,{used,limit});
+ }
+});
+
+for(const provider of ['openrouter','google']) test(`pełna lista kroków: ${provider}, narzędzie i odpowiedź`,async()=>{
+ const app=await setup({steps:[{name:'kalkulator',input:{operation:'add',a:2,b:3}}]});
+ const out=await app.post({provider,mode:'chat',messages:user('Oblicz zadanie.')});
+ const phases=out.chunks.filter(c=>c.type==='data-agent-model-steps').at(-1).data;
+ const count=out.chunks.filter(c=>c.type==='data-agent-step-count').at(-1).data;
+ assert.equal(phases.length,count.used);assert.deepEqual(phases.map(p=>p.step),[1,2]);
+ assert.ok(phases.every(p=>p.status==='done'));
+ assert.deepEqual(out.chunks.filter(c=>c.type==='data-agent-steps').at(-1).data.map(t=>t.step),[1]);
+});
+test('pełna lista kroków zachowuje błąd modelu bez pozornego ukończenia',async()=>{
+ const app=await setup({status:503});const out=await app.post({mode:'chat',messages:user('Co tu robisz?')});
+ const phases=out.chunks.filter(c=>c.type==='data-agent-model-steps').at(-1).data;
+ assert.equal(phases.length,1);assert.equal(phases[0].status,'error');
+});
+
+for(const provider of ['openrouter','google']) test(`polecenia konfiguracji bez pętli: ${provider}`,async()=>{
+ for(const text of ['Zmień na chwilę limit kroków na 2, żebym mógł zobaczyć komunikat o zatrzymaniu.','Przywróć limit kroków.','Ustaw limit kroków na 2.']) {
+  const app=await setup({config:{CHAT_MAX_STEPS:4},status:503});
+  const out=await app.post({provider,mode:'chat',messages:user(text)});
+  assert.equal(app.requests.length,0);assert.equal(app.images.length,0);
+  const result=out.chunks.find(c=>c.type==='data-chat-result').data;
+  const value=text.startsWith('Przywróć')?4:2;
+  assert.match(result.draft,/Ustawiam lokalny limit/);
+  assert.deepEqual(out.chunks.find(c=>c.type==='data-agent-step-count').data,{used:0,limit:value});
+  assert.equal(out.chunks.find(c=>c.type==='data-local-execution').data,'ui-settings');
+  assert.deepEqual(out.chunks.find(c=>c.type==='data-ui-settings').data,{tool:'ustawLimitKrokow',value});
+  assert.equal(out.chunks.find(c=>c.type==='data-request').data.toolCalls[0].name,'ustawLimitKrokow');
+ }
+});
+test('polecenie limitu nadal wymaga sesji',async()=>{
+ const app=await setup({allowed:false});const out=await app.post({mode:'chat',messages:user('Ustaw limit kroków na 2.')});
+ assert.equal(out.response.status,401);assert.equal(app.requests.length,0);
+});
+test('analizowana wiadomość nie jest komendą konfiguracji',async()=>{
+ const app=await setup();const out=await app.post({mode:'analyze',messages:user('Ustaw limit kroków na 2.')});
+ assert.equal(app.requests.length,1);assert.ok(!out.chunks.some(c=>c.type==='data-local-execution'));
+});
+
+for(const provider of ['openrouter','google']) test(`lokalny limit obniża budżet: ${provider}`,async()=>{
+ const app=await setup({config:{CHAT_MAX_STEPS:6},steps:Array.from({length:4},()=>({name:'kalkulator',input:{operation:'add',a:1,b:2}}))});
+ const out=await app.post({provider,mode:'chat',maxSteps:2,messages:user('Policz zadanie.')});
+ assert.equal(app.requests.length,2);assert.match(out.text,/Zatrzymałem się po 2 krokach/);
+ assert.deepEqual(out.chunks.filter(c=>c.type==='data-agent-step-count').at(-1).data,{used:2,limit:2});
+ assert.equal(out.chunks.find(c=>c.type==='data-request').data.requestPolicy.stepLimit,2);
+});
+test('serwer odrzuca lokalny limit większy od konfiguracji oraz zły typ',async()=>{
+ for(const provider of ['openrouter','google']) for(const maxSteps of [3,0,-1,1.5,'2',null]){
+  const app=await setup({config:{CHAT_MAX_STEPS:2}});
+  const out=await app.post({provider,mode:'chat',maxSteps,messages:user('Co tu robisz?')});
+  assert.equal(out.response.status,400);assert.equal(app.requests.length,0);assert.equal(app.images.length,0);
+ }
+});
+test('lokalny limit wymaga sesji i nie zmienia maksimum kolejnego zadania',async()=>{
+ const denied=await setup({allowed:false});const response=await denied.post({maxSteps:2,mode:'chat',messages:user('Co tu robisz?')});
+ assert.equal(response.response.status,401);assert.equal(denied.requests.length,0);
+ const app=await setup({config:{CHAT_MAX_STEPS:6}});
+ const first=await app.post({maxSteps:2,mode:'chat',messages:user('Co tu robisz?')});
+ const second=await app.post({mode:'chat',messages:user('Co tu robisz?')});
+ assert.equal(first.chunks.filter(c=>c.type==='data-agent-step-count').at(-1).data.limit,2);
+ assert.equal(second.chunks.filter(c=>c.type==='data-agent-step-count').at(-1).data.limit,6);
+});
+
+for(const provider of ['openrouter','google']) test(`test limitu 2: NBP, kalkulator, bez trzeciego kroku ${provider}`,async()=>{
+ const app=await setup({steps:[{name:'kursWalutyNBP',input:{currency:'EUR',date:''}},{name:'kalkulator',input:{operation:'divide',a:1500,b:4.2}}]});
+ const out=await app.post({provider,mode:'chat',maxSteps:2,messages:user('Najpierw pobierz kurs EUR bez przeliczania kwoty. Dopiero potem użyj kalkulatora, aby podzielić 1500 przez ten kurs. Następnie podaj wynik.')});
+ assert.equal(app.requests.length,2);assert.match(out.text,/Zatrzymałem się po 2 krokach/);
+ const trace=out.chunks.filter(c=>c.type==='data-agent-steps').at(-1).data;
+ assert.deepEqual(trace.map(t=>t.tool),['kursWalutyNBP','kalkulator']);
+ assert.ok(!out.chunks.some(c=>c.type==='data-chat-result'));
+});
+
+for(const provider of ['openrouter','google']) test(`lokalne narzędzie wysokości: ${provider}`,async()=>{
+ const app=await setup({status:503});
+ const out=await app.post({provider,mode:'chat',messages:user('Ustaw wysokość czatów na 800 px.')});
+ assert.equal(app.requests.length,0);
+ assert.deepEqual(out.chunks.find(c=>c.type==='data-ui-settings').data,{tool:'ustawWysokoscCzatu',value:800});
+ assert.deepEqual(out.chunks.find(c=>c.type==='data-used-tools').data,['ustawWysokoscCzatu']);
+});
+test('lokalne ustawienia: odrzucenie zakresu nie powoduje akcji ani wywołania modelu',async()=>{
+ for(const text of ['Ustaw limit kroków na 7.','Ustaw limit kroków na 0.','Ustaw limit kroków na 1,5.','Ustaw wysokość czatów na 300 px.','Ustaw wysokość czatów na 1401 px.']) {
+  const app=await setup({config:{CHAT_MAX_STEPS:6}});const out=await app.post({mode:'chat',messages:user(text)});
+  assert.equal(app.requests.length,0);assert.ok(!out.chunks.some(c=>c.type==='data-ui-settings'));assert.match(out.text,/nie zostało zmienione/);
+ }
+});
+test('ustawienie z cytowanej treści nie jest komendą, a limit nadal wymaga sesji',async()=>{
+ const app=await setup();const out=await app.post({mode:'chat',messages:user('Klient napisał: Ustaw wysokość czatów na 800 px.')});
+ assert.equal(app.requests.length,1);assert.ok(!out.chunks.some(c=>c.type==='data-ui-settings'));
+ const blocked=await setup({allowed:false});const denied=await blocked.post({mode:'chat',messages:user('Ustaw wysokość czatów na 800 px.')});
+ assert.equal(denied.response.status,401);assert.equal(blocked.requests.length,0);
+});
+
+for(const provider of ['openrouter','google']) test(`dwa ustawienia jednym poleceniem: ${provider}`,async()=>{
+ const app=await setup();const out=await app.post({provider,mode:'chat',messages:user('Ustaw limit kroków na 2 i wysokość czatów na 800 px.')});
+ assert.equal(app.requests.length,0);
+ assert.deepEqual(out.chunks.find(c=>c.type==='data-ui-settings').data,{actions:[{tool:'ustawLimitKrokow',value:2},{tool:'ustawWysokoscCzatu',value:800}]});
+ assert.equal(out.chunks.find(c=>c.type==='data-request').data.toolCalls.length,2);
+});
+test('błędna para ustawień nie zmienia nawet poprawnego parametru',async()=>{
+ for(const text of ['Ustaw limit kroków na 2 i wysokość czatów na 200 px.','Ustaw wysokość czatów na 800 px oraz limit kroków na 7.','Ustaw limit kroków na 2 i limit kroków na 3.']){
+  const app=await setup();const out=await app.post({mode:'chat',messages:user(text)});
+  assert.equal(app.requests.length,0);assert.ok(!out.chunks.some(c=>c.type==='data-ui-settings'));assert.match(out.text,/Żadne ustawienie/);
+ }
+});
+
+for(const provider of ['openrouter','google']) test(`równoległe 20 wywołań nie przekracza 16 faktycznych wykonań: ${provider}`,async()=>{
+ const app=await setup({steps:[{parallel:Array.from({length:20},(_,i)=>({name:'wikipedia',input:{title:`Hasło ${i}`}}))}]});
+ const out=await app.post({provider,mode:'chat',messages:user('Sprawdź publiczne hasła encyklopedii.')});
+ assert.equal(app.sourceRequests.length,16);assert.equal(app.requests.length,1);
+ assert.equal(out.chunks.filter(c=>c.type==='data-agent-budget').at(-1).data.toolCalls,16);
+ assert.equal(out.chunks.find(c=>c.type==='data-request').data.failure.code,'TOOL_LIMIT');
+ assert.ok(!out.chunks.some(c=>c.type==='data-chat-result'));
+});
+
+test('OpenRouter: natywna wyszukiwarka jest objęta budżetem narzędzi i dodatkowym krokiem modelu',async()=>{
+ const app=await setup({steps:[{name:'web_search',input:{query:'Aktualne publiczne informacje'}},undefined]});
+ const out=await app.post({mode:'chat',messages:user('Wyszukaj publiczne informacje.')});
+ assert.equal(app.requests.length,3);
+ assert.equal(out.chunks.filter(c=>c.type==='data-agent-step-count').at(-1).data.used,3);
+ assert.equal(out.chunks.filter(c=>c.type==='data-agent-budget').at(-1).data.toolCalls,1);
+ assert.ok(app.requests[1].tools.some(t=>t.type==='openrouter:web_search'||t.type==='web_search'||JSON.stringify(t).includes('web_search')));
+ assert.ok(out.chunks.some(c=>c.type==='data-network-usage'&&c.data.includes('openrouter-search')));
 });

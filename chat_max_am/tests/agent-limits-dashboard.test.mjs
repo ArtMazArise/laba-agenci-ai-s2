@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import ts from 'typescript';
+import {readFile} from 'node:fs/promises';
+import {tool,jsonSchema,Output} from 'ai';
+import {loadPublicToolsModule} from './public-tools-helper.mjs';
+const compile=s=>ts.transpileModule(s,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+async function setup({failed='',allowed=true,modelFinish='stop',enabled=true}={}){
+ const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+ const date=new Date(Date.parse(today)+86400000).toISOString().slice(0,10);
+ const calls=[],models=[];
+ const fetcher=async url=>{
+  const u=new URL(String(url));calls.push(u.href);
+  if(failed && u.hostname.includes(failed))throw Error('offline');
+  if(u.hostname.startsWith('geocoding'))return Response.json({results:u.searchParams.get('name')==='Xyzabcowo'?[]:[{name:u.searchParams.get('name'),country:'Portugalia',country_code:'PT',latitude:38.72,longitude:-9.14,timezone:'Europe/Lisbon'}]});
+  if(u.hostname==='api.open-meteo.com')return Response.json({timezone:'Europe/Lisbon',daily:{time:[today,date],temperature_2m_min:[10,11],temperature_2m_max:[20,21],precipitation_sum:[0,1],weather_code:[0,61]}});
+  if(u.hostname.startsWith('air-quality'))return Response.json({timezone:'Europe/Lisbon',current:{time:`${today}T12:00`,european_aqi:30,pm2_5:5,pm10:10},current_units:{pm2_5:'μg/m³',pm10:'μg/m³'}});
+  if(u.hostname.includes('sunrise'))return Response.json({date:u.searchParams.get('date'),tzid:'Europe/Lisbon',sun_status:'normal',sunrise:`${date}T08:00:00+00:00`,sunset:`${date}T17:00:00+00:00`,day_length:32400,golden_hour:{morning:{begin:null,end:null},evening:{begin:null,end:null}}});
+  if(u.hostname.includes('nager'))return Response.json([{date:date.slice(0,4)+'-12-25',name:'Natal',countryCode:'PT',nationalHoliday:true,holidayTypes:['Public'],subdivisionCodes:[]}]);
+  if(u.hostname.includes('wikipedia'))return Response.json({title:'Lizbona',extract:'Miasto nad rzeką.',type:'standard'});
+  throw Error(`Unexpected URL ${u}`);
+ };
+ const context=vm.createContext({fetch:fetcher,Request,Response,Headers,URL,URLSearchParams,AbortSignal,AbortController,performance,TextEncoder,ReadableStream,process:{env:{OPENROUTER_API_KEY:'test-key',GOOGLE_GENERATIVE_AI_API_KEY:'test-key'}}});
+ const synthetic=(values)=>new vm.SyntheticModule(Object.keys(values),function(){for(const[k,v]of Object.entries(values))this.setExport(k,v);},{context});
+ const modules={ai:synthetic({tool,jsonSchema,Output,generateText:async options=>{models.push(options);return{finishReason:modelFinish,text:'Polecam Lizbonę na podstawie danych kart.',output:{recommendation:'Lizbona',explanation:'Na podstawie danych kart.'}};}}),'@/lib/auth':synthetic({requireSession:async()=>allowed?null:new Response('Brak sesji',{status:401})}),'@/lib/settings':synthetic({getSetting:key=>/MODEL/.test(key)?'test-model':/ENABLED/.test(key)&&!enabled?'false':undefined}),'@/lib/response-model':synthetic({captureModelFetch:f=>f}),'@openrouter/ai-sdk-provider':synthetic({createOpenRouter:()=>()=>({})}),'@ai-sdk/google':synthetic({createGoogleGenerativeAI:()=>()=>({})})};
+ modules['./public-tools']=await loadPublicToolsModule(context);
+ for(const[name,file]of [['./extra-tools','../lib/extra-tools.ts'],['./dashboard-types','../lib/dashboard-types.ts'],['@/lib/dashboard','../lib/dashboard.ts'],['budget','../lib/agent-budget.ts'],['route','../app/api/dashboard/route.ts']]){
+  const m=new vm.SourceTextModule(compile(await readFile(new URL(file,import.meta.url),'utf8')),{context});await m.link(id=>{assert.ok(modules[id],id);return modules[id];});modules[name]=m;
+ }
+ await modules.route.evaluate();await modules.budget.evaluate();
+ return{data:modules['@/lib/dashboard'].namespace,budget:modules.budget.namespace,route:modules.route.namespace,date,calls,models,async post(body){const r=await modules.route.namespace.POST(new Request('http://localhost/api/dashboard',{method:'POST',body:JSON.stringify(body)}));return{response:r,events:r.ok?(await r.text()).trim().split('\n').map(JSON.parse):[]};}};
+}
+test('budżet: najwyżej 16 wykonań, brak wykonania po błędzie',async()=>{
+ const app=await setup();const b=app.budget.createAgentBudget(new AbortController().signal);let executed=0;
+ for(let i=0;i<20;i++)await b.run('kalkulator',()=>{executed++;return{ok:true};});
+ assert.equal(executed,16);assert.equal(b.snapshot().toolCalls,16);assert.equal(b.issue.code,'TOOL_LIMIT');
+ const fail=app.budget.createAgentBudget(new AbortController().signal);await fail.run('pogoda',()=>({ok:false}));await fail.run('pogoda',()=>{throw Error('nie powinno działać');});assert.equal(fail.snapshot().toolCalls,1);
+});
+test('budżet: timeout narzędzia i deadline całego zadania',async()=>{
+ const app=await setup();const keep=setTimeout(()=>{},150);
+ try{
+  const b=app.budget.createAgentBudget(new AbortController().signal,{toolMs:10,totalMs:100});const out=await b.run('pogoda',()=>new Promise(()=>{}));
+  assert.match(out.error,/źródło nie odpowiada/);assert.equal(b.issue.code,'TOOL_TIMEOUT');assert.ok(b.signal.aborted);
+  const task=app.budget.createAgentBudget(new AbortController().signal,{toolMs:100,totalMs:10});await task.run('pogoda',()=>new Promise(()=>{}));assert.equal(task.issue.code,'TASK_TIMEOUT');
+ }finally{clearTimeout(keep);}
+});
+test('dashboard: awaria jednej karty nie blokuje czterech innych, bez danych zastępczych',async()=>{
+ const app=await setup({failed:'air-quality'});const out=await app.post({cities:['Lizbona'],date:app.date});
+ assert.equal(out.response.status,200);const cards=out.events.filter(e=>e.type==='card').map(e=>e.card);
+ assert.equal(cards.length,5);assert.equal(cards.filter(c=>c.status==='ok').length,4);
+ const bad=cards.find(c=>c.kind==='air');assert.equal(bad.status,'error');assert.equal(bad.sources.length,0);assert.match(bad.text,/Brak danych/);
+ assert.match(out.events.find(e=>e.type==='missing').text,/Jakość powietrza/);
+ assert.ok(app.models[0].prompt.includes('"status":"error"'));
+});
+test('dashboard: dwa miasta, wspólny termin, dziesięć kart i jedno podsumowanie',async()=>{
+ const app=await setup();const out=await app.post({cities:['Lizbona','Rzym'],date:app.date});
+ assert.equal(out.events.filter(e=>e.type==='card').length,10);assert.equal(app.models.length,1);
+ assert.deepEqual(JSON.parse(app.models[0].prompt).cities,['Lizbona','Rzym']);assert.equal(JSON.parse(app.models[0].prompt).date,app.date);
+ assert.equal(out.events.find(e=>e.type==='stats').toolCalls,10);
+});
+test('dashboard: sesja i walidacja przed źródłami i modelem',async()=>{
+ const app=await setup({allowed:false});const out=await app.post({cities:['Lizbona'],date:app.date});assert.equal(out.response.status,401);assert.equal(app.calls.length,0);assert.equal(app.models.length,0);
+ const valid=await setup();for(const body of [{cities:['A','B','C'],date:valid.date},{cities:['Lizbona','Lizbona'],date:valid.date},{cities:['Lizbona'],date:'2026-02-30'},{cities:['Lizbona'],date:valid.date,send_now:true}])assert.equal((await valid.post(body)).response.status,400);
+ assert.equal(valid.calls.length,0);
+});
+
+test('dashboard: odmowa lub ucięcie podsumowania nie usuwa kart i nie tworzy rekomendacji',async()=>{
+ for(const modelFinish of ['content-filter','length']){
+  const app=await setup({modelFinish});const out=await app.post({cities:['Lizbona'],date:app.date});
+  assert.equal(out.events.filter(e=>e.type==='card'&&e.card.status==='ok').length,5);
+  assert.ok(out.events.some(e=>e.type==='summary-error'));assert.ok(!out.events.some(e=>e.type==='summary'));
+ }
+});
+
+test('dashboard: brak aktywnego AI nie blokuje kart źródeł',async()=>{
+ const app=await setup({enabled:false});const out=await app.post({cities:['Lizbona'],date:app.date});
+ assert.equal(out.events.filter(e=>e.type==='card'&&e.card.status==='ok').length,5);
+ assert.equal(app.models.length,0);assert.ok(out.events.some(e=>e.type==='summary-error'));
+});

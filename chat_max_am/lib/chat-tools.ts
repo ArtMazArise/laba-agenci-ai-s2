@@ -33,7 +33,7 @@ export function messageRequest(message: Pick<UIMessage, "parts">): ChatRequestDi
   const coords = data.location as Record<string, unknown> | null;
   const location = coords && typeof coords.latitude === "number" && Number.isFinite(coords.latitude) && Math.abs(coords.latitude) <= 90 && typeof coords.longitude === "number" && Number.isFinite(coords.longitude) && Math.abs(coords.longitude) <= 180 ? { latitude: coords.latitude, longitude: coords.longitude } : null;
   const policy = data.requestPolicy as Record<string, unknown> | undefined;
-  const requestPolicy: ChatRequestDiagnostics["requestPolicy"] = policy && ["simple_chat", "agent", "analysis"].includes(String(policy.profile)) && typeof policy.timeoutMs === "number" && Number.isFinite(policy.timeoutMs) && policy.timeoutMs > 0 && policy.timeoutMs <= 60_000 && typeof policy.structuredOutput === "boolean" && Array.isArray(policy.toolNames) && policy.toolNames.every((name) => typeof name === "string" && /^[A-Za-z]\w{0,63}$/.test(name)) ? { profile: policy.profile as "simple_chat" | "agent" | "analysis", timeoutMs: policy.timeoutMs, structuredOutput: policy.structuredOutput, toolNames: policy.toolNames as string[] } : undefined;
+  const requestPolicy: ChatRequestDiagnostics["requestPolicy"] = policy && ["simple_chat", "agent", "analysis"].includes(String(policy.profile)) && typeof policy.timeoutMs === "number" && Number.isFinite(policy.timeoutMs) && policy.timeoutMs > 0 && policy.timeoutMs <= 60_000 && typeof policy.structuredOutput === "boolean" && Array.isArray(policy.toolNames) && policy.toolNames.every((name) => typeof name === "string" && /^[A-Za-z]\w{0,63}$/.test(name)) ? { profile: policy.profile as "simple_chat" | "agent" | "analysis", timeoutMs: policy.timeoutMs, structuredOutput: policy.structuredOutput, ...(Number.isInteger(policy.stepLimit) && Number(policy.stepLimit) >= 1 && Number(policy.stepLimit) <= 100 ? { stepLimit: Number(policy.stepLimit) } : {}), toolNames: policy.toolNames as string[] } : undefined;
   const f = data.failure as Record<string, unknown> | undefined;
   const failure: ChatRequestDiagnostics["failure"] = f && typeof f.code === "string" && /^[A-Z_]{1,64}$/.test(f.code) && (f.statusCode === null || typeof f.statusCode === "number" && Number.isInteger(f.statusCode) && f.statusCode >= 400 && f.statusCode <= 599) && (f.finishReason === null || typeof f.finishReason === "string" && /^[a-z-]{1,32}$/.test(f.finishReason)) && (f.stage === "before_tool" || f.stage === "after_tool") && Array.isArray(f.requiredTools) && f.requiredTools.every((v) => typeof v === "string" && /^[A-Za-z]\w{0,63}$/.test(v)) && typeof f.message === "string" && f.message.startsWith("MAX:") && f.message.length <= 1200 ? { ...(["thought_signature", "tool_schema", "tool_choice", "routing"].includes(String(f.providerHint)) ? { providerHint: f.providerHint as "thought_signature" | "tool_schema" | "tool_choice" | "routing" } : {}), code: f.code, statusCode: f.statusCode as number | null, finishReason: f.finishReason as string | null, stage: f.stage, requiredTools: f.requiredTools as string[], message: f.message } : undefined;
   return { endpoint: data.endpoint, provider: data.provider, model: data.model, mode: data.mode as ChatRequestDiagnostics["mode"], message: data.message, historyMessageCount: data.historyMessageCount, location, toolCalls, ...(requestPolicy ? { requestPolicy } : {}), ...(failure ? { failure } : {}), ...(Array.isArray(data.images) ? { images: data.images.flatMap((image) => image && typeof image.filename === "string" && typeof image.mediaType === "string" && typeof image.sizeBytes === "number" && Number.isFinite(image.sizeBytes) && image.sizeBytes >= 0 ? [{ filename: image.filename, mediaType: image.mediaType, sizeBytes: image.sizeBytes }] : []) } : {}) };
@@ -71,8 +71,79 @@ export function searchFallbackNotice(message: Pick<UIMessage, "parts">) {
   return `Bez wyszukiwania — limit API. ${direct ? "Dane pobrano bezpośrednio z publicznego API." : "Bieżące dane nie zostały zweryfikowane w internecie."}`;
 }
 
+// Liczba wywołań modelu z serwera; nie liczba narzędzi ani maksimum z ich numerów.
+export function messageBudget(message: Pick<UIMessage, "parts">): { toolCalls: number; toolLimit: number; elapsedMs: number } | undefined {
+  const part = [...message.parts].reverse().find((item) => item.type === "data-agent-budget");
+  if (!part || !("data" in part) || !part.data || typeof part.data !== "object") return undefined;
+  const v = part.data as Record<string, unknown>;
+  return Number.isInteger(v.toolCalls) && Number(v.toolCalls) >= 0 && Number(v.toolCalls) <= 16 && v.toolLimit === 16 && typeof v.elapsedMs === "number" && Number.isFinite(v.elapsedMs) && v.elapsedMs >= 0
+    ? { toolCalls: Number(v.toolCalls), toolLimit: 16, elapsedMs: v.elapsedMs } : undefined;
+}
+
+export function messageAgentStepCount(message: Pick<UIMessage, "parts">): { used: number; limit: number } | undefined {
+  const part = [...message.parts].reverse().find((item) => item.type === "data-agent-step-count");
+  if (!part || !("data" in part) || !part.data || typeof part.data !== "object") return undefined;
+  const value = part.data as Record<string, unknown>;
+  return Number.isInteger(value.used) && Number.isInteger(value.limit) && Number(value.limit) >= 1 && Number(value.limit) <= 100 && Number(value.used) >= 0 && Number(value.used) <= Number(value.limit)
+    ? { used: Number(value.used), limit: Number(value.limit) } : undefined;
+}
+
+export function messageAgentSteps(message: Pick<UIMessage, "parts">): { step: number; tool: string; status: "running" | "done" | "error" }[] {
+  const part = [...message.parts].reverse().find((item) => item.type === "data-agent-steps");
+  if (!part || !("data" in part) || !Array.isArray(part.data)) return [];
+  return part.data.slice(0, 100).flatMap((value: unknown) => {
+    if (!value || typeof value !== "object") return [];
+    const v = value as Record<string, unknown>;
+    return Number.isInteger(v.step) && Number(v.step) >= 1 && Number(v.step) <= 100 && typeof v.tool === "string" && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(v.tool) && ["running", "done", "error"].includes(String(v.status))
+      ? [{ step: Number(v.step), tool: v.tool, status: v.status as "running" | "done" | "error" }] : [];
+  });
+}
+
+export function messageModelSteps(message: Pick<UIMessage, "parts">): { step: number; label: string; status: "running" | "done" | "error" }[] {
+  const part = [...message.parts].reverse().find((item) => item.type === "data-agent-model-steps");
+  if (!part || !("data" in part) || !Array.isArray(part.data)) return [];
+  const tools = messageAgentSteps(message);
+  const count = messageAgentStepCount(message);
+  const seen = new Set<number>();
+  return part.data.slice(0, 100).flatMap((value: unknown) => {
+    if (!value || typeof value !== "object") return [];
+    const v = value as Record<string, unknown>;
+    if (!Number.isInteger(v.step) || Number(v.step) < 1 || Number(v.step) > (count?.used ?? 100) || seen.has(Number(v.step)) || !["response", "search"].includes(String(v.kind)) || !["running", "done", "error"].includes(String(v.status))) return [];
+    seen.add(Number(v.step));
+    const names = tools.filter((tool) => tool.step === v.step).map((tool) => tool.tool);
+    const label = v.kind === "search" ? "Model: wyszukiwanie pomocnicze" : names.length ? `Model: wywołanie narzędzi — ${names.join(", ")}` : "Model: przygotowanie odpowiedzi";
+    return [{ step: Number(v.step), label, status: v.status as "running" | "done" | "error" }];
+  }).sort((a, b) => a.step - b.step);
+}
+
+export function messageIsLocal(message: Pick<UIMessage, "parts">) {
+  return message.parts.some((part) => part.type === "data-local-execution" && (part.data === "notatki" || part.data === "config-help" || part.data === "ui-settings"));
+}
+
+export function messageUiSettingActions(message: Pick<UIMessage, "parts">, maximum: number): { tool: "ustawLimitKrokow" | "ustawWysokoscCzatu"; value: number }[] {
+  if (!message.parts.some((part) => part.type === "data-local-execution" && part.data === "ui-settings")) return [];
+  const part = message.parts.find((part) => part.type === "data-ui-settings");
+  if (!part || !("data" in part) || !part.data || typeof part.data !== "object") return [];
+  const data = part.data as Record<string, unknown>;
+  if ("actions" in data && (Object.keys(data).length !== 1 || !Array.isArray(data.actions))) return [];
+  const raw = "actions" in data ? data.actions as unknown[] : [data];
+  if (!raw.length || raw.length > 2) return [];
+  const actions: { tool: "ustawLimitKrokow" | "ustawWysokoscCzatu"; value: number }[] = [];
+  for (const value of raw) {
+    if (!value || typeof value !== "object") return [];
+    const v = value as Record<string, unknown>;
+    if (Object.keys(v).some((key) => !["tool", "value"].includes(key)) || !Number.isInteger(v.value)) return [];
+    if (!(v.tool === "ustawLimitKrokow" && Number(v.value) >= 1 && Number(v.value) <= maximum || v.tool === "ustawWysokoscCzatu" && Number(v.value) >= 360 && Number(v.value) <= 1400) || actions.some((action) => action.tool === v.tool)) return [];
+    actions.push({ tool: v.tool as "ustawLimitKrokow" | "ustawWysokoscCzatu", value: Number(v.value) });
+  }
+  return actions;
+}
+export function messageUiSettings(message: Pick<UIMessage, "parts">, maximum: number) {
+  return messageUiSettingActions(message, maximum)[0];
+}
+
 export function messageNetworkUsage(message: Pick<UIMessage, "parts">): string[] {
-  const labels: Record<string, string> = { wikipedia: "polska Wikipedia", nbp: "API NBP", "open-meteo": "API Open-Meteo", nager: "API Nager.Holidays", "google-search": "wyszukiwarka Google", "openrouter-search": "wyszukiwarka OpenRouter (native)" };
+  const labels: Record<string, string> = { "mf-vat": "API Ministerstwa Finansów", "sunrise-sunset": "API Sunrise-Sunset.org", wikipedia: "polska Wikipedia", nbp: "API NBP", "open-meteo": "API Open-Meteo", nager: "API Nager.Holidays", "google-search": "wyszukiwarka Google", "openrouter-search": "wyszukiwarka OpenRouter (native)" };
   const services = message.parts.flatMap((part) => part.type === "data-network-usage" && Array.isArray(part.data) ? part.data : []);
   return [...new Set(services.filter((service): service is string => typeof service === "string" && Object.hasOwn(labels, service)).map((service) => labels[service]))];
 }
@@ -121,8 +192,17 @@ function copyMessageText(message: Pick<UIMessage, "role" | "parts">, withJson: b
   const calendar = message.parts.some((part) => part.type === "data-generated-image" && part.data && typeof part.data === "object" && "renderer" in part.data && ["calendar-code", "calendar-hybrid"].includes(String(part.data.renderer)));
   const note = legacyNote || (review ? calendar ? "Do doprecyzowania przez użytkownika; sprawdź uwagi kalendarza." : "Wymagana weryfikacja przez pracownika." : "Brak");
   let copy = review === undefined ? text : `${text}\nDo sprawdzenia: ${note}\nneeds_review = ${review}`;
+  if (message.role === "assistant" && messageIsLocal(message)) copy += "\nWykonanie: lokalnie, bez modelu AI";
   const actualModel = message.role === "assistant" ? messageResponseModel(message) : undefined;
   if (actualModel !== undefined) copy += `\nModel: ${actualModel ?? "dostawca nie potwierdził identyfikatora"}`;
+  const budget = message.role === "assistant" ? messageBudget(message) : undefined;
+  if (budget) copy += `\nWywołania narzędzi: ${budget.toolCalls} / ${budget.toolLimit} · czas: ${(budget.elapsedMs / 1000).toFixed(2)} s`;
+  const stepCount = message.role === "assistant" ? messageAgentStepCount(message) : undefined;
+  if (stepCount) copy += `\nKroki modelu: ${stepCount.used} / ${stepCount.limit}`;
+  const modelSteps = message.role === "assistant" ? messageModelSteps(message) : [];
+  if (modelSteps.length) copy += `\nKroki wykonane przez model AI (narzędzia wykonuje aplikacja):\n${modelSteps.map((step) => `${step.step}. ${step.label}${step.status === "error" ? " (błąd)" : step.status === "running" ? " (w toku)" : ""}`).join("\n")}`;
+  const steps = !modelSteps.length && message.role === "assistant" ? messageAgentSteps(message) : [];
+  if (steps.length) copy += `\nKroki: ${steps.map((step) => `${step.step}. ${step.tool}${step.status === "error" ? " (błąd)" : step.status === "running" ? " (w toku)" : ""}`).join(" → ")}`;
   const tools = message.role === "assistant" ? messageUsedTools(message) : [];
   if (tools.length) copy += `\nużyto: ${tools.join(", ")}`;
   const network = message.role === "assistant" ? messageNetworkUsage(message) : [];
@@ -293,9 +373,9 @@ export async function retryLastChatRequest(chat: {
   status: string;
   error?: Error;
   messages: UIMessage[];
-  regenerate: (options: { body: { mode: ChatRequestMode; location?: { latitude: number; longitude: number } } }) => Promise<void>;
-}, mode: ChatRequestMode, location?: { latitude: number; longitude: number }) {
+  regenerate: (options: { body: { mode: ChatRequestMode; maxSteps?: number; location?: { latitude: number; longitude: number } } }) => Promise<void>;
+}, mode: ChatRequestMode, location?: { latitude: number; longitude: number }, maxSteps?: number) {
   if (chat.status !== "error" || !chat.error || !chat.messages.some((message) => message.role === "user")) return;
   // regenerate zastępuje nieudaną odpowiedź bez dodawania ponownie pytania.
-  await chat.regenerate({ body: { mode, ...(location ? { location } : {}) } });
+  await chat.regenerate({ body: { mode, ...(location ? { location } : {}), ...(maxSteps !== undefined ? { maxSteps } : {}) } });
 }

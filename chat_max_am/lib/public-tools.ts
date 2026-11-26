@@ -21,7 +21,7 @@ function validDate(value: string) {
 }
 
 async function requestJson(url: string, deps: Dependencies) {
-  const timeout = AbortSignal.timeout(6000);
+  const timeout = AbortSignal.timeout(10_000);
   const response = await (deps.fetcher ?? fetch)(url, {
     headers: { Accept: "application/json" }, cache: "no-store", redirect: "error",
     signal: deps.signal ? AbortSignal.any([deps.signal, timeout]) : timeout,
