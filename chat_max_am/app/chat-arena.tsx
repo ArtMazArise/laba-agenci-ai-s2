@@ -822,7 +822,7 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
           <p className="eyebrow"><span /> PO DRUGIEJ STRONIE EKRANU</p>
         </div>
         <h1>Jestem <span>MAX</span>, od AM</h1>
-        <p className="subtitle"><span className="theme-intro theme-intro-skeleton">Komnata kości.</span><span className="theme-intro theme-intro-halloween">Dyniowy zakątek.</span><span className="theme-intro theme-intro-gothic">Gotycki salon.</span>{" "}Wybierz jednego MAX-a lub zaproś obu do pojedynku.</p>
+        <p className="subtitle"><span className="theme-intro theme-intro-skeleton">Twoja krypta.</span><span className="theme-intro theme-intro-halloween">Dyniowy zakątek.</span><span className="theme-intro theme-intro-gothic">Gotycki salon.</span>{" "}Wybierz jednego MAX-a lub zaproś obu do pojedynku.</p>
       </header>
       <div className="chat-height-controls top-chat-controls">
         {modeButtons}
@@ -959,7 +959,7 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
         {duelError && <p className="chat-feedback chat-error" role="alert">{duelError}</p>}
       </div>
       </div>
-      <p className="footer-note">Tylko Ty, mrok i dwa głosy z zaświatów.</p>
+      <p className="footer-note"><span className="theme-intro theme-intro-skeleton">Tylko Ty, mrok i dwa głosy z zaświatów.</span><span className="theme-intro theme-intro-halloween">Tylko Ty, dyniowy blask i dwa niespokojne duchy.</span><span className="theme-intro theme-intro-gothic">Tylko Ty, cień katedry i szept dwóch kruków.</span></p>
       <BuildInfo info={appInfo} />
     </main>
   </>;

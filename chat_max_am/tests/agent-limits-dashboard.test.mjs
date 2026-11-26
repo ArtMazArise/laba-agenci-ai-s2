@@ -156,3 +156,28 @@ test('porównanie: oba AI dostają oba miasta i instrukcję jednego wspólnego p
   assert.match(options.instructions,/konkretne dane dla każdego/);
  }
 });
+test('wybrane źródła: wyłączone API nie są wywoływane i nie trafiają do porównania',async()=>{
+ const app=await setup();const out=await app.post({cities:['Lizbona','Rzym'],date:app.date,providers:['openrouter','google'],kinds:['weather','wiki']});
+ assert.equal(out.response.status,200);
+ const cards=out.events.filter(e=>e.type==='card').map(e=>e.card);assert.equal(cards.length,4);assert.ok(cards.every(c=>['weather','wiki'].includes(c.kind)));
+ assert.ok(!app.calls.some(url=>/air-quality|sunrise|nager/.test(url)));
+ for(const options of app.models){const payload=JSON.parse(options.prompt);assert.deepEqual(payload.kinds,['weather','wiki']);assert.ok(payload.cards.every(c=>['weather','wiki'].includes(c.kind)));assert.match(options.instructions,/wyłączone/);}
+ assert.ok(out.events.filter(e=>e.type==='stats').every(e=>e.toolCalls===4));
+ for(const provider of ['openrouter','google']){
+  const request=out.events.filter(e=>e.type==='summary-request'&&e.provider===provider).at(-1).request;
+  assert.equal(request.attempted,true);assert.deepEqual(request.input,JSON.parse(app.models.find(m=>m.model.provider===provider).prompt));
+  assert.ok(!JSON.stringify(request).includes('test-key'));assert.ok(!('headers'in request));assert.ok(!('instructions'in request));
+ }
+});
+test('wybrane źródła: Ponów podsumowanie respektuje zestaw kart, walidacja odrzuca nadmiar i pusty zestaw',async()=>{
+ const app=await setup();const initial=await app.post({cities:['Lizbona'],date:app.date,providers:[],kinds:['wiki']});
+ const cards=initial.events.filter(e=>e.type==='card').map(e=>e.card);assert.equal(cards.length,1);
+ const before=app.calls.length;
+ const body={action:'retry-summary',cities:['Lizbona'],date:app.date,provider:'google',kinds:['wiki'],cards};
+ const out=await app.post(body);assert.equal(out.response.status,200);assert.equal(app.calls.length,before);assert.equal(app.models.length,1);
+ assert.deepEqual(JSON.parse(app.models[0].prompt).kinds,['wiki']);assert.equal(out.events.find(e=>e.type==='stats').toolCalls,0);
+ for(const kinds of [[],['wiki','wiki'],['notes'],['wiki','air']]){
+  if(kinds.length===2&&kinds[1]==='air'){assert.equal((await app.post({...body,kinds})).response.status,400);continue;}
+  assert.equal((await app.post({cities:['Lizbona'],date:app.date,kinds})).response.status,400);
+ }
+});

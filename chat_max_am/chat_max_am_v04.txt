@@ -105,3 +105,9 @@ Katalog miast rozszerzony o stolice regionów ADM1 według GeoNames (3476 rekord
 
 v04.37
 Dodano do propozycji poleceń scenariusz budżetu podróży: pobranie kursu EUR z NBP, osobne przeliczenie kalkulatorem i zapis wyniku w notatce, kolejno po wynikach poprzednich narzędzi. Bez wykonywania prawdziwego wywołania modelu.
+
+v04.38
+Scenariusz budżetu podróży wymusza osobne wykonania kursWalutyNBP, kalkulatora i notatek w tej kolejności; brak narzędzia, błąd lub limit nie zatwierdza całego zadania. Asystent podróży: checkboxy pięciu źródeł, pobieranie i porównanie wyłącznie zaznaczonych kart, walidacja zestawu także przy ponowieniu. Identyczne miasta czyszczą drugie pole bez zmiany trybu Porównaj. JSON podsumowań zawiera rzeczywisty zestaw danych żądania, bez kluczy, nagłówków i instrukcji serwerowych. Przyciski Sprawdź/Porównaj. Przywrócono Twoja krypta. dla szkieletów; stopki Halloween i Gotyku dopasowane do motywu, stopka szkieletów bez zmian.
+
+v04.39
+Dodano request sześciokrokowego planu podróży: Wikipedia, kurs EUR NBP, kalkulator, zapis notatki, odczyt notatek i odpowiedź końcowa. Serwer pilnuje pięciu kolejnych wywołań, także osobno zapisu i odczytu; respektuje niższy limit oraz błędy bez pozornego ukończenia.

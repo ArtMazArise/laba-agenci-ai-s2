@@ -893,3 +893,4 @@ html[data-layout="mobile"] .appearance-inner > .theme-options { width: 100%; fle
 .city-picker-options > button { height: 56px; min-height: 56px; max-height: 56px; }
 .city-picker-options > button > span { min-width: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 12px; line-height: 1.4; }
 .city-picker-options > button > small { flex: 0 0 auto; }
+.dashboard-form .dashboard-sources { flex: 1 1 100%; }

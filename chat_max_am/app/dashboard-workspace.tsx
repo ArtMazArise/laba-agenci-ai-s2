@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { dashboardKinds, dashboardTitles, sameDashboardCity, selectedDashboardCities, type DashboardAnalysis, type DashboardProvider } from "@/lib/dashboard-types";
+import { dashboardKinds, dashboardTitles, sameDashboardCity, selectedDashboardCities, type DashboardAnalysis, type DashboardProvider, type DashboardKind, type DashboardSummaryRequest } from "@/lib/dashboard-types";
 import ResponseCard from "./response-card";
 import CityPicker from "./city-picker";
 import CopyButton from "./copy-button";
@@ -10,26 +10,29 @@ export default function DashboardWorkspace({ enabled, onBusyChange }: { enabled:
   const [compare, setCompare] = useState(false), [city, setCity] = useState(""), [other, setOther] = useState("");
   const [date, setDate] = useState(() => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()));
   const [selected, setSelected] = useState<Record<DashboardProvider, boolean>>({ ...enabled });
+  const [kinds, setKinds] = useState<DashboardKind[]>([...dashboardKinds]);
+  const [resultKinds, setResultKinds] = useState<DashboardKind[]>([...dashboardKinds]);
   const [cards, setCards] = useState<PanelCard[]>([]), [analyses, setAnalyses] = useState<DashboardAnalysis[]>([]);
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
   const [resultDate, setResultDate] = useState("");
   const task = useRef<AbortController | null>(null);
   useEffect(() => { onBusyChange(busy); }, [busy, onBusyChange]);
   useEffect(() => () => task.current?.abort(), []);
-  function applyAnalysisEvent(event: { type: string; provider: DashboardProvider; text: string; model: string | null; modelSteps: number; toolCalls: number; elapsedMs: number }) {
-    if (["summary", "summary-error", "stats"].includes(event.type)) setAnalyses((old) => old.map((analysis) => analysis.provider !== event.provider ? analysis : event.type === "summary" ? { ...analysis, summary: event.text, model: event.model, stale: false } : event.type === "summary-error" ? { ...analysis, error: event.text } : { ...analysis, stats: { modelSteps: event.modelSteps, toolCalls: event.toolCalls, elapsedMs: event.elapsedMs } }));
+  function applyAnalysisEvent(event: { type: string; provider: DashboardProvider; text: string; model: string | null; modelSteps: number; toolCalls: number; elapsedMs: number; request?: DashboardSummaryRequest }) {
+    if (["summary", "summary-error", "stats", "summary-request"].includes(event.type)) setAnalyses((old) => old.map((analysis) => analysis.provider !== event.provider ? analysis : event.type === "summary-request" ? { ...analysis, request: event.request } : event.type === "summary" ? { ...analysis, summary: event.text, model: event.model, stale: false } : event.type === "summary-error" ? { ...analysis, error: event.text } : { ...analysis, stats: { modelSteps: event.modelSteps, toolCalls: event.toolCalls, elapsedMs: event.elapsedMs } }));
   }
   async function load() {
-    if (busy || !city.trim() || compare && !other.trim()) return;
+    if (busy || !city.trim() || compare && !other.trim() || !kinds.length) return;
+    if (compare && sameDashboardCity(city, other)) { setOther(""); return; }
     const cities = selectedDashboardCities(city, other, compare);
-    if (compare && cities.length === 1) { setCompare(false); setOther(""); }
+    if (!cities.length) { setOther(""); return; }
     const providers = (["openrouter", "google"] as const).filter((provider) => enabled[provider] && selected[provider]);
     const controller = new AbortController(); task.current?.abort(); task.current = controller;
-    setResultDate(date); setBusy(true); setError("");
+    setResultKinds([...kinds]); setResultDate(date); setBusy(true); setError("");
     setAnalyses(providers.map((provider) => ({ provider, summary: "", model: null, error: "" })));
-    setCards(cities.flatMap((name) => dashboardKinds.map((kind) => ({ city: name, kind, status: "loading", text: "", sources: [], fetchedAt: "" }))));
+    setCards(cities.flatMap((name) => kinds.map((kind) => ({ city: name, kind, status: "loading", text: "", sources: [], fetchedAt: "" }))));
     try {
-      const response = await fetch("/api/dashboard", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cities, date, providers }), signal: controller.signal });
+      const response = await fetch("/api/dashboard", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cities, date, providers, kinds }), signal: controller.signal });
       if (response.status === 401) { window.location.replace("/"); return; }
       if (!response.ok || !response.body) throw Error(await response.text() || "Nie udało się odczytać danych Asystenta podróży.");
       const reader = response.body.getReader(), decoder = new TextDecoder(); let buffer = "";
@@ -73,9 +76,9 @@ export default function DashboardWorkspace({ enabled, onBusyChange }: { enabled:
     if (busy || !target.error || !enabled[target.provider] || cards.some((card) => card.status === "loading")) return;
     const controller = new AbortController(); task.current?.abort(); task.current = controller;
     setBusy(true);
-    setAnalyses((old) => old.map((analysis) => analysis.provider === target.provider ? { ...analysis, summary: "", error: "", model: null, stats: undefined, stale: false } : analysis));
+    setAnalyses((old) => old.map((analysis) => analysis.provider === target.provider ? { ...analysis, summary: "", error: "", model: null, stats: undefined, stale: false, request: undefined } : analysis));
     try {
-      const response = await fetch("/api/dashboard", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "retry-summary", cities: [...new Set(cards.map((card) => card.city))], date: resultDate, provider: target.provider, cards }), signal: controller.signal });
+      const response = await fetch("/api/dashboard", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "retry-summary", cities: [...new Set(cards.map((card) => card.city))], date: resultDate, provider: target.provider, cards, kinds: resultKinds }), signal: controller.signal });
       if (response.status === 401) { window.location.replace("/"); return; }
       if (!response.ok || !response.body) throw Error("Nie udało się ponowić tego podsumowania.");
       const reader = response.body.getReader(), decoder = new TextDecoder(); let buffer = "", received = false;
@@ -105,13 +108,15 @@ export default function DashboardWorkspace({ enabled, onBusyChange }: { enabled:
     <div className="panel-heading"><h2 id="dashboard-title">Asystent podróży</h2><div className="panel-copy-actions"><CopyButton label="Kopiuj całość" text={copyWholePanel(copyInput)} /><CopyButton label="Kopiuj całość z JSON" text={copyWholePanel(copyInput, true)} /></div></div>
     <div className="chat-mode-buttons"><button type="button" className="chat-mode-button" aria-pressed={!compare} disabled={busy} onClick={() => setCompare(false)}>Jedno miasto</button><button type="button" className="chat-mode-button" aria-pressed={compare} disabled={busy} onClick={() => setCompare(true)}>Porównaj</button></div>
     <form className="dashboard-form" onSubmit={(event) => { event.preventDefault(); void load(); }}>
-      <CityPicker label="Miasto" value={city} onChange={(value) => { setCity(value); if (compare && sameDashboardCity(value, other)) { setCompare(false); setOther(""); } }} disabled={busy} />
-      {compare && <CityPicker label="Drugie miasto" value={other} onChange={(value) => { if (sameDashboardCity(city, value)) { setCompare(false); setOther(""); } else setOther(value); }} disabled={busy} />}
+      <CityPicker label="Miasto" value={city} onChange={(value) => { setCity(value); if (compare && sameDashboardCity(value, other)) { setOther(""); } }} disabled={busy} />
+      {compare && <CityPicker label="Drugie miasto" value={other} onChange={(value) => { if (sameDashboardCity(city, value)) { setOther(""); } else setOther(value); }} disabled={busy} />}
       <label>Termin<input type="date" value={date} onChange={(e) => setDate(e.target.value)} required disabled={busy} /></label>
       <fieldset className="dashboard-providers"><legend>Podsumowania AI</legend>{(["openrouter", "google"] as const).map((provider) => <label key={provider}><input type="checkbox" checked={enabled[provider] && selected[provider]} disabled={busy || !enabled[provider]} onChange={(event) => setSelected((old) => ({ ...old, [provider]: event.target.checked }))} />{providerName(provider)}</label>)}</fieldset>
-      <button disabled={busy}>{busy ? "Ładuję…" : compare ? "Porównaj" : "Sprawdź"}</button>
+      <button disabled={busy || !city.trim() || !kinds.length || compare && (!other.trim() || sameDashboardCity(city, other))}>{busy ? "Ładuję…" : compare ? "Porównaj" : "Sprawdź"}</button>
+      <fieldset className="dashboard-providers dashboard-sources"><legend>Źródła do analizy</legend>{dashboardKinds.map((kind) => <label key={kind}><input type="checkbox" checked={kinds.includes(kind)} disabled={busy} onChange={(event) => { const checked = event.target.checked; setKinds((old) => dashboardKinds.filter((item) => item === kind ? checked : old.includes(item))); setCards([]); setAnalyses([]); setError(""); }} />{dashboardTitles[kind]}</label>)}</fieldset>
     </form>
-    <p className="message-metadata">{compare ? "Ta sama data dla obu miast. " : ""}Pogoda i święta dotyczą wybranego terminu; powietrze pokazuje stan bieżący, Wikipedia opis ogólny. Oba AI korzystają z tych samych kart, pobranych raz.</p>
+    <p className="message-metadata">{compare ? "Ta sama data dla obu miast. " : ""}Analiza obejmuje tylko zaznaczone źródła. Oba AI korzystają z tych samych kart, pobranych raz.</p>
+    {!kinds.length && <p className="questions-error" role="status">Wybierz przynajmniej jedno źródło.</p>}
     <div className="dashboard-grid dashboard-analyses" data-count={analyses.length}>
       {analyses.map((analysis) => <ResponseCard key={analysis.provider} className="travel-response" author={`MAX · ${providerName(analysis.provider)}`} busy={busy && !analysis.summary && !analysis.error} actions={<>
         {analysis.error && <button type="button" className="copy-button" disabled={busy || !enabled[analysis.provider]} onClick={() => void retrySummary(analysis)}>Ponów</button>}
@@ -122,6 +127,7 @@ export default function DashboardWorkspace({ enabled, onBusyChange }: { enabled:
         <span role={analysis.error ? "alert" : undefined}>{analysis.summary || analysis.error || "MAX myśli…"}</span>
         {analysis.stale && <small className="message-metadata">Podsumowanie sprzed ponowienia karty. Kliknij „Sprawdź” lub „Porównaj”, aby je zaktualizować.</small>}
         <div className="response-facts">{analysis.stats && <small className="message-metadata">{panelStatsText(analysis.stats)}</small>}{analysis.model && <small className="message-metadata">Model: {analysis.model}</small>}</div>
+        {analysis.request && <div className="response-details"><div className="message-json message-metadata"><details><summary>JSON</summary><pre>{JSON.stringify(analysis, null, 2)}</pre></details><CopyButton text={JSON.stringify(analysis, null, 2)} /></div></div>}
       </ResponseCard>)}
     </div>
     <div className="dashboard-grid" data-count={cities.length}>

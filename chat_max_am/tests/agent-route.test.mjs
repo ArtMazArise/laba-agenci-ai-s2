@@ -18,7 +18,7 @@ import { loadResponseModelModule } from './response-model-helper.mjs';
 const valid = { category: 'unknown', priority: 'normal', draft: 'Gotowe.', needs_review: false };
 const user = (text) => [{ id: 'u', role: 'user', parts: [{ type: 'text', text }] }];
 const compile = (s) => ts.transpileModule(s, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-async function setup({ allowed = true, steps = [], result = valid, finish = 'stop', status = 200, imageStatus = 200, signed = false, errorMessage = 'PRIVATE', stall = false, stallBody = false, timeoutScale, googleModel = 'test-google', config = {} } = {}) {
+async function setup({ allowed = true, steps = [], result = valid, finish = 'stop', status = 200, imageStatus = 200, signed = false, errorMessage = 'PRIVATE', stall = false, stallBody = false, timeoutScale, googleModel = 'test-google', config = {}, nbpStatus = 200 } = {}) {
   const requests = [], images = [], timeouts = [], sourceRequests = [];
   let step = 0;
   const fakeFetch = async (url, init) => {
@@ -26,6 +26,7 @@ async function setup({ allowed = true, steps = [], result = valid, finish = 'sto
     if (String(url).includes('pl.wikipedia.org/api/rest_v1/')) { sourceRequests.push(String(url)); return Response.json({ title: 'Testowe hasło', extract: 'Krótki opis hasła.', type: 'standard' }); }
     if (String(url).includes('geocoding-api.open-meteo.com')) return Response.json({ results: [{ name: 'Kraków', country: 'Polska', latitude: 50.06, longitude: 19.94, timezone: 'Europe/Warsaw' }] });
     if (String(url).includes('api.open-meteo.com/v1/forecast')) return Response.json({ timezone: 'Europe/Warsaw', daily: { time: ['2026-11-18', '2026-11-19'], temperature_2m_min: [5, 7], temperature_2m_max: [10, 12], precipitation_sum: [0, 5.2], weather_code: [0, 61] } });
+    if (String(url).startsWith('https://api.nbp.pl/') && nbpStatus !== 200) return Response.json({error:'offline'}, {status:nbpStatus});
     if (String(url).startsWith('https://api.nbp.pl/')) return Response.json({ code: 'EUR', rates: [{ no: 'test', effectiveDate: '2032-05-03', mid: 4.2 }] });
     if (String(url).includes('wykazpodatnikowvat.mf.gov.pl/api/search/nip/')) return Response.json({result:{subject:{nip:'1234563218',name:'Testowa firma',statusVat:'Czynny'}}});
     if (String(url).includes('api.sunrise-sunset.org/v2')) return Response.json({date:'2032-01-01',tzid:'Europe/Warsaw',sun_status:'normal',sunrise:'2032-01-01T08:00:00+01:00',sunset:'2032-01-01T16:00:00+01:00',day_length:28800,golden_hour:{morning:{begin:'2032-01-01T07:40:00+01:00',end:'2032-01-01T08:40:00+01:00'},evening:{begin:'2032-01-01T15:20:00+01:00',end:'2032-01-01T16:20:00+01:00'}}});
@@ -937,4 +938,65 @@ test('OpenRouter: natywna wyszukiwarka jest objęta budżetem narzędzi i dodatk
  assert.equal(out.chunks.filter(c=>c.type==='data-agent-budget').at(-1).data.toolCalls,1);
  assert.ok(app.requests[1].tools.some(t=>t.type==='openrouter:web_search'||t.type==='web_search'||JSON.stringify(t).includes('web_search')));
  assert.ok(out.chunks.some(c=>c.type==='data-network-usage'&&c.data.includes('openrouter-search')));
+});
+const budgetQuestion=JSON.parse(await readFile(new URL('../config/test-questions.json',import.meta.url),'utf8')).questions.find(q=>q.startsWith('Przygotuj budżet wyjazdu do Lizbony w trzech'));
+test('scenariusz z listy: NBP → kalkulator → zapis notatki w osobnych krokach, oba providery',async()=>{
+ assert.ok(budgetQuestion);
+ for(const provider of ['openrouter','google']){
+  const app=await setup({steps:[{name:'kursWalutyNBP',input:{currency:'EUR',date:''}},{name:'kalkulator',input:{operation:'divide',a:1500,b:4.2}},{name:'notatki',input:{action:'save',text:'Lizbona: 1500 PLN = 357,14 EUR; kurs NBP 4,2 PLN, data 2032-05-03; orientacyjnie, bez opłat.'}}]});
+  const out=await app.post({provider,mode:'chat',messages:user(budgetQuestion),maxSteps:6},'max_session=budget-scenario-session');
+  assert.ok(out.chunks.some(c=>c.type==='data-chat-result'),out.text);
+  const trace=out.chunks.find(c=>c.type==='data-request').data.toolCalls;
+  assert.deepEqual(trace.map(call=>call.name),['kursWalutyNBP','kalkulator','notatki']);
+  assert.deepEqual(trace.map(call=>call.step),[0,1,2]);assert.equal(trace[1].input.b,4.2);assert.equal(trace[2].input.action,'save');
+  assert.equal(app.requests.length,4);
+  for(const [i,name]of ['kursWalutyNBP','kalkulator','notatki'].entries()){
+   if(provider==='openrouter')assert.equal(app.requests[i].tool_choice.function.name,name);
+   else assert.deepEqual(app.requests[i].toolConfig.functionCallingConfig.allowedFunctionNames,[name]);
+  }
+  const count=out.chunks.filter(c=>c.type==='data-agent-step-count').at(-1).data;assert.equal(count.used,4);
+  const notes=await app.post({mode:'chat',messages:user('Wypisz notatki.')},'max_session=budget-scenario-session');assert.match(notes.text,/357,14/);assert.equal(app.requests.length,4);
+ }
+});
+test('scenariusz: model nie może pominąć kalkulatora ani zakończyć po samym NBP',async()=>{
+ for(const steps of [[{name:'kursWalutyNBP',input:{currency:'EUR',date:''}}],[{name:'kursWalutyNBP',input:{currency:'EUR',date:''}},{name:'notatki',input:{action:'save',text:'Fałszywy skrót'}}]]){
+  const app=await setup({steps});const out=await app.post({mode:'chat',messages:user(budgetQuestion)});
+  assert.ok(!out.chunks.some(c=>c.type==='data-chat-result'));
+  assert.ok(!out.chunks.filter(c=>c.type==='data-request').flatMap(c=>c.data.toolCalls).some(call=>call.name==='notatki'));
+ }
+});
+test('scenariusz: limit 2 i awaria NBP nie zapisują notatki',async()=>{
+ const steps=[{name:'kursWalutyNBP',input:{currency:'EUR',date:''}},{name:'kalkulator',input:{operation:'divide',a:1500,b:4.2}},{name:'notatki',input:{action:'save',text:'Nie wolno zapisać po limicie'}}];
+ const limited=await setup({steps});const out=await limited.post({mode:'chat',messages:user(budgetQuestion),maxSteps:2});
+ assert.match(out.text,/Zatrzymałem się po 2 krokach/);
+ assert.ok(!out.chunks.filter(c=>c.type==='data-request').flatMap(c=>c.data.toolCalls).some(call=>call.name==='notatki'));
+ const failed=await setup({steps,nbpStatus:503});const bad=await failed.post({mode:'chat',messages:user(budgetQuestion)});
+ assert.ok(!bad.chunks.some(c=>c.type==='data-chat-result'));assert.equal(failed.requests.length,1);
+ assert.ok(!bad.chunks.filter(c=>c.type==='data-request').flatMap(c=>c.data.toolCalls).some(call=>call.name==='notatki'));
+});
+const sixStepQuestion=JSON.parse(await readFile(new URL('../config/test-questions.json',import.meta.url),'utf8')).questions.find(q=>q.startsWith('Przygotuj plan i budżet wyjazdu do Lizbony, wykonując dokładnie pięć'));
+const journeySteps=()=>[{name:'wikipedia',input:{title:'Lizbona'}},{name:'kursWalutyNBP',input:{currency:'EUR',date:''}},{name:'kalkulator',input:{operation:'divide',a:1500,b:4.2}},{name:'notatki',input:{action:'save',text:'Lizbona: 1500 PLN = 357,14 EUR; kurs 4,2 PLN, data 2032-05-03.'}},{name:'notatki',input:{action:'list',text:''}}];
+test('scenariusz sześciu kroków: pięć kolejnych narzędzi i odpowiedź końcowa, oba AI',async()=>{
+ assert.ok(sixStepQuestion);
+ for(const provider of ['openrouter','google']){
+  const app=await setup({steps:journeySteps()});
+  const out=await app.post({provider,mode:'chat',messages:user(sixStepQuestion),maxSteps:6},'max_session=six-step-journey');
+  assert.ok(out.chunks.some(c=>c.type==='data-chat-result'),out.text);
+  const trace=out.chunks.find(c=>c.type==='data-request').data.toolCalls;
+  assert.deepEqual(trace.map(c=>c.name),['wikipedia','kursWalutyNBP','kalkulator','notatki','notatki']);
+  assert.deepEqual(trace.map(c=>c.step),[0,1,2,3,4]);assert.equal(trace[3].input.action,'save');assert.equal(trace[4].input.action,'list');
+  assert.equal(app.requests.length,6);
+  assert.equal(out.chunks.filter(c=>c.type==='data-agent-step-count').at(-1).data.used,6);
+  assert.equal(out.chunks.filter(c=>c.type==='data-agent-budget').at(-1).data.toolCalls,5);
+  assert.doesNotMatch(out.text,/Zatrzymałem się po 6 krokach/);
+ }
+});
+test('scenariusz sześciu kroków: brak końcowej odpowiedzi przy limicie 5, etap odczytu nie może ponownie zapisać notatki',async()=>{
+ const app=await setup({steps:journeySteps()});const out=await app.post({mode:'chat',messages:user(sixStepQuestion),maxSteps:5},'max_session=six-step-limit');
+ assert.match(out.text,/Zatrzymałem się po 5 krokach/);assert.ok(!out.chunks.some(c=>c.type==='data-chat-result'));
+ const steps=journeySteps();steps[4]={name:'notatki',input:{action:'save',text:'Nie wolno dublować zapisu'}};
+ const bad=await setup({steps});const result=await bad.post({mode:'chat',messages:user(sixStepQuestion),maxSteps:6},'max_session=six-step-no-duplicate');
+ assert.ok(!result.chunks.some(c=>c.type==='data-chat-result'));assert.match(result.text,/action=list/);
+ const notes=await bad.post({mode:'chat',messages:user('Wypisz notatki.')},'max_session=six-step-no-duplicate');
+ assert.doesNotMatch(notes.text,/Nie wolno dublować zapisu/);
 });

@@ -82,13 +82,13 @@ test('kopie miasta i całości zawierają oba podsumowania, ich błędy i inform
  const whole=copy.namespace.copyWholePanel({...context,cards,date:'2026-11-26'},true);
  const json=JSON.parse(whole.split('\n\nJSON:\n')[1]);assert.equal(json.analyses.length,2);assert.equal(json.analyses[0].stale,true);
 });
-test('takie same miasta: jeden wynik, pięć unikalnych kart zamiast dziesięciu', async () => {
+test('takie same miasta: porównanie zablokowane bez tworzenia kart', async () => {
  const types=await load(new URL('../lib/dashboard-types.ts',import.meta.url).href);await types.evaluate();
  const {sameDashboardCity,selectedDashboardCities,dashboardKinds}=types.namespace;
  assert.equal(sameDashboardCity(' Waszyngton, Stany Zjednoczone ', 'waszyngton,  Stany Zjednoczone'),true);
  const selected=selectedDashboardCities('Waszyngton, Stany Zjednoczone','Waszyngton, Stany Zjednoczone',true);
- assert.equal(selected.length,1);
- assert.equal(selected.flatMap(city=>dashboardKinds.map(kind=>`${city}:${kind}`)).length,5);
+ assert.equal(selected.length,0);
+ assert.equal(selected.flatMap(city=>dashboardKinds.map(kind=>`${city}:${kind}`)).length,0);
  assert.equal(selectedDashboardCities('Radom','Warszawa',true).length,2);
  assert.equal(selectedDashboardCities('Radom','Warszawa',false).length,1);
 });

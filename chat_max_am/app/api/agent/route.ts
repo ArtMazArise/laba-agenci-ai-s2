@@ -293,7 +293,13 @@ export async function POST(request: Request) {
     const requiredPublicTools = visionRequest || analysis ? [] : requestedPublicTools(intentText).filter((name) => !(calendarIntent && ["pogodaOpenMeteo", "aktualnyCzas"].includes(name)));
     const calendarRequested = calendarIntent && (/\b(?:20\d{2}|2100)(?:r)?\b/iu.test(calendarContext) || /(?:przyszł|następn|bieżąc|obecn)[^.!?]{0,20}rok|ten rok/iu.test(calendarContext));
     const imageRequested = !calendarIntent && !visionRequest && !analysis && !duel && /(?:wygeneruj|generuj|stw[oó]rz|przygotuj|zr[oó]b)[\s\S]{0,160}?(?:obraz|grafik|plakat|logo|ilustracj|baner)/iu.test(generationIntent);
-    const requiredTools: string[] = [...requiredPublicTools, ...(calendarRequested ? ["generujKalendarz"] : imageRequested ? ["generujObraz"] : [])];
+    const orderedBudgetScenario = !analysis && !visionRequest && !duel && /^Przygotuj budżet wyjazdu\b/iu.test(question) && /kursWalutyNBP[\s\S]*kalkulator[\s\S]*notatk/iu.test(question) && /zapisz[\s\S]*notatk/iu.test(question);
+    const sixStepJourney = !analysis && !visionRequest && !duel && /^Przygotuj plan i budżet wyjazdu\b/iu.test(question) && /wikipedia[\s\S]*kursWalutyNBP[\s\S]*kalkulator[\s\S]*notatki[\s\S]*action=list/iu.test(question) && /action=save/iu.test(question);
+    const orderedScenario = orderedBudgetScenario || sixStepJourney;
+    const orderedTools = sixStepJourney ? ["wikipedia", "kursWalutyNBP", "kalkulator", "notatki", "notatki"] : orderedBudgetScenario ? ["kursWalutyNBP", "kalkulator", "notatki"] : [];
+    let orderedToolIndex = 0;
+    let orderedToolRunning = false;
+    const requiredTools: string[] = [...new Set([...requiredPublicTools, ...orderedTools, ...(calendarRequested ? ["generujKalendarz"] : imageRequested ? ["generujObraz"] : [])])];
     const comparison = requiredTools.includes("kursWalutyNBP") ? currencyComparisonRequest(intentText) : undefined;
     const weatherCity = requiredTools.includes("pogodaOpenMeteo") ? explicitWeatherCity(question) : undefined;
     const networkServices = new Set<string>();
@@ -351,8 +357,18 @@ export async function POST(request: Request) {
         const execute = definition.execute;
         if (execute) tools[name] = { ...definition, execute: async (input, context) => budget.run(name, async () => {
           let output: unknown;
-          try { output = await execute(input, context); }
+          if (orderedScenario && (orderedToolRunning || name !== orderedTools[orderedToolIndex])) return { ok: false, error: "Niedozwolona kolejność narzędzi w tym scenariuszu. Wykonuj wyłącznie bieżący etap." };
+          if (orderedScenario && name === "notatki") {
+            const expectedAction = sixStepJourney && orderedToolIndex === 4 ? "list" : "save";
+            if (!input || typeof input !== "object" || !("action" in input) || input.action !== expectedAction) return { ok: false, error: `Na tym etapie notatki wymagają action=${expectedAction}.` };
+          }
+          if (orderedScenario) orderedToolRunning = true;
+          try {
+            output = await execute(input, context);
+            if (orderedScenario && output && typeof output === "object" && "ok" in output && output.ok === true) orderedToolIndex++;
+          }
           catch (error) { output = { ok: false, error: name === "generujKalendarz" ? calendarArtError(error) ?? calendarToolIssue(error) : `${name}: wykonanie narzędzia nie powiodło się.` }; }
+          finally { if (orderedScenario) orderedToolRunning = false; }
           const finding = toolFinding(name, output);
           if (finding) findings.set(`${attempt}:${context.toolCallId}`, finding);
           return output;
@@ -406,7 +422,8 @@ export async function POST(request: Request) {
       ...(!analysis && !duel && !visionRequest ? { prepareStep: ({ steps }: { steps: { toolResults: { toolName: string }[] }[] }) => {
         if (simpleConversation || calendarIntent && !calendarRequested) return { activeTools: [], toolChoice: "none" as const };
         const done = new Set(steps.flatMap((step) => step.toolResults.map((result) => result.toolName)));
-        const next = requiredTools.find((name) => !done.has(name));
+        const next = orderedScenario ? orderedTools[orderedToolIndex] : requiredTools.find((name) => !done.has(name));
+        if (orderedScenario && !next) return { activeTools: [], toolChoice: "none" as const };
         if (!next && done.has("generujKalendarz")) return { activeTools: [], toolChoice: "none" as const };
         return next ? {
           activeTools: [next], toolChoice: { type: "tool" as const, toolName: next },
@@ -474,6 +491,8 @@ Nie obiecuj na podstawie przykładu dostępności spotkań grupowych i nie wylic
         + ` Kalendarze osobiste z urodzinami, ikonami, wydarzeniami i cyklicznymi spotkaniami są obsługiwane przez generujKalendarz. To oznaczenia użytkownika, nie rezerwacja usługi firmy. Nie odmawiaj całego zadania i nie odsyłaj tych dodatków do pracownika. Ilustrację kalendarza tworzy model graficzny; opis motywu przekaż w artPrompt. Siatkę dat i podpisy nakłada kod. Przekaż w parametrach wszystkie żądane wydarzenia, recurrence dla co N dni oraz weatherCity dla pogody. Przy zmianie wysokości komórek ponownie wywołaj narzędzie z cellHeight (domyślnie 230 px, np. 300 dla wyższych komórek); nie deklaruj aktualizacji bez nowego obrazu. Jeśli użytkownik wyraźnie prosi o wylosowanie lub wybór miast, wybierz pełną listę lokalizacji ze strefami IANA dla wszystkich terminów; zachowaj wskazane pierwsze, kolejne i ostatnie miejsca. Nie twórz powtarzanej pętli bez takiej prośby. Rozpoznanie strefy znanego miasta jest Twoim zadaniem. Przy poprawce kalendarza zachowaj wcześniejsze dane rozmowy i zmień żądane elementy. Przy nieznanych kolejnych miastach bez zgody na wybór przekaż tylko znane; nie powielaj pierwszego miejsca na wszystkie spotkania. Narzędzie może zwrócić częściowy kalendarz i daty wymagające doprecyzowania — wtedy zapytaj użytkownika w tej rozmowie. Brak pogody dla niektórych dni oznacz jako brak danych, nie powód odmowy kalendarza. Dane historyczne/reanaliza i prognozy są odróżnione; nie podawaj prognozy jako pomiaru.`
         + ` Kalendarz jako obraz z datami generuj wyłącznie przez generujKalendarz. Nie używaj generujObraz do rysowania dat. Narzędzie gwarantuje układ dni kalendarza, ale nie potwierdza świąt ani terminów firmy. Dla całego roku użyj month=0, dla miesiąca 1–12. Jeśli brak roku, poproś użytkownika o rok zamiast zgadywać.`
         + ` Przy zadaniu złożonym najpierw zbierz informacje narzędziami, potem twórz. Jeśli użytkownik prosi o grafikę, użyj generujObraz (po wymaganym zebraniu informacji). Wygenerowany obraz jest pokazywany w aplikacji automatycznie; po udanym wyniku napisz krótko, że jest gotowy. Nie odmawiaj generowania tylko z powodu zakresu firmy. Narzędzia nie wysyłają wiadomości, nie wykonują płatności, zwrotów ani rezerwacji.`
+        + (sixStepJourney ? " W tym zadaniu wykonaj dokładnie pięć zależnych wywołań: wikipedia (Lizbona), kursWalutyNBP (EUR), kalkulator (budżet PLN podzielony przez otrzymany kurs), notatki z action=save (wynik), notatki z action=list (potwierdzenie zapisu). Każdy etap po wyniku poprzedniego. Nie łącz etapów w jednym kroku, nie pomijaj kalkulatora, nie zapisuj notatki ponownie podczas etapu odczytu. Po tych pięciu etapach przygotuj odpowiedź końcową jako szósty krok, bez kolejnych narzędzi. Po błędzie zakończ wynikiem częściowym." : "")
+        + (orderedBudgetScenario ? " W tym zadaniu obowiązują trzy zależne etapy: kursWalutyNBP, następnie kalkulator, następnie notatki (action=save). Nie licz samodzielnie zamiast kalkulatora. Użyj rzeczywistego kursu NBP jako dzielnika i wyniku kalkulatora w notatce. Narzędzia wykonuj pojedynczo, po otrzymaniu poprzedniego wyniku. Po udanym zapisie przygotuj odpowiedź końcową bez kolejnych narzędzi." : "")
         + ` Dostępne narzędzia w tym żądaniu: ${Object.keys(tools).join(", ") || "brak"}. Nie twierdź, że wykonałeś narzędzie bez wyniku jego wykonania.`,
       messages: modelMessages,
       abortSignal: budget.signal,
