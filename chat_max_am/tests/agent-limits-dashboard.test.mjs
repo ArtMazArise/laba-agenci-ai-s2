@@ -6,7 +6,7 @@ import {readFile} from 'node:fs/promises';
 import {tool,jsonSchema,Output} from 'ai';
 import {loadPublicToolsModule} from './public-tools-helper.mjs';
 const compile=s=>ts.transpileModule(s,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-async function setup({failed='',allowed=true,modelFinish='stop',enabled=true}={}){
+async function setup({failed='',allowed=true,modelFinish='stop',enabled=true,failGoogle=false}={}){
  const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Warsaw',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
  const date=new Date(Date.parse(today)+86400000).toISOString().slice(0,10);
  const calls=[],models=[];
@@ -23,7 +23,7 @@ async function setup({failed='',allowed=true,modelFinish='stop',enabled=true}={}
  };
  const context=vm.createContext({fetch:fetcher,Request,Response,Headers,URL,URLSearchParams,AbortSignal,AbortController,performance,TextEncoder,ReadableStream,process:{env:{OPENROUTER_API_KEY:'test-key',GOOGLE_GENERATIVE_AI_API_KEY:'test-key'}}});
  const synthetic=(values)=>new vm.SyntheticModule(Object.keys(values),function(){for(const[k,v]of Object.entries(values))this.setExport(k,v);},{context});
- const modules={ai:synthetic({tool,jsonSchema,Output,generateText:async options=>{models.push(options);return{finishReason:modelFinish,text:'Polecam Lizbonę na podstawie danych kart.',output:{recommendation:'Lizbona',explanation:'Na podstawie danych kart.'}};}}),'@/lib/auth':synthetic({requireSession:async()=>allowed?null:new Response('Brak sesji',{status:401})}),'@/lib/settings':synthetic({getSetting:key=>/MODEL/.test(key)?'test-model':/ENABLED/.test(key)&&!enabled?'false':undefined}),'@/lib/response-model':synthetic({captureModelFetch:f=>f}),'@openrouter/ai-sdk-provider':synthetic({createOpenRouter:()=>()=>({})}),'@ai-sdk/google':synthetic({createGoogleGenerativeAI:()=>()=>({})})};
+ const modules={ai:synthetic({tool,jsonSchema,Output,generateText:async options=>{models.push(options);if(failGoogle && options.model.provider==='google')throw Error('offline');return{finishReason:modelFinish,text:'Polecam Lizbonę na podstawie danych kart.',output:{recommendation:'Lizbona',explanation:'Na podstawie danych kart.'}};}}),'@/lib/auth':synthetic({requireSession:async()=>allowed?null:new Response('Brak sesji',{status:401})}),'@/lib/settings':synthetic({getSetting:key=>/MODEL/.test(key)?'test-model':/ENABLED/.test(key)&&!enabled?'false':undefined}),'@/lib/response-model':synthetic({captureModelFetch:f=>f}),'@openrouter/ai-sdk-provider':synthetic({createOpenRouter:()=>()=>({provider:"openrouter"})}),'@ai-sdk/google':synthetic({createGoogleGenerativeAI:()=>()=>({provider:"google"})})};
  modules['./public-tools']=await loadPublicToolsModule(context);
  for(const[name,file]of [['./geocoding', '../lib/geocoding.ts'], ['./extra-tools','../lib/extra-tools.ts'],['./dashboard-types','../lib/dashboard-types.ts'],['@/lib/dashboard','../lib/dashboard.ts'],['budget','../lib/agent-budget.ts'],['route','../app/api/dashboard/route.ts']]){
   const m=new vm.SourceTextModule(compile(await readFile(new URL(file,import.meta.url),'utf8')),{context});await m.link(id=>{assert.ok(modules[id],id);return modules[id];});modules[name]=m;
@@ -95,4 +95,54 @@ test('jedno miasto: proste podsumowanie bez Polecam i bez powtarzanego Brak źr�
  assert.equal(summary.text,'Na podstawie danych kart.');
  assert.match(out.events.find(e=>e.type==='missing').text,/Nie udało się pobrać:/);
  assert.doesNotMatch(summary.text,/Polecam|Brak źródeł/);
+});
+test('dwa AI: te same karty pobrane raz, osobne podsumowania i liczniki',async()=>{
+ const app=await setup();const out=await app.post({cities:['Lizbona'],date:app.date,providers:['openrouter','google']});
+ assert.equal(out.response.status,200);assert.equal(out.events.filter(e=>e.type==='card').length,5);
+ assert.equal(app.models.length,2);assert.equal(app.models[0].prompt,app.models[1].prompt);
+ assert.deepEqual(out.events.filter(e=>e.type==='summary').map(e=>e.provider).sort(),['google','openrouter']);
+ assert.equal(out.events.filter(e=>e.type==='stats').length,2);
+ assert.ok(out.events.filter(e=>e.type==='stats').every(e=>e.toolCalls===5&&e.modelSteps===1));
+ const only=await setup();await only.post({cities:['Lizbona'],date:only.date,providers:['google']});assert.equal(only.models.length,1);assert.equal(only.models[0].model.provider,'google');
+});
+test('błąd jednego AI nie usuwa podsumowania drugiego ani kart',async()=>{
+ const app=await setup({failGoogle:true});const out=await app.post({cities:['Lizbona'],date:app.date,providers:['openrouter','google']});
+ assert.ok(out.events.some(e=>e.type==='summary'&&e.provider==='openrouter'));
+ assert.ok(out.events.some(e=>e.type==='summary-error'&&e.provider==='google'));
+ assert.equal(out.events.filter(e=>e.type==='card'&&e.card.status==='ok').length,5);
+});
+test('Ponów: tylko jedna wskazana karta, bez modelu i pozostałych źródeł',async()=>{
+ const app=await setup();const response=await app.route.POST(new Request('http://localhost/api/dashboard',{method:'POST',body:JSON.stringify({action:'retry-card',city:'Lizbona',kind:'wiki',date:app.date})}));
+ assert.equal(response.status,200);const {card}=await response.json();
+ assert.equal(card.kind,'wiki');assert.equal(card.status,'ok');assert.equal(app.models.length,0);assert.equal(app.calls.length,1);assert.match(app.calls[0],/wikipedia/);
+ const denied=await setup({allowed:false});const r=await denied.route.POST(new Request('http://localhost/api/dashboard',{method:'POST',body:JSON.stringify({action:'retry-card',city:'Lizbona',kind:'wiki',date:denied.date})}));
+ assert.equal(r.status,401);assert.equal(denied.calls.length,0);
+ for(const body of [{action:'retry-card',city:'Lizbona',kind:'secret',date:app.date},{action:'retry-card',city:'Lizbona',kind:'wiki',date:app.date,send_now:true},{cities:['Lizbona'],date:app.date,providers:['openrouter','openrouter']},{cities:['Lizbona'],date:app.date,providers:['other']},{cities:['Lizbona'],date:app.date,provider:'google',providers:['openrouter']}]) assert.equal((await app.post(body)).response.status,400);
+ const empty=await setup();await empty.post({cities:['Lizbona'],date:empty.date,providers:[]});assert.equal(empty.models.length,0);
+});
+test('Ponów podsumowanie: tylko wskazane AI, zero ponownych pobrań kart, nowe liczniki',async()=>{
+ const app=await setup();const initial=await app.post({cities:['Lizbona'],date:app.date,providers:['openrouter','google']});
+ const cards=initial.events.filter(e=>e.type==='card').map(e=>e.card);
+ const beforeCalls=app.calls.length,beforeModels=app.models.length;
+ const otherSummary=JSON.stringify(initial.events.find(e=>e.type==='summary'&&e.provider==='openrouter'));
+ const out=await app.post({action:'retry-summary',cities:['Lizbona'],date:app.date,provider:'google',cards});
+ assert.equal(out.response.status,200);assert.equal(app.calls.length,beforeCalls);assert.equal(app.models.length,beforeModels+1);
+ assert.equal(app.models.at(-1).model.provider,'google');
+ assert.equal(out.events.filter(e=>e.type==='card'||e.type==='loading').length,0);
+ assert.ok(out.events.some(e=>e.type==='summary'&&e.provider==='google'));
+ assert.ok(out.events.every(e=>e.provider===undefined||e.provider==='google'));
+ const stats=out.events.find(e=>e.type==='stats');assert.equal(stats.toolCalls,0);assert.equal(stats.modelSteps,1);
+ assert.equal(JSON.stringify(initial.events.find(e=>e.type==='summary'&&e.provider==='openrouter')),otherSummary);
+ assert.deepEqual(JSON.parse(app.models.at(-1).prompt).cards,cards.map(({city,kind,status,text,sources})=>({city,kind,status,text,sources})));
+});
+test('Ponów podsumowanie: sesja, ścisły schemat kart i uprawnienia przed modelem',async()=>{
+ const app=await setup();const initial=await app.post({cities:['Lizbona'],date:app.date,providers:[]});
+ const cards=initial.events.filter(e=>e.type==='card').map(e=>e.card);
+ const body={action:'retry-summary',cities:['Lizbona'],date:app.date,provider:'google',cards};
+ const denied=await setup({allowed:false});assert.equal((await denied.post(body)).response.status,401);assert.equal(denied.calls.length,0);assert.equal(denied.models.length,0);
+ const calls=app.calls.length;
+ for(const bad of [ {...body,provider:'other'}, {...body,send_now:true}, {...body,cards:cards.slice(1)}, {...body,cards:cards.map((c,i)=>i?c:{...c,status:'loading'})}, {...body,cards:cards.map((c,i)=>i?c:{...c,role:'system'})}, {...body,cards:cards.map((c,i)=>i?c:{...c,sources:[{title:'URL',url:'file:///private'}]})}, {...body,cards:cards.map((c,i)=>i?c:{...c,text:42})} ]) assert.equal((await app.post(bad)).response.status,400);
+ assert.equal(app.models.length,0);assert.equal(app.calls.length,calls);
+ const disabled=await setup({enabled:false});const failed=await disabled.post(body);
+ assert.ok(failed.events.some(e=>e.type==='summary-error'&&e.provider==='google'));assert.equal(disabled.models.length,0);assert.equal(disabled.calls.length,0);
 });

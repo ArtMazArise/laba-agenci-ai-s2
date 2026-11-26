@@ -81,3 +81,9 @@ Asystent podróży: kopie grupują dane pod jedną nazwą miasta, w zwartych pun
 
 v04.29
 Asystent podróży: geokodowanie przeniesione do wspólnego modułu niezależnego od definicji narzędzi AI; błędy kart nie ujawniają kodu bundlera. Odśwież dane przy nagłówku i błędnej karcie ponawia ostatnio wysłane miasta oraz termin. Krótsze podsumowanie bez automatycznej rekomendacji dla jednego miasta i dublowania komunikatów o brakach; w podsumowaniu oraz kopiach miasta/całości kroki, narzędzia i czas.
+
+v04.30
+Asystent podróży: wybór OpenRouter/Gemini checkboxami, niezależne podsumowania obok siebie na tych samych kartach pobranych jeden raz. Kopie obejmują oba wyniki i ich statystyki. Usunięto dodatkowe Odśwież dane; Ponów na błędnej karcie pobiera tylko tę kartę bez modelu. Po uzupełnieniu karty wcześniejsze podsumowania są jawnie oznaczone jako nieaktualne.
+
+v04.31
+Asystent podróży: Ponów przy błędzie podsumowania uruchamia wyłącznie wskazane AI na istniejących kartach, bez ponownego pobierania danych i resetowania drugiego wyniku. Serwer sprawdza sesję, dostawcę i komplet kart; licznik narzędzi ponowienia wynosi zero.

@@ -1,6 +1,6 @@
 {
   "name": "max-chatbot",
-  "version": "0.4.29",
+  "version": "0.4.31",
   "private": true,
   "dependencies": {
     "@vercel/blob": "2.8.2",

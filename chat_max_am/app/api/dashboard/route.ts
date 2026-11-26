@@ -1,6 +1,6 @@
 import { requireSession } from "@/lib/auth";
 import { getSetting } from "@/lib/settings";
-import { dashboardCard, dashboardKinds, dashboardTitles, validDashboardInput, type DashboardCard } from "@/lib/dashboard";
+import { dashboardCard, dashboardKinds, dashboardTitles, validDashboardInput, validDashboardRetry, validDashboardSummaryRetry, type DashboardCard } from "@/lib/dashboard";
 import { generateText, Output, jsonSchema } from "ai";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
@@ -12,18 +12,22 @@ export async function POST(request: Request) {
   if (denied) return denied;
   let body: unknown;
   try { body = await request.json(); } catch { return new Response("Nieprawidłowy JSON.", { status: 400 }); }
-  if (!validDashboardInput(body)) return new Response("Podaj jedno lub dwa różne miasta i poprawną datę RRRR-MM-DD.", { status: 400 });
-  const input = body;
-  const provider = input.provider ?? "openrouter";
-  const providerEnabled = getSetting(provider === "google" ? "GEMINI_ENABLED" : "OPENROUTER_ENABLED")?.trim().toLowerCase() !== "false";
+  if (validDashboardRetry(body)) {
+    const card = await dashboardCard(body.kind, body.city.trim(), body.date, AbortSignal.any([request.signal, AbortSignal.timeout(10_000)]));
+    return Response.json({ card }, { headers: { "Cache-Control": "no-store" } });
+  }
+  const summaryRetry = validDashboardSummaryRetry(body) ? body : null;
+  if (!summaryRetry && !validDashboardInput(body)) return new Response("Podaj jedno lub dwa różne miasta i poprawną datę RRRR-MM-DD.", { status: 400 });
+  const input = summaryRetry ? { cities: summaryRetry.cities, date: summaryRetry.date, providers: [summaryRetry.provider] } : body as { cities: string[]; date: string; providers?: ("openrouter" | "google")[]; provider?: "openrouter" | "google" };
+  const providers = input.providers ?? [input.provider ?? "openrouter"];
   const started = performance.now();
   const signal = AbortSignal.any([request.signal, AbortSignal.timeout(60_000)]);
   const encoder = new TextEncoder();
   const stream = new ReadableStream({ async start(controller) {
     const send = (event: object) => { if (!request.signal.aborted) { try { controller.enqueue(encoder.encode(JSON.stringify(event) + "\n")); } catch { /* Zamknięta karta. */ } } };
-    const cards: DashboardCard[] = [];
-    let modelCalls = 0;
-    const tasks = input.cities.flatMap((city) => dashboardKinds.map(async (kind) => {
+    const cards: DashboardCard[] = summaryRetry ? summaryRetry.cards : [];
+
+    const tasks = summaryRetry ? [] : input.cities.flatMap((city) => dashboardKinds.map(async (kind) => {
       send({ type: "loading", city, kind });
       const card = await dashboardCard(kind, city.trim(), input.date, signal);
       cards.push(card); send({ type: "card", card });
@@ -31,6 +35,9 @@ export async function POST(request: Request) {
     await Promise.allSettled(tasks);
     const missing = cards.filter((card) => card.status === "error").map((card) => `${card.city}: ${dashboardTitles[card.kind]}`);
     if (missing.length) send({ type: "missing", text: `Nie udało się pobrać: ${missing.join(", ")}.` });
+    async function summarize(provider: "openrouter" | "google") {
+    let modelCalls = 0;
+    const providerEnabled = getSetting(provider === "google" ? "GEMINI_ENABLED" : "OPENROUTER_ENABLED")?.trim().toLowerCase() !== "false";
     const key = (provider === "google" ? process.env.GOOGLE_GENERATIVE_AI_API_KEY : process.env.OPENROUTER_API_KEY)?.trim();
     const modelId = getSetting(provider === "google" ? "GEMINI_MODEL" : "OPENROUTER_MODEL");
     let actualModel: string | null = null;
@@ -49,13 +56,15 @@ export async function POST(request: Request) {
       });
       const output = result.output;
       if (result.finishReason !== "stop" || !output || Object.keys(output).length !== 2 || typeof output.explanation !== "string" || !output.explanation.trim() || output.explanation.length > 4000 || !(output.recommendation === null || input.cities.includes(output.recommendation))) throw Error("Model nie ukończył podsumowania. Nie pokazuję niepełnej rekomendacji.");
-      send({ type: "summary", text: `${input.cities.length > 1 ? output.recommendation ? `Polecam: ${output.recommendation}.\n` : "Nie mogę rzetelnie wybrać jednego miasta.\n" : ""}${output.explanation}`, model: actualModel });
+      send({ type: "summary", provider, text: `${input.cities.length > 1 ? output.recommendation ? `Polecam: ${output.recommendation}.\n` : "Nie mogę rzetelnie wybrać jednego miasta.\n" : ""}${output.explanation}`, model: actualModel });
     } catch (error) {
-      send({ type: "summary-error", text: signal.aborted ? "Przerwałem po 60 sekundach. Karty z pobranymi danymi pozostają dostępne." : error instanceof Error && /^(Brak konfiguracji|Brak potwierdzonych|Model nie ukończył)/.test(error.message) ? error.message : "Podsumowanie AI jest niedostępne. Karty z pobranymi danymi pozostają dostępne.", missing });
+      send({ type: "summary-error", provider, text: signal.aborted ? "Przerwałem po 60 sekundach. Karty z pobranymi danymi pozostają dostępne." : error instanceof Error && /^(Brak konfiguracji|Brak potwierdzonych|Model nie ukończył)/.test(error.message) ? error.message : "Podsumowanie AI jest niedostępne. Karty z pobranymi danymi pozostają dostępne.", missing });
     } finally {
-      send({ type: "stats", modelSteps: modelCalls, toolCalls: input.cities.length * 5, elapsedMs: Math.round(performance.now() - started) });
-      try { controller.close(); } catch { /* Klient rozłączył się. */ }
+      send({ type: "stats", provider, modelSteps: modelCalls, toolCalls: summaryRetry ? 0 : input.cities.length * 5, elapsedMs: Math.round(performance.now() - started) });
     }
+    }
+    await Promise.allSettled(providers.map(summarize));
+    try { controller.close(); } catch { /* Klient rozłączył się. */ }
   } });
   return new Response(stream, { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" } });
 }

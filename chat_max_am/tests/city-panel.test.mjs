@@ -73,3 +73,12 @@ test('kopia miasta zawiera podsumowanie i statystyki, a kopia całości nie dubl
  const whole=copy.namespace.copyWholePanel({...context,cards,date:'2026-11-26'});
  assert.equal(whole.split('Kroki modelu:').length-1,1);
 });
+test('kopie miasta i całości zawierają oba podsumowania, ich błędy i informację o nieaktualności', () => {
+ const cards=[{city:'Radom',kind:'weather',status:'ok',text:'5°C',sources:[],fetchedAt:''}];
+ const analyses=[{provider:'openrouter',summary:'Spacer możliwy.',model:'model-a',error:'',stats:{modelSteps:1,toolCalls:5,elapsedMs:1000},stale:true},{provider:'google',summary:'',model:null,error:'Model jest niedostępny.'}];
+ const context={summary:'',model:null,missing:'',error:'',analyses};
+ const city=copy.namespace.copyPanelCity(cards,context);
+ for(const part of ['MAX · OpenRouter','MAX · Gemini','Spacer możliwy.','Model jest niedostępny.','sprzed ponowienia karty','Kroki modelu: 1']) assert.ok(city.includes(part),part);
+ const whole=copy.namespace.copyWholePanel({...context,cards,date:'2026-11-26'},true);
+ const json=JSON.parse(whole.split('\n\nJSON:\n')[1]);assert.equal(json.analyses.length,2);assert.equal(json.analyses[0].stale,true);
+});

@@ -4,10 +4,10 @@ import { powietrzeOpenMeteo, swiatloSunriseSunset, swietaNagerDate, wikipedia } 
 import { dashboardKinds, dashboardTitles, type DashboardKind, type DashboardCard } from "./dashboard-types";
 export { dashboardKinds, dashboardTitles };
 export type { DashboardKind, DashboardCard };
-export function validDashboardInput(value: unknown): value is { cities: string[]; date: string; provider?: "openrouter" | "google" } {
+export function validDashboardInput(value: unknown): value is { cities: string[]; date: string; provider?: "openrouter" | "google"; providers?: ("openrouter" | "google")[] } {
   if (!value || typeof value !== "object") return false;
   const v = value as Record<string, unknown>;
-  return Object.keys(v).every((key) => ["cities", "date", "provider"].includes(key)) && Array.isArray(v.cities) && v.cities.length >= 1 && v.cities.length <= 2 && v.cities.every((city) => typeof city === "string" && city.trim().length >= 2 && city.length <= 80 && !/[\x00-\x1f<>]/.test(city)) && new Set(v.cities.map((city) => (city as string).trim().toLowerCase())).size === v.cities.length && typeof v.date === "string" && /^20\d{2}-\d{2}-\d{2}$/.test(v.date) && Number.isFinite(Date.parse(v.date)) && new Date(v.date).toISOString().slice(0, 10) === v.date && (v.provider === undefined || v.provider === "openrouter" || v.provider === "google");
+  return Object.keys(v).every((key) => ["cities", "date", "provider", "providers"].includes(key)) && Array.isArray(v.cities) && v.cities.length >= 1 && v.cities.length <= 2 && v.cities.every((city) => typeof city === "string" && city.trim().length >= 2 && city.length <= 80 && !/[\x00-\x1f<>]/.test(city)) && new Set(v.cities.map((city) => (city as string).trim().toLowerCase())).size === v.cities.length && typeof v.date === "string" && /^20\d{2}-\d{2}-\d{2}$/.test(v.date) && Number.isFinite(Date.parse(v.date)) && new Date(v.date).toISOString().slice(0, 10) === v.date && (v.provider === undefined || v.provider === "openrouter" || v.provider === "google") && (v.providers === undefined || v.provider === undefined && Array.isArray(v.providers) && v.providers.length >= 0 && v.providers.length <= 2 && new Set(v.providers).size === v.providers.length && v.providers.every((provider) => provider === "openrouter" || provider === "google"));
 }
 export async function dashboardCard(kind: DashboardKind, city: string, date: string, signal: AbortSignal, fetcher: typeof fetch = fetch, toolTimeoutMs = 10_000): Promise<DashboardCard> {
   const deadline = AbortSignal.timeout(toolTimeoutMs);
@@ -55,4 +55,32 @@ export async function dashboardCard(kind: DashboardKind, city: string, date: str
   } catch (error) {
     return { ...base, status: "error", text: `Brak danych — spróbuj odświeżyć. ${stop.aborted ? "źródło nie odpowiada" : error instanceof Error && !/TURBOPACK|is not a function|__webpack|Cannot read|ReferenceError/i.test(error.message) ? error.message.slice(0, 240) : "Nie udało się pobrać danych tej karty. Spróbuj ponownie."}`, sources: [] };
   } finally { if (onAbort) stop.removeEventListener("abort", onAbort); }
+}
+
+export function validDashboardRetry(value: unknown): value is { action: "retry-card"; city: string; date: string; kind: DashboardKind } {
+  if (!value || typeof value !== "object") return false;
+  const v = value as Record<string, unknown>;
+  return Object.keys(v).every((key) => ["action", "city", "date", "kind"].includes(key)) && v.action === "retry-card" && dashboardKinds.includes(v.kind as DashboardKind) && validDashboardInput({ cities: [v.city], date: v.date });
+}
+
+export function validDashboardSummaryRetry(value: unknown): value is { action: "retry-summary"; cities: string[]; date: string; provider: "openrouter" | "google"; cards: DashboardCard[] } {
+  if (!value || typeof value !== "object") return false;
+  const v = value as Record<string, unknown>;
+  if (Object.keys(v).some((key) => !["action", "cities", "date", "provider", "cards"].includes(key)) || v.action !== "retry-summary" || !["openrouter", "google"].includes(v.provider as string) || !validDashboardInput({ cities: v.cities, date: v.date, provider: v.provider }) || !Array.isArray(v.cards)) return false;
+  const cities = v.cities as string[];
+  if (v.cards.length !== cities.length * dashboardKinds.length) return false;
+  const seen = new Set<string>();
+  for (const item of v.cards) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return false;
+    const card = item as Record<string, unknown>;
+    if (Object.keys(card).length !== 6 || Object.keys(card).some((key) => !["city", "kind", "status", "text", "fetchedAt", "sources"].includes(key)) || !cities.includes(card.city as string) || !dashboardKinds.includes(card.kind as DashboardKind) || !["ok", "error"].includes(card.status as string) || typeof card.text !== "string" || card.text.length > 16000 || typeof card.fetchedAt !== "string" || card.fetchedAt.length > 40 || card.fetchedAt !== "" && !Number.isFinite(Date.parse(card.fetchedAt)) || !Array.isArray(card.sources) || card.sources.length > 5) return false;
+    const key = `${card.city}:${card.kind}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    for (const source of card.sources) {
+      if (!source || typeof source !== "object" || Array.isArray(source) || Object.keys(source).some((key) => !["title", "url", "fetchedAt"].includes(key)) || source.fetchedAt !== undefined && (typeof source.fetchedAt !== "string" || source.fetchedAt.length > 40 || !Number.isFinite(Date.parse(source.fetchedAt))) || typeof source.title !== "string" || source.title.length > 500 || typeof source.url !== "string" || source.url.length > 3000) return false;
+      try { if (!["https:", "http:"].includes(new URL(source.url).protocol)) return false; } catch { return false; }
+    }
+  }
+  return true;
 }
