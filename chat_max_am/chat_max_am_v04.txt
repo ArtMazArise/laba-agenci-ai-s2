@@ -60,3 +60,24 @@ Jedno polecenie może zmienić limit kroków i wysokość czatów; dodano propoz
 
 v04.22
 Osobny budżet 16 wykonań narzędzi, deadline zadania 60 s i maksymalnie 10 s na narzędzie. Błąd kończy zadanie wynikiem częściowym bez automatycznej pętli; pod odpowiedzią kroki, narzędzia i czas. Nowy Dashboard: pięć niezależnych kart, stany ładowania/OK/braku danych, jawne źródła oraz podsumowanie modelu. Tryb Porównaj zestawia dwa miasta dla tej samej daty. Dodano propozycje testów; walidacja, limity i sesja sprawdzane bez wywołań prawdziwych modeli.
+
+v04.23
+Przycisk Dodaj zdjęcie pod wspólnym Wyślij oraz pod parą Ślij/Pojedynek w każdym czacie. Wyraźniejsze tło zgodne z motywem; miniatury i komunikaty w osobnym rzędzie, kompaktowy układ na telefonie.
+
+v04.24
+Przełącznik Zwykły czat / Analiza wiadomości / Generator / Dashboard przeniesiony na wspólny górny pasek zmiany wysokości. Usunięto powtórzenia z dolnych pasków; uchwyt pozostaje na środku całego paska, a Pauza/Stop są wyśrodkowane osobno. Responsywny układ bez nakładania przycisków.
+
+v04.25
+Panel miast: wyszukiwalna lista głównych miast Polski i stolic wg GeoNames, polskie etykiety oraz kopiowanie kart, miasta, podsumowania i całości ze źródłami oraz statystykami. Pasek trybów, kroków i wysokości układa się w osobnych rzędach na wąskim ekranie; uchwyt pozostaje pośrodku.
+
+v04.26
+Panel miast: Kopiuj całość z JSON obok zwykłej kopii, z kartami, źródłami, statystykami i błędami. Opis wspólnej daty tylko w Porównaj. Atrybucja listy stolic przeniesiona z paska do zwijanych Źródeł danych.
+
+v04.27
+Nazwę Panel miast zmieniono na Asystent podróży w przełączniku trybów, nagłówku i kopiowanym tekście.
+
+v04.28
+Asystent podróży: kopie grupują dane pod jedną nazwą miasta, w zwartych punktach bez pustych linii między kartami. Linki usunięto z tekstu i eksportu JSON; źródła w aplikacji pozostają dostępne. Czas pobrania scalony dla miasta.
+
+v04.29
+Asystent podróży: geokodowanie przeniesione do wspólnego modułu niezależnego od definicji narzędzi AI; błędy kart nie ujawniają kodu bundlera. Odśwież dane przy nagłówku i błędnej karcie ponawia ostatnio wysłane miasta oraz termin. Krótsze podsumowanie bez automatycznej rekomendacji dla jednego miasta i dublowania komunikatów o brakach; w podsumowaniu oraz kopiach miasta/całości kroki, narzędzia i czas.

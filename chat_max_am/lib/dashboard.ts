@@ -1,5 +1,6 @@
+import { findCity } from "./geocoding";
 import { pogodaOpenMeteo } from "./public-tools";
-import { findCity, powietrzeOpenMeteo, swiatloSunriseSunset, swietaNagerDate, wikipedia } from "./extra-tools";
+import { powietrzeOpenMeteo, swiatloSunriseSunset, swietaNagerDate, wikipedia } from "./extra-tools";
 import { dashboardKinds, dashboardTitles, type DashboardKind, type DashboardCard } from "./dashboard-types";
 export { dashboardKinds, dashboardTitles };
 export type { DashboardKind, DashboardCard };
@@ -42,7 +43,7 @@ export async function dashboardCard(kind: DashboardKind, city: string, date: str
         const holidays = data.holidays.filter((holiday) => holiday.date === date);
         return { text: `${place.country} (${place.countryCode}), ${date}: ${holidays.length ? holidays.map((holiday) => `${holiday.name} (${holiday.nationwide ? "ogólnokrajowe" : "regionalne"})`).join(", ") : "brak święta publicznego w tym dniu według pobranego kalendarza"}. Nie potwierdza to grafiku firmy ani godzin otwarcia.`, sources: data.sources };
       }
-      const data = await wikipedia({ title: city }, deps);
+      const data = await wikipedia({ title: city.split(",")[0].trim() }, deps);
       if (!data.ok) throw Error(data.message);
       return { text: `${data.summary} (Dane encyklopedyczne, niezależne od wybranego dnia.)`, sources: data.sources };
     };
@@ -52,6 +53,6 @@ export async function dashboardCard(kind: DashboardKind, city: string, date: str
     })]);
     return { ...base, fetchedAt: new Date().toISOString(), status: "ok", ...data };
   } catch (error) {
-    return { ...base, status: "error", text: `Brak danych — spróbuj odświeżyć. ${stop.aborted ? "źródło nie odpowiada" : error instanceof Error ? error.message.slice(0, 240) : "Źródło nie zwróciło danych."}`, sources: [] };
+    return { ...base, status: "error", text: `Brak danych — spróbuj odświeżyć. ${stop.aborted ? "źródło nie odpowiada" : error instanceof Error && !/TURBOPACK|is not a function|__webpack|Cannot read|ReferenceError/i.test(error.message) ? error.message.slice(0, 240) : "Nie udało się pobrać danych tej karty. Spróbuj ponownie."}`, sources: [] };
   } finally { if (onAbort) stop.removeEventListener("abort", onAbort); }
 }

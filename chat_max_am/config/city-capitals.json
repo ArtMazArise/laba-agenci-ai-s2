@@ -1,0 +1,1718 @@
+{
+  "source": {
+    "name": "GeoNames countryInfo",
+    "url": "https://download.geonames.org/export/dump/countryInfo.txt",
+    "retrievedAt": "2026-11-26",
+    "license": "CC BY — https://www.geonames.org/export/"
+  },
+  "capitals": [
+    {
+      "name": "Andorra la Vella",
+      "countryCode": "AD",
+      "country": "Andorra",
+      "polishName": "Andorra la Vella",
+      "polishCountry": "Andora"
+    },
+    {
+      "name": "Abu Dhabi",
+      "countryCode": "AE",
+      "country": "United Arab Emirates",
+      "polishName": "Abu Zabi",
+      "polishCountry": "Zjednoczone Emiraty Arabskie"
+    },
+    {
+      "name": "Kabul",
+      "countryCode": "AF",
+      "country": "Afghanistan",
+      "polishName": "Kabul",
+      "polishCountry": "Afganistan"
+    },
+    {
+      "name": "St. John's",
+      "countryCode": "AG",
+      "country": "Antigua and Barbuda",
+      "polishName": "St. John's",
+      "polishCountry": "Antigua i Barbuda"
+    },
+    {
+      "name": "The Valley",
+      "countryCode": "AI",
+      "country": "Anguilla",
+      "polishName": "The Valley",
+      "polishCountry": "Anguilla"
+    },
+    {
+      "name": "Tirana",
+      "countryCode": "AL",
+      "country": "Albania",
+      "polishName": "Tirana",
+      "polishCountry": "Albania"
+    },
+    {
+      "name": "Yerevan",
+      "countryCode": "AM",
+      "country": "Armenia",
+      "polishName": "Erywań",
+      "polishCountry": "Armenia"
+    },
+    {
+      "name": "Luanda",
+      "countryCode": "AO",
+      "country": "Angola",
+      "polishName": "Luanda",
+      "polishCountry": "Angola"
+    },
+    {
+      "name": "Buenos Aires",
+      "countryCode": "AR",
+      "country": "Argentina",
+      "polishName": "Buenos Aires",
+      "polishCountry": "Argentyna"
+    },
+    {
+      "name": "Pago Pago",
+      "countryCode": "AS",
+      "country": "American Samoa",
+      "polishName": "Pago Pago",
+      "polishCountry": "Samoa Amerykańskie"
+    },
+    {
+      "name": "Vienna",
+      "countryCode": "AT",
+      "country": "Austria",
+      "polishName": "Wiedeń",
+      "polishCountry": "Austria"
+    },
+    {
+      "name": "Canberra",
+      "countryCode": "AU",
+      "country": "Australia",
+      "polishName": "Canberra",
+      "polishCountry": "Australia"
+    },
+    {
+      "name": "Oranjestad",
+      "countryCode": "AW",
+      "country": "Aruba",
+      "polishName": "Oranjestad",
+      "polishCountry": "Aruba"
+    },
+    {
+      "name": "Mariehamn",
+      "countryCode": "AX",
+      "country": "Aland Islands",
+      "polishName": "Mariehamn",
+      "polishCountry": "Wyspy Alandzkie"
+    },
+    {
+      "name": "Baku",
+      "countryCode": "AZ",
+      "country": "Azerbaijan",
+      "polishName": "Baku",
+      "polishCountry": "Azerbejdżan"
+    },
+    {
+      "name": "Sarajevo",
+      "countryCode": "BA",
+      "country": "Bosnia and Herzegovina",
+      "polishName": "Sarajewo",
+      "polishCountry": "Bośnia i Hercegowina"
+    },
+    {
+      "name": "Bridgetown",
+      "countryCode": "BB",
+      "country": "Barbados",
+      "polishName": "Bridgetown",
+      "polishCountry": "Barbados"
+    },
+    {
+      "name": "Dhaka",
+      "countryCode": "BD",
+      "country": "Bangladesh",
+      "polishName": "Dhaka",
+      "polishCountry": "Bangladesz"
+    },
+    {
+      "name": "Brussels",
+      "countryCode": "BE",
+      "country": "Belgium",
+      "polishName": "Bruksela",
+      "polishCountry": "Belgia"
+    },
+    {
+      "name": "Ouagadougou",
+      "countryCode": "BF",
+      "country": "Burkina Faso",
+      "polishName": "Wagadugu",
+      "polishCountry": "Burkina Faso"
+    },
+    {
+      "name": "Sofia",
+      "countryCode": "BG",
+      "country": "Bulgaria",
+      "polishName": "Sofia",
+      "polishCountry": "Bułgaria"
+    },
+    {
+      "name": "Manama",
+      "countryCode": "BH",
+      "country": "Bahrain",
+      "polishName": "Manama",
+      "polishCountry": "Bahrajn"
+    },
+    {
+      "name": "Gitega",
+      "countryCode": "BI",
+      "country": "Burundi",
+      "polishName": "Gitega",
+      "polishCountry": "Burundi"
+    },
+    {
+      "name": "Porto-Novo",
+      "countryCode": "BJ",
+      "country": "Benin",
+      "polishName": "Porto-Novo",
+      "polishCountry": "Benin"
+    },
+    {
+      "name": "Gustavia",
+      "countryCode": "BL",
+      "country": "Saint Barthelemy",
+      "polishName": "Gustavia",
+      "polishCountry": "Saint-Barthélemy"
+    },
+    {
+      "name": "Hamilton",
+      "countryCode": "BM",
+      "country": "Bermuda",
+      "polishName": "Hamilton",
+      "polishCountry": "Bermudy"
+    },
+    {
+      "name": "Bandar Seri Begawan",
+      "countryCode": "BN",
+      "country": "Brunei",
+      "polishName": "Bandar Seri Begawan",
+      "polishCountry": "Brunei"
+    },
+    {
+      "name": "Sucre",
+      "countryCode": "BO",
+      "country": "Bolivia",
+      "polishName": "Sucre",
+      "polishCountry": "Boliwia"
+    },
+    {
+      "name": "Brasilia",
+      "countryCode": "BR",
+      "country": "Brazil",
+      "polishName": "Brasilia",
+      "polishCountry": "Brazylia"
+    },
+    {
+      "name": "Nassau",
+      "countryCode": "BS",
+      "country": "Bahamas",
+      "polishName": "Nassau",
+      "polishCountry": "Bahamy"
+    },
+    {
+      "name": "Thimphu",
+      "countryCode": "BT",
+      "country": "Bhutan",
+      "polishName": "Thimphu",
+      "polishCountry": "Bhutan"
+    },
+    {
+      "name": "Gaborone",
+      "countryCode": "BW",
+      "country": "Botswana",
+      "polishName": "Gaborone",
+      "polishCountry": "Botswana"
+    },
+    {
+      "name": "Minsk",
+      "countryCode": "BY",
+      "country": "Belarus",
+      "polishName": "Mińsk",
+      "polishCountry": "Białoruś"
+    },
+    {
+      "name": "Belmopan",
+      "countryCode": "BZ",
+      "country": "Belize",
+      "polishName": "Belmopan",
+      "polishCountry": "Belize"
+    },
+    {
+      "name": "Ottawa",
+      "countryCode": "CA",
+      "country": "Canada",
+      "polishName": "Ottawa",
+      "polishCountry": "Kanada"
+    },
+    {
+      "name": "West Island",
+      "countryCode": "CC",
+      "country": "Cocos Islands",
+      "polishName": "West Island",
+      "polishCountry": "Wyspy Kokosowe"
+    },
+    {
+      "name": "Kinshasa",
+      "countryCode": "CD",
+      "country": "Democratic Republic of the Congo",
+      "polishName": "Kinszasa",
+      "polishCountry": "Demokratyczna Republika Konga"
+    },
+    {
+      "name": "Bangui",
+      "countryCode": "CF",
+      "country": "Central African Republic",
+      "polishName": "Bangui",
+      "polishCountry": "Republika Środkowoafrykańska"
+    },
+    {
+      "name": "Brazzaville",
+      "countryCode": "CG",
+      "country": "Republic of the Congo",
+      "polishName": "Brazzaville",
+      "polishCountry": "Kongo"
+    },
+    {
+      "name": "Bern",
+      "countryCode": "CH",
+      "country": "Switzerland",
+      "polishName": "Berno",
+      "polishCountry": "Szwajcaria"
+    },
+    {
+      "name": "Yamoussoukro",
+      "countryCode": "CI",
+      "country": "Ivory Coast",
+      "polishName": "Jamusukro",
+      "polishCountry": "Côte d’Ivoire"
+    },
+    {
+      "name": "Avarua",
+      "countryCode": "CK",
+      "country": "Cook Islands",
+      "polishName": "Avarua",
+      "polishCountry": "Wyspy Cooka"
+    },
+    {
+      "name": "Santiago",
+      "countryCode": "CL",
+      "country": "Chile",
+      "polishName": "Santiago",
+      "polishCountry": "Chile"
+    },
+    {
+      "name": "Yaounde",
+      "countryCode": "CM",
+      "country": "Cameroon",
+      "polishName": "Jaunde",
+      "polishCountry": "Kamerun"
+    },
+    {
+      "name": "Beijing",
+      "countryCode": "CN",
+      "country": "China",
+      "polishName": "Pekin",
+      "polishCountry": "Chiny"
+    },
+    {
+      "name": "Bogota",
+      "countryCode": "CO",
+      "country": "Colombia",
+      "polishName": "Bogota",
+      "polishCountry": "Kolumbia"
+    },
+    {
+      "name": "San Jose",
+      "countryCode": "CR",
+      "country": "Costa Rica",
+      "polishName": "San José",
+      "polishCountry": "Kostaryka"
+    },
+    {
+      "name": "Havana",
+      "countryCode": "CU",
+      "country": "Cuba",
+      "polishName": "Hawana",
+      "polishCountry": "Kuba"
+    },
+    {
+      "name": "Praia",
+      "countryCode": "CV",
+      "country": "Cabo Verde",
+      "polishName": "Praia",
+      "polishCountry": "Republika Zielonego Przylądka"
+    },
+    {
+      "name": "Willemstad",
+      "countryCode": "CW",
+      "country": "Curacao",
+      "polishName": "Willemstad",
+      "polishCountry": "Curaçao"
+    },
+    {
+      "name": "Flying Fish Cove",
+      "countryCode": "CX",
+      "country": "Christmas Island",
+      "polishName": "Flying Fish Cove",
+      "polishCountry": "Wyspa Bożego Narodzenia"
+    },
+    {
+      "name": "Nicosia",
+      "countryCode": "CY",
+      "country": "Cyprus",
+      "polishName": "Nikozja",
+      "polishCountry": "Cypr"
+    },
+    {
+      "name": "Prague",
+      "countryCode": "CZ",
+      "country": "Czechia",
+      "polishName": "Praga",
+      "polishCountry": "Czechy"
+    },
+    {
+      "name": "Berlin",
+      "countryCode": "DE",
+      "country": "Germany",
+      "polishName": "Berlin",
+      "polishCountry": "Niemcy"
+    },
+    {
+      "name": "Djibouti",
+      "countryCode": "DJ",
+      "country": "Djibouti",
+      "polishName": "Djibouti",
+      "polishCountry": "Dżibuti"
+    },
+    {
+      "name": "Copenhagen",
+      "countryCode": "DK",
+      "country": "Denmark",
+      "polishName": "Kopenhaga",
+      "polishCountry": "Dania"
+    },
+    {
+      "name": "Roseau",
+      "countryCode": "DM",
+      "country": "Dominica",
+      "polishName": "Roseau",
+      "polishCountry": "Dominika"
+    },
+    {
+      "name": "Santo Domingo",
+      "countryCode": "DO",
+      "country": "Dominican Republic",
+      "polishName": "Santo Domingo",
+      "polishCountry": "Dominikana"
+    },
+    {
+      "name": "Algiers",
+      "countryCode": "DZ",
+      "country": "Algeria",
+      "polishName": "Algier",
+      "polishCountry": "Algieria"
+    },
+    {
+      "name": "Quito",
+      "countryCode": "EC",
+      "country": "Ecuador",
+      "polishName": "Quito",
+      "polishCountry": "Ekwador"
+    },
+    {
+      "name": "Tallinn",
+      "countryCode": "EE",
+      "country": "Estonia",
+      "polishName": "Tallinn",
+      "polishCountry": "Estonia"
+    },
+    {
+      "name": "Cairo",
+      "countryCode": "EG",
+      "country": "Egypt",
+      "polishName": "Kair",
+      "polishCountry": "Egipt"
+    },
+    {
+      "name": "El-Aaiun",
+      "countryCode": "EH",
+      "country": "Western Sahara",
+      "polishName": "El-Aaiun",
+      "polishCountry": "Sahara Zachodnia"
+    },
+    {
+      "name": "Asmara",
+      "countryCode": "ER",
+      "country": "Eritrea",
+      "polishName": "Asmara",
+      "polishCountry": "Erytrea"
+    },
+    {
+      "name": "Madrid",
+      "countryCode": "ES",
+      "country": "Spain",
+      "polishName": "Madryt",
+      "polishCountry": "Hiszpania"
+    },
+    {
+      "name": "Addis Ababa",
+      "countryCode": "ET",
+      "country": "Ethiopia",
+      "polishName": "Addis Ababa",
+      "polishCountry": "Etiopia"
+    },
+    {
+      "name": "Helsinki",
+      "countryCode": "FI",
+      "country": "Finland",
+      "polishName": "Helsinki",
+      "polishCountry": "Finlandia"
+    },
+    {
+      "name": "Suva",
+      "countryCode": "FJ",
+      "country": "Fiji",
+      "polishName": "Suva",
+      "polishCountry": "Fidżi"
+    },
+    {
+      "name": "Stanley",
+      "countryCode": "FK",
+      "country": "Falkland Islands",
+      "polishName": "Stanley",
+      "polishCountry": "Falklandy"
+    },
+    {
+      "name": "Palikir",
+      "countryCode": "FM",
+      "country": "Micronesia",
+      "polishName": "Palikir",
+      "polishCountry": "Mikronezja"
+    },
+    {
+      "name": "Torshavn",
+      "countryCode": "FO",
+      "country": "Faroe Islands",
+      "polishName": "Torshavn",
+      "polishCountry": "Wyspy Owcze"
+    },
+    {
+      "name": "Paris",
+      "countryCode": "FR",
+      "country": "France",
+      "polishName": "Paryż",
+      "polishCountry": "Francja"
+    },
+    {
+      "name": "Libreville",
+      "countryCode": "GA",
+      "country": "Gabon",
+      "polishName": "Libreville",
+      "polishCountry": "Gabon"
+    },
+    {
+      "name": "London",
+      "countryCode": "GB",
+      "country": "United Kingdom",
+      "polishName": "Londyn",
+      "polishCountry": "Wielka Brytania"
+    },
+    {
+      "name": "St. George's",
+      "countryCode": "GD",
+      "country": "Grenada",
+      "polishName": "St. George's",
+      "polishCountry": "Grenada"
+    },
+    {
+      "name": "Tbilisi",
+      "countryCode": "GE",
+      "country": "Georgia",
+      "polishName": "Tbilisi",
+      "polishCountry": "Gruzja"
+    },
+    {
+      "name": "Cayenne",
+      "countryCode": "GF",
+      "country": "French Guiana",
+      "polishName": "Cayenne",
+      "polishCountry": "Gujana Francuska"
+    },
+    {
+      "name": "St Peter Port",
+      "countryCode": "GG",
+      "country": "Guernsey",
+      "polishName": "St Peter Port",
+      "polishCountry": "Guernsey"
+    },
+    {
+      "name": "Accra",
+      "countryCode": "GH",
+      "country": "Ghana",
+      "polishName": "Akra",
+      "polishCountry": "Ghana"
+    },
+    {
+      "name": "Gibraltar",
+      "countryCode": "GI",
+      "country": "Gibraltar",
+      "polishName": "Gibraltar",
+      "polishCountry": "Gibraltar"
+    },
+    {
+      "name": "Nuuk",
+      "countryCode": "GL",
+      "country": "Greenland",
+      "polishName": "Nuuk",
+      "polishCountry": "Grenlandia"
+    },
+    {
+      "name": "Banjul",
+      "countryCode": "GM",
+      "country": "Gambia",
+      "polishName": "Bandżul",
+      "polishCountry": "Gambia"
+    },
+    {
+      "name": "Conakry",
+      "countryCode": "GN",
+      "country": "Guinea",
+      "polishName": "Conakry",
+      "polishCountry": "Gwinea"
+    },
+    {
+      "name": "Basse-Terre",
+      "countryCode": "GP",
+      "country": "Guadeloupe",
+      "polishName": "Basse-Terre",
+      "polishCountry": "Gwadelupa"
+    },
+    {
+      "name": "Ciudad de la Paz",
+      "countryCode": "GQ",
+      "country": "Equatorial Guinea",
+      "polishName": "Ciudad de la Paz",
+      "polishCountry": "Gwinea Równikowa"
+    },
+    {
+      "name": "Athens",
+      "countryCode": "GR",
+      "country": "Greece",
+      "polishName": "Ateny",
+      "polishCountry": "Grecja"
+    },
+    {
+      "name": "Grytviken",
+      "countryCode": "GS",
+      "country": "South Georgia and the South Sandwich Islands",
+      "polishName": "Grytviken",
+      "polishCountry": "Georgia Południowa i Sandwich Południowy"
+    },
+    {
+      "name": "Guatemala City",
+      "countryCode": "GT",
+      "country": "Guatemala",
+      "polishName": "Gwatemala",
+      "polishCountry": "Gwatemala"
+    },
+    {
+      "name": "Hagatna",
+      "countryCode": "GU",
+      "country": "Guam",
+      "polishName": "Hagatna",
+      "polishCountry": "Guam"
+    },
+    {
+      "name": "Bissau",
+      "countryCode": "GW",
+      "country": "Guinea-Bissau",
+      "polishName": "Bissau",
+      "polishCountry": "Gwinea Bissau"
+    },
+    {
+      "name": "Georgetown",
+      "countryCode": "GY",
+      "country": "Guyana",
+      "polishName": "Georgetown",
+      "polishCountry": "Gujana"
+    },
+    {
+      "name": "Hong Kong",
+      "countryCode": "HK",
+      "country": "Hong Kong",
+      "polishName": "Hong Kong",
+      "polishCountry": "SRA Hongkong (Chiny)"
+    },
+    {
+      "name": "Tegucigalpa",
+      "countryCode": "HN",
+      "country": "Honduras",
+      "polishName": "Tegucigalpa",
+      "polishCountry": "Honduras"
+    },
+    {
+      "name": "Zagreb",
+      "countryCode": "HR",
+      "country": "Croatia",
+      "polishName": "Zagrzeb",
+      "polishCountry": "Chorwacja"
+    },
+    {
+      "name": "Port-au-Prince",
+      "countryCode": "HT",
+      "country": "Haiti",
+      "polishName": "Port-au-Prince",
+      "polishCountry": "Haiti"
+    },
+    {
+      "name": "Budapest",
+      "countryCode": "HU",
+      "country": "Hungary",
+      "polishName": "Budapeszt",
+      "polishCountry": "Węgry"
+    },
+    {
+      "name": "Jakarta",
+      "countryCode": "ID",
+      "country": "Indonesia",
+      "polishName": "Dżakarta",
+      "polishCountry": "Indonezja"
+    },
+    {
+      "name": "Dublin",
+      "countryCode": "IE",
+      "country": "Ireland",
+      "polishName": "Dublin",
+      "polishCountry": "Irlandia"
+    },
+    {
+      "name": "Jerusalem",
+      "countryCode": "IL",
+      "country": "Israel",
+      "polishName": "Jerozolima",
+      "polishCountry": "Izrael"
+    },
+    {
+      "name": "Douglas",
+      "countryCode": "IM",
+      "country": "Isle of Man",
+      "polishName": "Douglas",
+      "polishCountry": "Wyspa Man"
+    },
+    {
+      "name": "New Delhi",
+      "countryCode": "IN",
+      "country": "India",
+      "polishName": "Nowe Delhi",
+      "polishCountry": "Indie"
+    },
+    {
+      "name": "Diego Garcia",
+      "countryCode": "IO",
+      "country": "British Indian Ocean Territory",
+      "polishName": "Diego Garcia",
+      "polishCountry": "Brytyjskie Terytorium Oceanu Indyjskiego"
+    },
+    {
+      "name": "Baghdad",
+      "countryCode": "IQ",
+      "country": "Iraq",
+      "polishName": "Bagdad",
+      "polishCountry": "Irak"
+    },
+    {
+      "name": "Tehran",
+      "countryCode": "IR",
+      "country": "Iran",
+      "polishName": "Teheran",
+      "polishCountry": "Iran"
+    },
+    {
+      "name": "Reykjavik",
+      "countryCode": "IS",
+      "country": "Iceland",
+      "polishName": "Reykjavik",
+      "polishCountry": "Islandia"
+    },
+    {
+      "name": "Rome",
+      "countryCode": "IT",
+      "country": "Italy",
+      "polishName": "Rzym",
+      "polishCountry": "Włochy"
+    },
+    {
+      "name": "Saint Helier",
+      "countryCode": "JE",
+      "country": "Jersey",
+      "polishName": "Saint Helier",
+      "polishCountry": "Jersey"
+    },
+    {
+      "name": "Kingston",
+      "countryCode": "JM",
+      "country": "Jamaica",
+      "polishName": "Kingston",
+      "polishCountry": "Jamajka"
+    },
+    {
+      "name": "Amman",
+      "countryCode": "JO",
+      "country": "Jordan",
+      "polishName": "Amman",
+      "polishCountry": "Jordania"
+    },
+    {
+      "name": "Tokyo",
+      "countryCode": "JP",
+      "country": "Japan",
+      "polishName": "Tokio",
+      "polishCountry": "Japonia"
+    },
+    {
+      "name": "Nairobi",
+      "countryCode": "KE",
+      "country": "Kenya",
+      "polishName": "Nairobi",
+      "polishCountry": "Kenia"
+    },
+    {
+      "name": "Bishkek",
+      "countryCode": "KG",
+      "country": "Kyrgyzstan",
+      "polishName": "Biszkek",
+      "polishCountry": "Kirgistan"
+    },
+    {
+      "name": "Phnom Penh",
+      "countryCode": "KH",
+      "country": "Cambodia",
+      "polishName": "Phnom Penh",
+      "polishCountry": "Kambodża"
+    },
+    {
+      "name": "Tarawa",
+      "countryCode": "KI",
+      "country": "Kiribati",
+      "polishName": "Tarawa",
+      "polishCountry": "Kiribati"
+    },
+    {
+      "name": "Moroni",
+      "countryCode": "KM",
+      "country": "Comoros",
+      "polishName": "Moroni",
+      "polishCountry": "Komory"
+    },
+    {
+      "name": "Basseterre",
+      "countryCode": "KN",
+      "country": "Saint Kitts and Nevis",
+      "polishName": "Basseterre",
+      "polishCountry": "Saint Kitts i Nevis"
+    },
+    {
+      "name": "Pyongyang",
+      "countryCode": "KP",
+      "country": "North Korea",
+      "polishName": "Pjongjang",
+      "polishCountry": "Korea Północna"
+    },
+    {
+      "name": "Seoul",
+      "countryCode": "KR",
+      "country": "South Korea",
+      "polishName": "Seoul",
+      "polishCountry": "Korea Południowa"
+    },
+    {
+      "name": "Pristina",
+      "countryCode": "XK",
+      "country": "Kosovo",
+      "polishName": "Prisztina",
+      "polishCountry": "Kosowo"
+    },
+    {
+      "name": "Kuwait City",
+      "countryCode": "KW",
+      "country": "Kuwait",
+      "polishName": "Kuwejt",
+      "polishCountry": "Kuwejt"
+    },
+    {
+      "name": "George Town",
+      "countryCode": "KY",
+      "country": "Cayman Islands",
+      "polishName": "George Town",
+      "polishCountry": "Kajmany"
+    },
+    {
+      "name": "Nur-Sultan",
+      "countryCode": "KZ",
+      "country": "Kazakhstan",
+      "polishName": "Nur-Sultan",
+      "polishCountry": "Kazachstan"
+    },
+    {
+      "name": "Vientiane",
+      "countryCode": "LA",
+      "country": "Laos",
+      "polishName": "Wientian",
+      "polishCountry": "Laos"
+    },
+    {
+      "name": "Beirut",
+      "countryCode": "LB",
+      "country": "Lebanon",
+      "polishName": "Bejrut",
+      "polishCountry": "Liban"
+    },
+    {
+      "name": "Castries",
+      "countryCode": "LC",
+      "country": "Saint Lucia",
+      "polishName": "Castries",
+      "polishCountry": "Saint Lucia"
+    },
+    {
+      "name": "Vaduz",
+      "countryCode": "LI",
+      "country": "Liechtenstein",
+      "polishName": "Vaduz",
+      "polishCountry": "Liechtenstein"
+    },
+    {
+      "name": "Colombo",
+      "countryCode": "LK",
+      "country": "Sri Lanka",
+      "polishName": "Kolombo",
+      "polishCountry": "Sri Lanka"
+    },
+    {
+      "name": "Monrovia",
+      "countryCode": "LR",
+      "country": "Liberia",
+      "polishName": "Monrovia",
+      "polishCountry": "Liberia"
+    },
+    {
+      "name": "Maseru",
+      "countryCode": "LS",
+      "country": "Lesotho",
+      "polishName": "Maseru",
+      "polishCountry": "Lesotho"
+    },
+    {
+      "name": "Vilnius",
+      "countryCode": "LT",
+      "country": "Lithuania",
+      "polishName": "Wilno",
+      "polishCountry": "Litwa"
+    },
+    {
+      "name": "Luxembourg",
+      "countryCode": "LU",
+      "country": "Luxembourg",
+      "polishName": "Luksemburg",
+      "polishCountry": "Luksemburg"
+    },
+    {
+      "name": "Riga",
+      "countryCode": "LV",
+      "country": "Latvia",
+      "polishName": "Ryga",
+      "polishCountry": "Łotwa"
+    },
+    {
+      "name": "Tripoli",
+      "countryCode": "LY",
+      "country": "Libya",
+      "polishName": "Trypolis",
+      "polishCountry": "Libia"
+    },
+    {
+      "name": "Rabat",
+      "countryCode": "MA",
+      "country": "Morocco",
+      "polishName": "Rabat",
+      "polishCountry": "Maroko"
+    },
+    {
+      "name": "Monaco",
+      "countryCode": "MC",
+      "country": "Monaco",
+      "polishName": "Monako",
+      "polishCountry": "Monako"
+    },
+    {
+      "name": "Chisinau",
+      "countryCode": "MD",
+      "country": "Moldova",
+      "polishName": "Kiszyniów",
+      "polishCountry": "Mołdawia"
+    },
+    {
+      "name": "Podgorica",
+      "countryCode": "ME",
+      "country": "Montenegro",
+      "polishName": "Podgorica",
+      "polishCountry": "Czarnogóra"
+    },
+    {
+      "name": "Marigot",
+      "countryCode": "MF",
+      "country": "Saint Martin",
+      "polishName": "Marigot",
+      "polishCountry": "Saint-Martin"
+    },
+    {
+      "name": "Antananarivo",
+      "countryCode": "MG",
+      "country": "Madagascar",
+      "polishName": "Antananarivo",
+      "polishCountry": "Madagaskar"
+    },
+    {
+      "name": "Majuro",
+      "countryCode": "MH",
+      "country": "Marshall Islands",
+      "polishName": "Majuro",
+      "polishCountry": "Wyspy Marshalla"
+    },
+    {
+      "name": "Skopje",
+      "countryCode": "MK",
+      "country": "North Macedonia",
+      "polishName": "Skopje",
+      "polishCountry": "Macedonia Północna"
+    },
+    {
+      "name": "Bamako",
+      "countryCode": "ML",
+      "country": "Mali",
+      "polishName": "Bamako",
+      "polishCountry": "Mali"
+    },
+    {
+      "name": "Nay Pyi Taw",
+      "countryCode": "MM",
+      "country": "Myanmar",
+      "polishName": "Nay Pyi Taw",
+      "polishCountry": "Mjanma (Birma)"
+    },
+    {
+      "name": "Ulaanbaatar",
+      "countryCode": "MN",
+      "country": "Mongolia",
+      "polishName": "Ułan Bator",
+      "polishCountry": "Mongolia"
+    },
+    {
+      "name": "Macao",
+      "countryCode": "MO",
+      "country": "Macao",
+      "polishName": "Makau",
+      "polishCountry": "SRA Makau (Chiny)"
+    },
+    {
+      "name": "Saipan",
+      "countryCode": "MP",
+      "country": "Northern Mariana Islands",
+      "polishName": "Saipan",
+      "polishCountry": "Mariany Północne"
+    },
+    {
+      "name": "Fort-de-France",
+      "countryCode": "MQ",
+      "country": "Martinique",
+      "polishName": "Fort-de-France",
+      "polishCountry": "Martynika"
+    },
+    {
+      "name": "Nouakchott",
+      "countryCode": "MR",
+      "country": "Mauritania",
+      "polishName": "Nawakszut",
+      "polishCountry": "Mauretania"
+    },
+    {
+      "name": "Plymouth",
+      "countryCode": "MS",
+      "country": "Montserrat",
+      "polishName": "Plymouth",
+      "polishCountry": "Montserrat"
+    },
+    {
+      "name": "Valletta",
+      "countryCode": "MT",
+      "country": "Malta",
+      "polishName": "Valletta",
+      "polishCountry": "Malta"
+    },
+    {
+      "name": "Port Louis",
+      "countryCode": "MU",
+      "country": "Mauritius",
+      "polishName": "Port Louis",
+      "polishCountry": "Mauritius"
+    },
+    {
+      "name": "Male",
+      "countryCode": "MV",
+      "country": "Maldives",
+      "polishName": "Male",
+      "polishCountry": "Malediwy"
+    },
+    {
+      "name": "Lilongwe",
+      "countryCode": "MW",
+      "country": "Malawi",
+      "polishName": "Lilongwe",
+      "polishCountry": "Malawi"
+    },
+    {
+      "name": "Mexico City",
+      "countryCode": "MX",
+      "country": "Mexico",
+      "polishName": "Meksyk",
+      "polishCountry": "Meksyk"
+    },
+    {
+      "name": "Kuala Lumpur",
+      "countryCode": "MY",
+      "country": "Malaysia",
+      "polishName": "Kuala Lumpur",
+      "polishCountry": "Malezja"
+    },
+    {
+      "name": "Maputo",
+      "countryCode": "MZ",
+      "country": "Mozambique",
+      "polishName": "Maputo",
+      "polishCountry": "Mozambik"
+    },
+    {
+      "name": "Windhoek",
+      "countryCode": "NA",
+      "country": "Namibia",
+      "polishName": "Windhoek",
+      "polishCountry": "Namibia"
+    },
+    {
+      "name": "Noumea",
+      "countryCode": "NC",
+      "country": "New Caledonia",
+      "polishName": "Noumea",
+      "polishCountry": "Nowa Kaledonia"
+    },
+    {
+      "name": "Niamey",
+      "countryCode": "NE",
+      "country": "Niger",
+      "polishName": "Niamey",
+      "polishCountry": "Niger"
+    },
+    {
+      "name": "Kingston",
+      "countryCode": "NF",
+      "country": "Norfolk Island",
+      "polishName": "Kingston",
+      "polishCountry": "Norfolk"
+    },
+    {
+      "name": "Abuja",
+      "countryCode": "NG",
+      "country": "Nigeria",
+      "polishName": "Abuja",
+      "polishCountry": "Nigeria"
+    },
+    {
+      "name": "Managua",
+      "countryCode": "NI",
+      "country": "Nicaragua",
+      "polishName": "Managua",
+      "polishCountry": "Nikaragua"
+    },
+    {
+      "name": "Amsterdam",
+      "countryCode": "NL",
+      "country": "The Netherlands",
+      "polishName": "Amsterdam",
+      "polishCountry": "Holandia"
+    },
+    {
+      "name": "Oslo",
+      "countryCode": "NO",
+      "country": "Norway",
+      "polishName": "Oslo",
+      "polishCountry": "Norwegia"
+    },
+    {
+      "name": "Kathmandu",
+      "countryCode": "NP",
+      "country": "Nepal",
+      "polishName": "Katmandu",
+      "polishCountry": "Nepal"
+    },
+    {
+      "name": "Yaren",
+      "countryCode": "NR",
+      "country": "Nauru",
+      "polishName": "Yaren",
+      "polishCountry": "Nauru"
+    },
+    {
+      "name": "Alofi",
+      "countryCode": "NU",
+      "country": "Niue",
+      "polishName": "Alofi",
+      "polishCountry": "Niue"
+    },
+    {
+      "name": "Wellington",
+      "countryCode": "NZ",
+      "country": "New Zealand",
+      "polishName": "Wellington",
+      "polishCountry": "Nowa Zelandia"
+    },
+    {
+      "name": "Muscat",
+      "countryCode": "OM",
+      "country": "Oman",
+      "polishName": "Maskat",
+      "polishCountry": "Oman"
+    },
+    {
+      "name": "Panama City",
+      "countryCode": "PA",
+      "country": "Panama",
+      "polishName": "Panama City",
+      "polishCountry": "Panama"
+    },
+    {
+      "name": "Lima",
+      "countryCode": "PE",
+      "country": "Peru",
+      "polishName": "Lima",
+      "polishCountry": "Peru"
+    },
+    {
+      "name": "Papeete",
+      "countryCode": "PF",
+      "country": "French Polynesia",
+      "polishName": "Papeete",
+      "polishCountry": "Polinezja Francuska"
+    },
+    {
+      "name": "Port Moresby",
+      "countryCode": "PG",
+      "country": "Papua New Guinea",
+      "polishName": "Port Moresby",
+      "polishCountry": "Papua-Nowa Gwinea"
+    },
+    {
+      "name": "Manila",
+      "countryCode": "PH",
+      "country": "Philippines",
+      "polishName": "Manila",
+      "polishCountry": "Filipiny"
+    },
+    {
+      "name": "Islamabad",
+      "countryCode": "PK",
+      "country": "Pakistan",
+      "polishName": "Islamabad",
+      "polishCountry": "Pakistan"
+    },
+    {
+      "name": "Warsaw",
+      "countryCode": "PL",
+      "country": "Poland",
+      "polishName": "Warszawa",
+      "polishCountry": "Polska"
+    },
+    {
+      "name": "Saint-Pierre",
+      "countryCode": "PM",
+      "country": "Saint Pierre and Miquelon",
+      "polishName": "Saint-Pierre",
+      "polishCountry": "Saint-Pierre i Miquelon"
+    },
+    {
+      "name": "Adamstown",
+      "countryCode": "PN",
+      "country": "Pitcairn",
+      "polishName": "Adamstown",
+      "polishCountry": "Pitcairn"
+    },
+    {
+      "name": "San Juan",
+      "countryCode": "PR",
+      "country": "Puerto Rico",
+      "polishName": "San Juan",
+      "polishCountry": "Portoryko"
+    },
+    {
+      "name": "East Jerusalem",
+      "countryCode": "PS",
+      "country": "Palestinian Territory",
+      "polishName": "East Jerusalem",
+      "polishCountry": "Terytoria Palestyńskie"
+    },
+    {
+      "name": "Lisbon",
+      "countryCode": "PT",
+      "country": "Portugal",
+      "polishName": "Lizbona",
+      "polishCountry": "Portugalia"
+    },
+    {
+      "name": "Melekeok",
+      "countryCode": "PW",
+      "country": "Palau",
+      "polishName": "Melekeok",
+      "polishCountry": "Palau"
+    },
+    {
+      "name": "Asuncion",
+      "countryCode": "PY",
+      "country": "Paraguay",
+      "polishName": "Asunción",
+      "polishCountry": "Paragwaj"
+    },
+    {
+      "name": "Doha",
+      "countryCode": "QA",
+      "country": "Qatar",
+      "polishName": "Doha",
+      "polishCountry": "Katar"
+    },
+    {
+      "name": "Saint-Denis",
+      "countryCode": "RE",
+      "country": "Reunion",
+      "polishName": "Saint-Denis",
+      "polishCountry": "Reunion"
+    },
+    {
+      "name": "Bucharest",
+      "countryCode": "RO",
+      "country": "Romania",
+      "polishName": "Bukareszt",
+      "polishCountry": "Rumunia"
+    },
+    {
+      "name": "Belgrade",
+      "countryCode": "RS",
+      "country": "Serbia",
+      "polishName": "Belgrad",
+      "polishCountry": "Serbia"
+    },
+    {
+      "name": "Moscow",
+      "countryCode": "RU",
+      "country": "Russia",
+      "polishName": "Moskwa",
+      "polishCountry": "Rosja"
+    },
+    {
+      "name": "Kigali",
+      "countryCode": "RW",
+      "country": "Rwanda",
+      "polishName": "Kigali",
+      "polishCountry": "Rwanda"
+    },
+    {
+      "name": "Riyadh",
+      "countryCode": "SA",
+      "country": "Saudi Arabia",
+      "polishName": "Rijad",
+      "polishCountry": "Arabia Saudyjska"
+    },
+    {
+      "name": "Honiara",
+      "countryCode": "SB",
+      "country": "Solomon Islands",
+      "polishName": "Honiara",
+      "polishCountry": "Wyspy Salomona"
+    },
+    {
+      "name": "Victoria",
+      "countryCode": "SC",
+      "country": "Seychelles",
+      "polishName": "Victoria",
+      "polishCountry": "Seszele"
+    },
+    {
+      "name": "Khartoum",
+      "countryCode": "SD",
+      "country": "Sudan",
+      "polishName": "Chartum",
+      "polishCountry": "Sudan"
+    },
+    {
+      "name": "Juba",
+      "countryCode": "SS",
+      "country": "South Sudan",
+      "polishName": "Juba",
+      "polishCountry": "Sudan Południowy"
+    },
+    {
+      "name": "Stockholm",
+      "countryCode": "SE",
+      "country": "Sweden",
+      "polishName": "Sztokholm",
+      "polishCountry": "Szwecja"
+    },
+    {
+      "name": "Singapore",
+      "countryCode": "SG",
+      "country": "Singapore",
+      "polishName": "Singapur",
+      "polishCountry": "Singapur"
+    },
+    {
+      "name": "Jamestown",
+      "countryCode": "SH",
+      "country": "Saint Helena",
+      "polishName": "Jamestown",
+      "polishCountry": "Wyspa Świętej Heleny"
+    },
+    {
+      "name": "Ljubljana",
+      "countryCode": "SI",
+      "country": "Slovenia",
+      "polishName": "Ljubljana",
+      "polishCountry": "Słowenia"
+    },
+    {
+      "name": "Longyearbyen",
+      "countryCode": "SJ",
+      "country": "Svalbard and Jan Mayen",
+      "polishName": "Longyearbyen",
+      "polishCountry": "Svalbard i Jan Mayen"
+    },
+    {
+      "name": "Bratislava",
+      "countryCode": "SK",
+      "country": "Slovakia",
+      "polishName": "Bratislava",
+      "polishCountry": "Słowacja"
+    },
+    {
+      "name": "Freetown",
+      "countryCode": "SL",
+      "country": "Sierra Leone",
+      "polishName": "Freetown",
+      "polishCountry": "Sierra Leone"
+    },
+    {
+      "name": "San Marino",
+      "countryCode": "SM",
+      "country": "San Marino",
+      "polishName": "San Marino",
+      "polishCountry": "San Marino"
+    },
+    {
+      "name": "Dakar",
+      "countryCode": "SN",
+      "country": "Senegal",
+      "polishName": "Dakar",
+      "polishCountry": "Senegal"
+    },
+    {
+      "name": "Mogadishu",
+      "countryCode": "SO",
+      "country": "Somalia",
+      "polishName": "Mogadishu",
+      "polishCountry": "Somalia"
+    },
+    {
+      "name": "Paramaribo",
+      "countryCode": "SR",
+      "country": "Suriname",
+      "polishName": "Paramaribo",
+      "polishCountry": "Surinam"
+    },
+    {
+      "name": "Sao Tome",
+      "countryCode": "ST",
+      "country": "Sao Tome and Principe",
+      "polishName": "Sao Tome",
+      "polishCountry": "Wyspy Świętego Tomasza i Książęca"
+    },
+    {
+      "name": "San Salvador",
+      "countryCode": "SV",
+      "country": "El Salvador",
+      "polishName": "San Salvador",
+      "polishCountry": "Salwador"
+    },
+    {
+      "name": "Philipsburg",
+      "countryCode": "SX",
+      "country": "Sint Maarten",
+      "polishName": "Philipsburg",
+      "polishCountry": "Sint Maarten"
+    },
+    {
+      "name": "Damascus",
+      "countryCode": "SY",
+      "country": "Syria",
+      "polishName": "Damaszek",
+      "polishCountry": "Syria"
+    },
+    {
+      "name": "Mbabane",
+      "countryCode": "SZ",
+      "country": "Eswatini",
+      "polishName": "Mbabane",
+      "polishCountry": "Eswatini"
+    },
+    {
+      "name": "Cockburn Town",
+      "countryCode": "TC",
+      "country": "Turks and Caicos Islands",
+      "polishName": "Cockburn Town",
+      "polishCountry": "Turks i Caicos"
+    },
+    {
+      "name": "N'Djamena",
+      "countryCode": "TD",
+      "country": "Chad",
+      "polishName": "Ndżamena",
+      "polishCountry": "Czad"
+    },
+    {
+      "name": "Port-aux-Francais",
+      "countryCode": "TF",
+      "country": "French Southern Territories",
+      "polishName": "Port-aux-Francais",
+      "polishCountry": "Francuskie Terytoria Południowe i Antarktyczne"
+    },
+    {
+      "name": "Lome",
+      "countryCode": "TG",
+      "country": "Togo",
+      "polishName": "Lome",
+      "polishCountry": "Togo"
+    },
+    {
+      "name": "Bangkok",
+      "countryCode": "TH",
+      "country": "Thailand",
+      "polishName": "Bangkok",
+      "polishCountry": "Tajlandia"
+    },
+    {
+      "name": "Dushanbe",
+      "countryCode": "TJ",
+      "country": "Tajikistan",
+      "polishName": "Duszanbe",
+      "polishCountry": "Tadżykistan"
+    },
+    {
+      "name": "Dili",
+      "countryCode": "TL",
+      "country": "Timor Leste",
+      "polishName": "Dili",
+      "polishCountry": "Timor Wschodni"
+    },
+    {
+      "name": "Ashgabat",
+      "countryCode": "TM",
+      "country": "Turkmenistan",
+      "polishName": "Aszchabad",
+      "polishCountry": "Turkmenistan"
+    },
+    {
+      "name": "Tunis",
+      "countryCode": "TN",
+      "country": "Tunisia",
+      "polishName": "Tunis",
+      "polishCountry": "Tunezja"
+    },
+    {
+      "name": "Nuku'alofa",
+      "countryCode": "TO",
+      "country": "Tonga",
+      "polishName": "Nuku'alofa",
+      "polishCountry": "Tonga"
+    },
+    {
+      "name": "Ankara",
+      "countryCode": "TR",
+      "country": "Turkey",
+      "polishName": "Ankara",
+      "polishCountry": "Turcja"
+    },
+    {
+      "name": "Port of Spain",
+      "countryCode": "TT",
+      "country": "Trinidad and Tobago",
+      "polishName": "Port of Spain",
+      "polishCountry": "Trynidad i Tobago"
+    },
+    {
+      "name": "Funafuti",
+      "countryCode": "TV",
+      "country": "Tuvalu",
+      "polishName": "Funafuti",
+      "polishCountry": "Tuvalu"
+    },
+    {
+      "name": "Taipei",
+      "countryCode": "TW",
+      "country": "Taiwan",
+      "polishName": "Tajpej",
+      "polishCountry": "Tajwan"
+    },
+    {
+      "name": "Dodoma",
+      "countryCode": "TZ",
+      "country": "Tanzania",
+      "polishName": "Dodoma",
+      "polishCountry": "Tanzania"
+    },
+    {
+      "name": "Kyiv",
+      "countryCode": "UA",
+      "country": "Ukraine",
+      "polishName": "Kijów",
+      "polishCountry": "Ukraina"
+    },
+    {
+      "name": "Kampala",
+      "countryCode": "UG",
+      "country": "Uganda",
+      "polishName": "Kampala",
+      "polishCountry": "Uganda"
+    },
+    {
+      "name": "Washington",
+      "countryCode": "US",
+      "country": "United States",
+      "polishName": "Waszyngton",
+      "polishCountry": "Stany Zjednoczone"
+    },
+    {
+      "name": "Montevideo",
+      "countryCode": "UY",
+      "country": "Uruguay",
+      "polishName": "Montevideo",
+      "polishCountry": "Urugwaj"
+    },
+    {
+      "name": "Tashkent",
+      "countryCode": "UZ",
+      "country": "Uzbekistan",
+      "polishName": "Taszkent",
+      "polishCountry": "Uzbekistan"
+    },
+    {
+      "name": "Vatican City",
+      "countryCode": "VA",
+      "country": "Vatican",
+      "polishName": "Watykan",
+      "polishCountry": "Watykan"
+    },
+    {
+      "name": "Kingstown",
+      "countryCode": "VC",
+      "country": "Saint Vincent and the Grenadines",
+      "polishName": "Kingstown",
+      "polishCountry": "Saint Vincent i Grenadyny"
+    },
+    {
+      "name": "Caracas",
+      "countryCode": "VE",
+      "country": "Venezuela",
+      "polishName": "Caracas",
+      "polishCountry": "Wenezuela"
+    },
+    {
+      "name": "Road Town",
+      "countryCode": "VG",
+      "country": "British Virgin Islands",
+      "polishName": "Road Town",
+      "polishCountry": "Brytyjskie Wyspy Dziewicze"
+    },
+    {
+      "name": "Charlotte Amalie",
+      "countryCode": "VI",
+      "country": "U.S. Virgin Islands",
+      "polishName": "Charlotte Amalie",
+      "polishCountry": "Wyspy Dziewicze Stanów Zjednoczonych"
+    },
+    {
+      "name": "Hanoi",
+      "countryCode": "VN",
+      "country": "Vietnam",
+      "polishName": "Hanoi",
+      "polishCountry": "Wietnam"
+    },
+    {
+      "name": "Port Vila",
+      "countryCode": "VU",
+      "country": "Vanuatu",
+      "polishName": "Port Vila",
+      "polishCountry": "Vanuatu"
+    },
+    {
+      "name": "Mata Utu",
+      "countryCode": "WF",
+      "country": "Wallis and Futuna",
+      "polishName": "Mata Utu",
+      "polishCountry": "Wallis i Futuna"
+    },
+    {
+      "name": "Apia",
+      "countryCode": "WS",
+      "country": "Samoa",
+      "polishName": "Apia",
+      "polishCountry": "Samoa"
+    },
+    {
+      "name": "Sanaa",
+      "countryCode": "YE",
+      "country": "Yemen",
+      "polishName": "Sana",
+      "polishCountry": "Jemen"
+    },
+    {
+      "name": "Mamoudzou",
+      "countryCode": "YT",
+      "country": "Mayotte",
+      "polishName": "Mamoudzou",
+      "polishCountry": "Majotta"
+    },
+    {
+      "name": "Pretoria",
+      "countryCode": "ZA",
+      "country": "South Africa",
+      "polishName": "Pretoria",
+      "polishCountry": "Republika Południowej Afryki"
+    },
+    {
+      "name": "Lusaka",
+      "countryCode": "ZM",
+      "country": "Zambia",
+      "polishName": "Lusaka",
+      "polishCountry": "Zambia"
+    },
+    {
+      "name": "Harare",
+      "countryCode": "ZW",
+      "country": "Zimbabwe",
+      "polishName": "Harare",
+      "polishCountry": "Zimbabwe"
+    }
+  ]
+}

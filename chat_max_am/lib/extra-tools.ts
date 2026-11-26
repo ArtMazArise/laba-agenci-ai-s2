@@ -1,3 +1,4 @@
+import { findCity } from "./geocoding";
 import { jsonSchema, tool } from "ai";
 
 type Dependencies = { fetcher?: typeof fetch; now?: () => Date; signal?: AbortSignal; onNetwork?: (service: string) => void; writeId?: string };
@@ -195,19 +196,6 @@ export async function firmaNIP_MF(input: { nip: string; date: string }, deps: De
   } catch { return fail("API Ministerstwa Finansów nie odpowiada lub przekroczono czas oczekiwania. Spróbuj później.", deps); }
 }
 
-export async function findCity(city: string, deps: Dependencies) {
-  if (typeof city !== "string" || city.trim().length < 2 || city.length > 100) throw Error("Podaj nazwę miasta (2–100 znaków), ewentualnie z krajem lub regionem.");
-  const url = new URL("https://geocoding-api.open-meteo.com/v1/search");
-  url.search = new URLSearchParams({name:city.trim(),count:"1",language:"pl",format:"json"}).toString();
-  const response = await getJson(url.href,"open-meteo",deps);
-  if (!response.ok) throw Error("Wyszukiwanie miejscowości jest chwilowo niedostępne.");
-  const results = record(response.data).results;
-  const place = record(Array.isArray(results) ? results[0] : undefined);
-  if (!Object.keys(place).length) throw Error("Nie znaleziono miasta. Doprecyzuj nazwę, kraj lub region.");
-  if (typeof place.name !== "string" || !Number.isFinite(place.latitude) || !Number.isFinite(place.longitude) || Math.abs(Number(place.latitude)) > 90 || Math.abs(Number(place.longitude)) > 180 || typeof place.timezone !== "string") throw Error("Geokodowanie zwróciło nieprawidłowe dane miejscowości.");
-  try { new Intl.DateTimeFormat("pl-PL",{timeZone:place.timezone}); } catch { throw Error("Geokodowanie zwróciło nieznaną strefę czasową."); }
-  return {name:place.name,country:typeof place.country === "string" ? place.country : "",countryCode:typeof place.country_code === "string" && /^[A-Z]{2}$/.test(place.country_code) ? place.country_code : undefined,latitude:Number(place.latitude),longitude:Number(place.longitude),timezone:place.timezone};
-}
 const timestamp = (value: unknown): value is string => typeof value === "string" && /T\d{2}:\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(Date.parse(value));
 const numeric = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
 export async function swiatloSunriseSunset(input: {city: string; date: string}, deps: Dependencies = {}) {

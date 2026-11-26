@@ -8,7 +8,9 @@ async function setup() {
   const context = vm.createContext({ AbortSignal, URL, URLSearchParams });
   const module = new vm.SourceTextModule(ts.transpileModule(await readFile(new URL('../lib/extra-tools.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText, { context });
   const ai = new vm.SyntheticModule(['tool','jsonSchema'], function(){ this.setExport('tool',tool);this.setExport('jsonSchema',jsonSchema); },{context});
-  await module.link((name)=> { assert.equal(name,'ai');return ai; });await module.evaluate();return module.namespace;
+  const geocoding = new vm.SourceTextModule(ts.transpileModule(await readFile(new URL('../lib/geocoding.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText, { context });
+  await geocoding.link(() => { throw Error('Unexpected geocoding import'); });
+  await module.link((name)=> { if(name === './geocoding') return geocoding; assert.equal(name,'ai');return ai; });await module.evaluate();return module.namespace;
 }
 const now = () => new Date('2032-01-01T12:00:00Z');
 const json = (data, status=200) => ({ ok: status===200,status,json:async()=>data });

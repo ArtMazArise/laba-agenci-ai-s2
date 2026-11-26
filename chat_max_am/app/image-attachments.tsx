@@ -74,8 +74,10 @@ export default function ImageAttachments({ attachments, disabled }: { attachment
   const input = useRef<HTMLInputElement>(null);
   return <div className="image-attachments">
     <input ref={input} className="sr-only" type="file" accept="image/png,image/jpeg,image/webp" multiple disabled={disabled || attachments.reading} aria-label="Wybierz zdjęcia z dysku" onChange={(event) => { void attachments.addFiles(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
-    <button type="button" className="copy-button" title="Dodaj JPG, PNG lub WebP do 4 MB albo wklej Ctrl+V; duże zdjęcia są optymalizowane" disabled={disabled || attachments.reading} onClick={() => input.current?.click()}>{attachments.reading ? "Wczytuję zdjęcie…" : "Dodaj zdjęcie"}</button>
+    <button type="button" className="copy-button image-upload-button" title="Dodaj JPG, PNG lub WebP do 4 MB albo wklej Ctrl+V; duże zdjęcia są optymalizowane" disabled={disabled || attachments.reading} onClick={() => input.current?.click()}>{attachments.reading ? "Wczytuję zdjęcie…" : "Dodaj zdjęcie"}</button>
+    {(attachments.files.length > 0 || attachments.error) && <div className="image-attachment-details">
     {attachments.files.map((file, index) => <div className="image-preview" key={`${index}-${file.filename}`}><img src={file.url} alt={`Podgląd: ${file.filename}`} /><button type="button" className="copy-button" aria-label={`Usuń ${file.filename}`} disabled={disabled} onClick={() => attachments.remove(index)}>×</button></div>)}
     {attachments.error && <span role="alert">{attachments.error}</span>}
+    </div>}
   </div>;
 }

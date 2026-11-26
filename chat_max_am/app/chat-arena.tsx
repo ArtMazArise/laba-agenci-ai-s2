@@ -222,8 +222,7 @@ function AnalyzedImage({ url, index }: { url: string; index: number }) {
   </figure>;
 }
 
-function AnalysisWorkspace({ active, enabled, modelNames, setActive, onBusyChange, location, modeButtons }: {
-  modeButtons: ReactNode;
+function AnalysisWorkspace({ active, enabled, modelNames, setActive, onBusyChange, location }: {
   active: EnabledProviders;
   enabled: EnabledProviders;
   modelNames: ModelNames;
@@ -271,7 +270,6 @@ function AnalysisWorkspace({ active, enabled, modelNames, setActive, onBusyChang
         <label><input type="checkbox" checked={active.google} disabled={!enabled.google} onChange={(event) => setActive((previous) => ({ ...previous, google: event.target.checked }))} /> Gemini</label>
       </fieldset>
       <div className="analysis-action-bar">
-        {modeButtons}
       <button type="submit" disabled={busy || !activeCount || attachments.reading || (!clientMessage.trim() && !attachments.files.length)}>{busy ? "Analizowanie…" : attachments.files.length ? "Analizuj zdjęcie" : "Analizuj wiadomość"}</button>
     <div className="analysis-copy-controls">
       <CopyButton text={formatCombinedConversation(openrouter.messages, google.messages, false, { openrouter: openrouter.responseTimes, google: google.responseTimes })} html={formatCombinedConversation(openrouter.messages, google.messages, false, { openrouter: openrouter.responseTimes, google: google.responseTimes }, true)} label="Kopiuj całość" />
@@ -483,7 +481,7 @@ function ChatPanel({ chat, title, modelName, mode, dueling, canDuel, onStartDuel
       {chat.isBusy && <p className="chat-feedback" role="status">{chat.status === "submitted" ? "MAX myśli…" : "Agent pisze…"}</p>}
       {chat.error && <div className="chat-feedback chat-error chat-retry" role="alert"><span>{chat.error.message.startsWith("MAX:") ? chat.error.message : "Nie udało się połączyć z MAX-em. Sprawdź połączenie i spróbuj ponownie."}</span><button type="button" className="copy-button" disabled={chat.isBusy || dueling || generating || !chat.messages.some((message) => message.role === "user")} onClick={() => { if (!dueling) void chat.retryLastRequest(); }}>Ponów</button></div>}
     </div>
-    <form onSubmit={handleSubmit}>
+    <form className="panel-composer" onSubmit={handleSubmit}>
       <label className="sr-only" htmlFor={`draft-${chat.id}`}>Wiadomość do {title}</label>
       <textarea rows={2} onKeyDown={submitOnEnter} id={`draft-${chat.id}`} placeholder="Napisz do tego MAX-a…" value={draft} onChange={(event) => setDraft(event.target.value)} onPaste={(event) => { if (!attachments.paste(event)) pasteMessage(event, setDraft); }} disabled={chat.isBusy || dueling || generating} autoComplete="off" />
       <div className="chat-actions">
@@ -812,7 +810,7 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
     <button type="button" className="chat-mode-button" aria-pressed={mode === "chat"} disabled={busy || dueling || sendingShared || analysisBusy} onClick={() => setMode("chat")}>Zwykły czat</button>
     <button type="button" className="chat-mode-button" aria-pressed={mode === "analysis"} disabled={busy || dueling || sendingShared || analysisBusy} onClick={() => setMode("analysis")}>Analiza wiadomości</button>
     <button type="button" className="chat-mode-button" aria-pressed={mode === "generator"} disabled={busy || dueling || sendingShared || analysisBusy} onClick={() => setMode("generator")}>Generator</button>
-    <button type="button" className="chat-mode-button" aria-pressed={mode === "dashboard"} disabled={busy || dueling || sendingShared || analysisBusy} onClick={() => setMode("dashboard")}>Dashboard</button>
+    <button type="button" className="chat-mode-button" aria-pressed={mode === "dashboard"} disabled={busy || dueling || sendingShared || analysisBusy} onClick={() => setMode("dashboard")}>Asystent podróży</button>
   </div>;
 
   return <>
@@ -827,14 +825,15 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
         <p className="subtitle"><span className="theme-intro theme-intro-skeleton">Komnata kości.</span><span className="theme-intro theme-intro-halloween">Dyniowy zakątek.</span><span className="theme-intro theme-intro-gothic">Gotycki salon.</span>{" "}Wybierz jednego MAX-a lub zaproś obu do pojedynku.</p>
       </header>
       <div className="chat-height-controls top-chat-controls">
+        {modeButtons}
         {mode === "chat" && activeCount > 0 && <>
 
-          <div className="chat-resizer" role="slider" tabIndex={0} aria-label="Wysokość czatów" aria-orientation="vertical" aria-valuemin={360} aria-valuemax={1400} aria-valuenow={chatHeight} aria-valuetext={`${chatHeight} pikseli`} onPointerDown={beginResize} onPointerMove={resizeChats} onPointerUp={endResize} onPointerCancel={endResize} onLostPointerCapture={() => { resizeStart.current = null; }} onKeyDown={(event) => {
+          <div className="chat-resizer" role="slider" tabIndex={0} title="Przeciągnij, aby zmienić wysokość czatów" aria-label="Wysokość czatów" aria-orientation="vertical" aria-valuemin={360} aria-valuemax={1400} aria-valuenow={chatHeight} aria-valuetext={`${chatHeight} pikseli`} onPointerDown={beginResize} onPointerMove={resizeChats} onPointerUp={endResize} onPointerCancel={endResize} onLostPointerCapture={() => { resizeStart.current = null; }} onKeyDown={(event) => {
         if (["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
           event.preventDefault();
           setChatHeight((height) => event.key === "Home" ? 360 : event.key === "End" ? 1400 : Math.min(1400, Math.max(360, height + (event.key === "ArrowUp" ? 200 : -200))));
         }
-      }}><span /><span className="resize-caption">Przeciągnij, aby zmienić wysokość {activeCount === 2 ? "obu czatów" : "czatu"}</span></div>
+      }}><span /><span className="resize-caption">Przeciągnij</span></div>
         </>}
         <div className="chat-size-settings">
         <div className="local-step-limit">
@@ -880,7 +879,7 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
           <button type="submit" className="secondary-button" disabled={sharedDisabled || analysisBusy || !customWeatherCity.trim()}>Sprawdź pogodę</button>
         </form>
       </div>}
-      <div hidden={mode !== "dashboard"}><DashboardWorkspace enabled={enabled} onBusyChange={setAnalysisBusy} /><div className="mode-toolbar">{modeButtons}</div></div>
+      <div hidden={mode !== "dashboard"}><DashboardWorkspace enabled={enabled} onBusyChange={setAnalysisBusy} /></div>
       <section hidden={mode !== "generator"} className="generator-workspace" aria-labelledby="generator-title">
         <h2 id="generator-title">Generator grafiki</h2>
         <p className="message-metadata">Styl marki MAX · stosowany automatycznie</p>
@@ -910,7 +909,6 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
             <CopyButton text={formatConversation(generatedPictures, "Generator")} html={formatConversation(generatedPictures, "Generator", false, {}, true)} label="Kopiuj całość" />
             <button type="button" className="copy-button" disabled={generatingImage} onClick={() => setGeneratedPictures([])}>Wyczyść</button>
           </>}</div>
-          {modeButtons}
         </div>
         <div className="generator-results" role="log" aria-label="Wygenerowane grafiki" aria-busy={generatingImage}>
           {generatedPictures.map((picture) => <GeneratorPicture key={picture.id} picture={picture} onRemove={() => setGeneratedPictures((previous) => previous.filter((item) => item.id !== picture.id))} onDescription={(provider, reply) => {
@@ -921,7 +919,7 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
         </div>
       </section>
       <div hidden={mode !== "analysis"}>
-        <AnalysisWorkspace active={active} enabled={enabled} modelNames={modelNames} setActive={setActive} onBusyChange={setAnalysisBusy} location={location} modeButtons={modeButtons} />
+        <AnalysisWorkspace active={active} enabled={enabled} modelNames={modelNames} setActive={setActive} onBusyChange={setAnalysisBusy} location={location} />
       </div>
       <div hidden={mode !== "chat"}>
       <div className="arena-controls">
@@ -952,7 +950,6 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
       <div className="duel-controls">
         <p className="duel-status" role="status">{batchQuestion ? `Ukończono ${Math.floor(turns / 2)} rund. Czy chcesz kontynuować przez kolejne ${roundsPerBatch} rund?` : dueling ? `${paused ? busy ? "Pauza po bieżącej odpowiedzi" : "Pojedynek wstrzymany" : "Pojedynek trwa"} · ukończone rundy: ${Math.floor(turns / 2)} · wypowiedzi: ${turns}` : activeCount === 0 ? "Włącz przynajmniej jeden czat powyżej." : activeCount === 1 ? "Tryb jednego czatu. Zaznacz drugi model, aby uruchomić pojedynek." : turns ? `Pojedynek zakończony · rundy: ${Math.floor(turns / 2)} · wypowiedzi: ${turns}` : `Wpisz temat i kliknij Pojedynek! Automatyczna pauza co ${roundsPerBatch} rund.`}</p>
         <div className="duel-toolbar">
-          {modeButtons}
           <div className="duel-buttons">
             <button className="secondary-button" onClick={togglePause} disabled={!dueling}>{batchQuestion ? `Tak, kolejne ${roundsPerBatch} rund` : paused ? "Kontynuuj" : "Pauza"}</button>
             <button className="stop-button" onClick={stopDuel} disabled={!dueling && !busy}>{batchQuestion ? "Nie, zakończ" : "Stop"}</button>

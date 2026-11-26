@@ -25,7 +25,7 @@ async function setup({failed='',allowed=true,modelFinish='stop',enabled=true}={}
  const synthetic=(values)=>new vm.SyntheticModule(Object.keys(values),function(){for(const[k,v]of Object.entries(values))this.setExport(k,v);},{context});
  const modules={ai:synthetic({tool,jsonSchema,Output,generateText:async options=>{models.push(options);return{finishReason:modelFinish,text:'Polecam Lizbonę na podstawie danych kart.',output:{recommendation:'Lizbona',explanation:'Na podstawie danych kart.'}};}}),'@/lib/auth':synthetic({requireSession:async()=>allowed?null:new Response('Brak sesji',{status:401})}),'@/lib/settings':synthetic({getSetting:key=>/MODEL/.test(key)?'test-model':/ENABLED/.test(key)&&!enabled?'false':undefined}),'@/lib/response-model':synthetic({captureModelFetch:f=>f}),'@openrouter/ai-sdk-provider':synthetic({createOpenRouter:()=>()=>({})}),'@ai-sdk/google':synthetic({createGoogleGenerativeAI:()=>()=>({})})};
  modules['./public-tools']=await loadPublicToolsModule(context);
- for(const[name,file]of [['./extra-tools','../lib/extra-tools.ts'],['./dashboard-types','../lib/dashboard-types.ts'],['@/lib/dashboard','../lib/dashboard.ts'],['budget','../lib/agent-budget.ts'],['route','../app/api/dashboard/route.ts']]){
+ for(const[name,file]of [['./geocoding', '../lib/geocoding.ts'], ['./extra-tools','../lib/extra-tools.ts'],['./dashboard-types','../lib/dashboard-types.ts'],['@/lib/dashboard','../lib/dashboard.ts'],['budget','../lib/agent-budget.ts'],['route','../app/api/dashboard/route.ts']]){
   const m=new vm.SourceTextModule(compile(await readFile(new URL(file,import.meta.url),'utf8')),{context});await m.link(id=>{assert.ok(modules[id],id);return modules[id];});modules[name]=m;
  }
  await modules.route.evaluate();await modules.budget.evaluate();
@@ -77,4 +77,22 @@ test('dashboard: brak aktywnego AI nie blokuje kart źródeł',async()=>{
  const app=await setup({enabled:false});const out=await app.post({cities:['Lizbona'],date:app.date});
  assert.equal(out.events.filter(e=>e.type==='card'&&e.card.status==='ok').length,5);
  assert.equal(app.models.length,0);assert.ok(out.events.some(e=>e.type==='summary-error'));
+});
+test('święta korzystają ze wspólnego geokodowania; karta nie ujawnia błędu bundlera',async()=>{
+ const app=await setup();
+ const card=await app.data.dashboardCard('holidays','Bartoszyce, Polska',app.date,new AbortController().signal,async url=>{
+  if(String(url).includes('geocoding')) return Response.json({results:[{name:'Bartoszyce',country:'Polska',country_code:'PL',latitude:54.25,longitude:20.8,timezone:'Europe/Warsaw'}]});
+  assert.match(String(url),/Holidays\/PL\//);
+  return Response.json([]);
+ });
+ assert.equal(card.status,'ok');assert.match(card.text,/Polska \(PL\)/);assert.match(card.text,/brak święta publicznego/);
+ const failure=await app.data.dashboardCard('holidays','Bartoszyce',app.date,new AbortController().signal,async()=>{throw TypeError('__TURBOPACK__ findCity is not a function');});
+ assert.equal(failure.status,'error');assert.doesNotMatch(failure.text,/TURBOPACK|is not a function/);
+});
+test('jedno miasto: proste podsumowanie bez Polecam i bez powtarzanego Brak źródeł',async()=>{
+ const app=await setup({failed:'air-quality'});const out=await app.post({cities:['Lizbona'],date:app.date});
+ const summary=out.events.find(e=>e.type==='summary');
+ assert.equal(summary.text,'Na podstawie danych kart.');
+ assert.match(out.events.find(e=>e.type==='missing').text,/Nie udało się pobrać:/);
+ assert.doesNotMatch(summary.text,/Polecam|Brak źródeł/);
 });
