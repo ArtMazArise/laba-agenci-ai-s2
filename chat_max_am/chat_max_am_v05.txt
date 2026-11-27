@@ -1,0 +1,2 @@
+v05.00
+Rozpoczęcie serii v05 (trwała pamięć w Supabase). Zmiana numeru wersji, bez zmian funkcjonalnych aplikacji.

@@ -111,3 +111,6 @@ Scenariusz budżetu podróży wymusza osobne wykonania kursWalutyNBP, kalkulator
 
 v04.39
 Dodano request sześciokrokowego planu podróży: Wikipedia, kurs EUR NBP, kalkulator, zapis notatki, odczyt notatek i odpowiedź końcowa. Serwer pilnuje pięciu kolejnych wywołań, także osobno zapisu i odczytu; respektuje niższy limit oraz błędy bez pozornego ukończenia.
+
+v04.39 — dokumentacja
+Przywrócono README.md z commitu 797d952; od 65b208b plik zawierał omyłkowo CSS. Zachowano dopisany wtedy akapit o widoku analizy. Treść README opisuje stan v02; bieżąca dokumentacja techniczna jest w config/README.md.
