@@ -17,6 +17,8 @@ const object = (value: unknown): Record<string, unknown> => value !== null && ty
 const finite = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const instant = (deps: Dependencies) => (deps.now?.() ?? new Date());
 const failed = (message: string, deps: Dependencies) => ({ ok: false as const, message, fetchedAt: instant(deps).toISOString() });
+// Brak danych od użytkownika: model ma dopytać, zadanie nie jest awarią źródła.
+const needsInput = (message: string, deps: Dependencies) => ({ ...failed(message, deps), recoverable: true as const });
 function validDate(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 }
@@ -125,9 +127,9 @@ export async function porownajKursWalutyNBP(input: CurrencyInput, deps: Dependen
 export async function pogodaOpenMeteo(input: WeatherInput, deps: Dependencies = {}) {
   const city = input.city.trim();
   const browserLocation = parseWeatherLocation(deps.location);
-  if (!city && !browserLocation) return failed("Aby sprawdzić pogodę, kliknij „Moja lokalizacja” nad czatem i zezwól przeglądarce na jej udostępnienie albo wpisz miejscowość w wiadomości. Nie zakładaj miasta użytkownika.", deps);
+  if (!city && !browserLocation) return needsInput("Aby sprawdzić pogodę, kliknij „Moja lokalizacja” nad czatem i zezwól przeglądarce na jej udostępnienie albo wpisz miejscowość w wiadomości. Nie zakładaj miasta użytkownika.", deps);
   if (city.length > 100 || !Number.isInteger(input.startOffsetDays) || !Number.isInteger(input.days) || input.startOffsetDays < 0 || input.days < 1 || input.startOffsetDays + input.days > 16) {
-    return failed("Open-Meteo obsługuje tutaj prognozę od dziś do 15 dni naprzód, łącznie maksymalnie 16 dni. Doprecyzuj lokalizację i zakres.", deps);
+    return needsInput("Open-Meteo obsługuje tutaj prognozę od dziś do 15 dni naprzód, łącznie maksymalnie 16 dni. Doprecyzuj lokalizację i zakres.", deps);
   }
   try {
     let location: Record<string, unknown> = { name: "Twoja lokalizacja", ...browserLocation };

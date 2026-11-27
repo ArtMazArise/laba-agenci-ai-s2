@@ -1,6 +1,12 @@
 export type BudgetIssue = { code: "TOOL_LIMIT" | "TOOL_ERROR" | "TOOL_TIMEOUT" | "TASK_TIMEOUT"; message: string };
-export function createAgentBudget(requestSignal: AbortSignal, options: { totalMs?: number; toolMs?: number; maxTools?: number; onUpdate?: () => void } = {}) {
-  const totalMs = options.totalMs ?? 60_000, toolMs = options.toolMs ?? 10_000, maximum = options.maxTools ?? 16;
+export const DEFAULT_TOOL_MS = 10_000;
+// Narzędzia z zagnieżdżonym, płatnym wywołaniem modelu potrzebują więcej czasu niż zwykłe API.
+export const SLOW_TOOL_MS: Readonly<Record<string, number>> = { generujObraz: 45_000, generujKalendarz: 50_000, web_search: 25_000 };
+// Wynik ok:false z recoverable=true to odpowiedź dla modelu (np. brak miasta), a nie awaria źródła.
+export const isRecoverableResult = (output: unknown) => !!output && typeof output === "object" && "recoverable" in output && output.recoverable === true;
+export function createAgentBudget(requestSignal: AbortSignal, options: { totalMs?: number; toolMs?: number; toolTimeouts?: Readonly<Record<string, number>>; maxTools?: number; onUpdate?: () => void } = {}) {
+  const totalMs = options.totalMs ?? 60_000, toolMs = options.toolMs ?? DEFAULT_TOOL_MS, maximum = options.maxTools ?? 16;
+  const toolTimeouts = options.toolTimeouts ?? {};
   const started = performance.now();
   const controller = new AbortController();
   const deadline = AbortSignal.timeout(totalMs);
@@ -24,7 +30,7 @@ export function createAgentBudget(requestSignal: AbortSignal, options: { totalMs
     failTool(name: string, timeout = false) { fail(timeout ? "TOOL_TIMEOUT" : "TOOL_ERROR", `${name}: ${timeout ? "źródło nie odpowiada" : "nie udało się sprawdzić danych"}.`); },
     async run(name: string, execute: () => PromiseLike<unknown> | unknown): Promise<unknown> {
       if (!reserve(name)) return { ok: false, error: issue?.message ?? "Zadanie zostało przerwane." };
-      const perTool = AbortSignal.timeout(toolMs);
+      const perTool = AbortSignal.timeout(toolTimeouts[name] ?? toolMs);
       const stopped = AbortSignal.any([signal, perTool]);
       let abort: (() => void) | undefined;
       try {
@@ -32,7 +38,7 @@ export function createAgentBudget(requestSignal: AbortSignal, options: { totalMs
           abort = () => reject(Error("TOOL_ABORTED"));
           if (stopped.aborted) abort(); else stopped.addEventListener("abort", abort, { once: true });
         })]);
-        if (output && typeof output === "object" && "ok" in output && output.ok === false) {
+        if (output && typeof output === "object" && "ok" in output && output.ok === false && !isRecoverableResult(output)) {
           const detail = "error" in output ? output.error : "message" in output ? output.message : undefined;
           fail("TOOL_ERROR", `${name}: nie udało się sprawdzić danych. ${typeof detail === "string" && !/https?:|api.?key|token/i.test(detail) ? detail.slice(0, 200) : "Źródło nie zwróciło poprawnego wyniku."}`);
         }

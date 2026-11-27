@@ -30,9 +30,9 @@ export function createImageAgentTool(request: Request, exactPrompt?: string) {
     inputSchema: textSchema("prompt", 500),
     execute: async ({ prompt: preparedPrompt }) => {
       const prompt = exactPrompt ?? preparedPrompt;
-      if (calendarRequest(prompt)) return { ok: false as const, error: "MAX: Kalendarz z datami musi powstać przez generujKalendarz, aby nie zgubić dni." };
-      if (generated) return { ok: false as const, error: "Obraz dla tego zadania został już wygenerowany." };
-      if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 500) return { ok: false as const, error: "Opis obrazu musi mieć od 1 do 500 znaków." };
+      if (calendarRequest(prompt)) return { ok: false as const, recoverable: true as const, error: "MAX: Kalendarz z datami musi powstać przez generujKalendarz, aby nie zgubić dni." };
+      if (generated) return { ok: false as const, recoverable: true as const, error: "Obraz dla tego zadania został już wygenerowany." };
+      if (typeof prompt !== "string" || !prompt.trim() || prompt.length > 500) return { ok: false as const, recoverable: true as const, error: "Opis obrazu musi mieć od 1 do 500 znaków." };
       const response = await requestImage(request, prompt);
       if (!response.ok) return { ok: false as const, error: await response.text() };
       generated = true;
@@ -76,7 +76,7 @@ export function createGeminiSearchTool(apiKey: string, model: string, signal: Ab
         return { ok: true, text: result.text, sources: result.sources.filter((source) => source.sourceType === "url").map((source) => ({ url: source.url, title: source.title ?? source.url, fetchedAt: new Date().toISOString() })) };
       } catch (error) {
         const quota = error && typeof error === "object" && "statusCode" in error && error.statusCode === 429;
-        return { ok: false, text: quota ? "Limit wyszukiwania. Odpowiedz bez wyszukiwania; nie zgaduj bieżących danych." : "Wyszukiwanie jest chwilowo niedostępne. Nie zgaduj bieżących danych.", sources: [], quota: Boolean(quota) };
+        return { ok: false, text: quota ? "Limit wyszukiwania. Odpowiedz bez wyszukiwania; nie zgaduj bieżących danych." : "Wyszukiwanie jest chwilowo niedostępne. Nie zgaduj bieżących danych.", sources: [], quota: Boolean(quota), recoverable: Boolean(quota) };
       }
     },
   });

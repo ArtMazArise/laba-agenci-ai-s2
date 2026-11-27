@@ -1,6 +1,6 @@
 import { getSetting } from "./settings";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { withBlobState } from "./auth-blob";
 
@@ -53,6 +53,8 @@ function equal(a: string, b: string) {
   return timingSafeEqual(left, right);
 }
 
+const STALE_LOCK_MS = 10_000;
+
 async function withState<T>(settings: Config, change: (state: State) => T): Promise<T> {
   if (settings.blobToken) return withBlobState(settings.blobToken, change);
   await mkdir(settings.directory, { recursive: true, mode: 0o700 });
@@ -62,6 +64,9 @@ async function withState<T>(settings: Config, change: (state: State) => T): Prom
     try { await mkdir(lock, { mode: 0o700 }); acquired = true; break; }
     catch (error) {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      // Blokada po przerwanym procesie nie może blokować logowania na stałe.
+      const lockedAt = await stat(lock).then((info) => info.mtimeMs, () => undefined);
+      if (lockedAt !== undefined && Date.now() - lockedAt > STALE_LOCK_MS) { await rm(lock, { recursive: true, force: true }); continue; }
       await new Promise((resolve) => setTimeout(resolve, 25));
     }
   }
@@ -70,8 +75,10 @@ async function withState<T>(settings: Config, change: (state: State) => T): Prom
   const temporary = path.join(settings.directory, `${randomBytes(16).toString("hex")}.tmp`);
   try {
     let state: State;
+    let stored = "";
     try {
-      state = JSON.parse(await readFile(filename, "utf8"));
+      stored = await readFile(filename, "utf8");
+      state = JSON.parse(stored);
       if (!Number.isInteger(state.failures) || state.failures < 0 || !Number.isFinite(state.resetAt)
         || !state.sessions || typeof state.sessions !== "object" || Array.isArray(state.sessions)) throw new Error("Invalid auth storage");
     } catch (error) {
@@ -84,8 +91,11 @@ async function withState<T>(settings: Config, change: (state: State) => T): Prom
       if (!session || !Number.isFinite(session.expires) || session.expires <= now) delete state.sessions[id];
     }
     const result = change(state);
-    await writeFile(temporary, JSON.stringify(state), { mode: 0o600, flag: "wx" });
-    await rename(temporary, filename);
+    const next = JSON.stringify(state);
+    if (next !== stored) {
+      await writeFile(temporary, next, { mode: 0o600, flag: "wx" });
+      await rename(temporary, filename);
+    }
     return result;
   } finally {
     await rm(temporary, { force: true });

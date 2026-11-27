@@ -1,2 +1,5 @@
 v05.00
 Rozpoczęcie serii v05 (trwała pamięć w Supabase). Zmiana numeru wersji, bez zmian funkcjonalnych aplikacji.
+
+v05.01
+Poprawki po przeglądzie kodu. Wyniki narzędzi wymagające reakcji modelu (pogoda bez miasta, limit wyszukiwania Gemini, ponowny obraz) nie kończą już całego zadania błędem. Obraz, kalendarz i wyszukiwanie mają dłuższe limity czasu niż 10 s. Pozostawiona blokada pliku sesji jest usuwana po 10 s, a stan zapisywany tylko po zmianie. Pole w panelu czatu jest zablokowane podczas wspólnej wysyłki, więc wpisana wiadomość nie znika. Ogólne słowa „dodaj”, „zmień” traktowane jako poprawka kalendarza tylko po odpowiedzi z kalendarzem. Usunięto nieskuteczne wyjątki limitu w onStepStart. Nowy test budżetu narzędzi.

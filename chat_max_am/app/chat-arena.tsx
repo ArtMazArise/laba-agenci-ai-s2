@@ -396,7 +396,7 @@ function GeneratorPicture({ picture, onRemove, onDescription }: { picture: UIMes
   </article>;
 }
 
-function ChatPanel({ chat, title, modelName, mode, dueling, canDuel, onStartDuel, onSendText, generating, generationError }: {
+function ChatPanel({ chat, title, modelName, mode, dueling, canDuel, onStartDuel, onSendText, generating, waiting, generationError }: {
   chat: MaxChat;
   title: string;
   modelName?: string;
@@ -406,6 +406,8 @@ function ChatPanel({ chat, title, modelName, mode, dueling, canDuel, onStartDuel
   onStartDuel: (text: string) => boolean;
   onSendText: (text: string, files: FileUIPart[]) => Promise<void>;
   generating: boolean;
+  /** Wspólna wysyłka do obu czatów wciąż trwa; panel nie może wtedy przyjąć wiadomości. */
+  waiting: boolean;
   generationError: string;
 }) {
   const [draft, setDraft] = useState("");
@@ -430,7 +432,7 @@ function ChatPanel({ chat, title, modelName, mode, dueling, canDuel, onStartDuel
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if ((!draft.trim() && !attachments.files.length) || chat.isBusy || dueling || generating || attachments.reading) return;
+    if ((!draft.trim() && !attachments.files.length) || chat.isBusy || dueling || generating || waiting || attachments.reading) return;
     void onSendText(draft.trim(), attachments.files);
     setDraft("");
     attachments.clear();
@@ -485,12 +487,12 @@ function ChatPanel({ chat, title, modelName, mode, dueling, canDuel, onStartDuel
       <label className="sr-only" htmlFor={`draft-${chat.id}`}>Wiadomość do {title}</label>
       <textarea rows={2} onKeyDown={submitOnEnter} id={`draft-${chat.id}`} placeholder="Napisz do tego MAX-a…" value={draft} onChange={(event) => setDraft(event.target.value)} onPaste={(event) => { if (!attachments.paste(event)) pasteMessage(event, setDraft); }} disabled={chat.isBusy || dueling || generating} autoComplete="off" />
       <div className="chat-actions">
-        <button type="submit" disabled={(!draft.trim() && !attachments.files.length) || chat.isBusy || dueling || generating || attachments.reading}>{mode === "analysis" ? "Analizuj" : "Ślij"}</button>
+        <button type="submit" disabled={(!draft.trim() && !attachments.files.length) || chat.isBusy || dueling || generating || waiting || attachments.reading}>{mode === "analysis" ? "Analizuj" : "Ślij"}</button>
         <button type="button" className="secondary-button" disabled={mode === "analysis" || !draft.trim() || !canDuel || dueling || attachments.reading || attachments.files.length > 0} title="Zaczyna ten MAX. Oba czaty muszą być aktywne i gotowe." onClick={() => {
           if (onStartDuel(draft.trim())) setDraft("");
         }}>Pojedynek!</button>
       </div>
-      <ImageAttachments attachments={attachments} disabled={chat.isBusy || dueling || generating} />
+      <ImageAttachments attachments={attachments} disabled={chat.isBusy || dueling || generating || waiting} />
 
     </form>
   </div>;
@@ -944,8 +946,8 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
         {testQuestions.invalid && <p className="questions-error" role="alert">Nie można odczytać listy z config/test-questions.json. Sprawdź plik i format JSON. Nadal możesz wpisać własną wiadomość.</p>}
       </div>
       <div className="chat-grid" data-count={activeCount} style={{ "--chat-height": `${chatHeight}px` } as CSSProperties}>
-        {active.openrouter && <ChatPanel generating={generatingImage} generationError={imageError} onSendText={(text, files) => sendPanelText("openrouter", text, files)} chat={openrouter} title="MAX · OpenRouter" modelName={modelNames.openrouter} mode={mode === "analysis" ? "analysis" : "chat"} dueling={dueling} canDuel={activeCount === 2 && !busy && !sendingShared} onStartDuel={(text) => startDuel("openrouter", text)} />}
-        {active.google && <ChatPanel generating={generatingImage} generationError={imageError} onSendText={(text, files) => sendPanelText("google", text, files)} chat={google} title="MAX · Gemini" modelName={modelNames.google} mode={mode === "analysis" ? "analysis" : "chat"} dueling={dueling} canDuel={activeCount === 2 && !busy && !sendingShared} onStartDuel={(text) => startDuel("google", text)} />}
+        {active.openrouter && <ChatPanel generating={generatingImage} waiting={sendingShared} generationError={imageError} onSendText={(text, files) => sendPanelText("openrouter", text, files)} chat={openrouter} title="MAX · OpenRouter" modelName={modelNames.openrouter} mode={mode === "analysis" ? "analysis" : "chat"} dueling={dueling} canDuel={activeCount === 2 && !busy && !sendingShared} onStartDuel={(text) => startDuel("openrouter", text)} />}
+        {active.google && <ChatPanel generating={generatingImage} waiting={sendingShared} generationError={imageError} onSendText={(text, files) => sendPanelText("google", text, files)} chat={google} title="MAX · Gemini" modelName={modelNames.google} mode={mode === "analysis" ? "analysis" : "chat"} dueling={dueling} canDuel={activeCount === 2 && !busy && !sendingShared} onStartDuel={(text) => startDuel("google", text)} />}
       </div>
       <div className="duel-controls">
         <p className="duel-status" role="status">{batchQuestion ? `Ukończono ${Math.floor(turns / 2)} rund. Czy chcesz kontynuować przez kolejne ${roundsPerBatch} rund?` : dueling ? `${paused ? busy ? "Pauza po bieżącej odpowiedzi" : "Pojedynek wstrzymany" : "Pojedynek trwa"} · ukończone rundy: ${Math.floor(turns / 2)} · wypowiedzi: ${turns}` : activeCount === 0 ? "Włącz przynajmniej jeden czat powyżej." : activeCount === 1 ? "Tryb jednego czatu. Zaznacz drugi model, aby uruchomić pojedynek." : turns ? `Pojedynek zakończony · rundy: ${Math.floor(turns / 2)} · wypowiedzi: ${turns}` : `Wpisz temat i kliknij Pojedynek! Automatyczna pauza co ${roundsPerBatch} rund.`}</p>
