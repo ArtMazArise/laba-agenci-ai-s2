@@ -16,7 +16,7 @@ async function setup({ allowed = true, key = 'test-key', status = 200, empty = f
     if (status !== 200) return new Response(JSON.stringify({ error: { message: 'PRIVATE_PROVIDER_DETAILS', code: status } }), { status, headers: { 'content-type': 'application/json' } });
     return Response.json({ model: actualModel, data: empty ? [] : [{ b64_json: png.url.split(',')[1] }] });
   };
-  const context = vm.createContext({ fetch: fakeFetch, performance, Response, TextDecoder, TransformStream, process: { env: { OPENROUTER_API_KEY: key } } });
+  const context = vm.createContext({ fetch: fakeFetch, performance, Response, TextDecoder, TransformStream, process: { env: { OPENSOURCE_API_KEY: key } } });
   const settings = await loadSettingsModule(context, config);
   const responseModel = await loadResponseModelModule(context);
   const auth = new vm.SyntheticModule(['requireSession'], function () { this.setExport('requireSession', async () => allowed ? null : new Response('Brak sesji', { status: 401 })); }, { context });
@@ -52,13 +52,13 @@ test('generateImage z prawdziwym providerem używa zadanego modelu, zwraca obraz
 });
 
 test('model obrazów z publicznego configu i brak konfiguracji/dostępu', async () => {
-  const custom = await setup({ config: { OPENROUTER_IMAGE_MODEL: 'configured/image-model' } });
+  const custom = await setup({ config: { IMAGE_MODEL: 'configured/image-model' } });
   assert.equal((await custom.post({ prompt: 'Grafika' })).status, 200);
   assert.equal(custom.calls[0].model, 'configured/image-model');
   const missing = await setup({ key: '' });
   assert.equal((await missing.post({ prompt: 'Grafika' })).status, 503);
   assert.equal(missing.calls.length, 0);
-  const disabled = await setup({ config: { OPENROUTER_ENABLED: false } });
+  const disabled = await setup({ config: { OPENSOURCE_ENABLED: false } });
   assert.equal((await disabled.post({ prompt: 'Grafika' })).status, 403);
   assert.equal(disabled.calls.length, 0);
 });

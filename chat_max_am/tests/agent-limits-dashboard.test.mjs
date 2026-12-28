@@ -21,7 +21,7 @@ async function setup({failed='',allowed=true,modelFinish='stop',enabled=true,fai
   if(u.hostname.includes('wikipedia'))return Response.json({title:'Lizbona',extract:'Miasto nad rzeką.',type:'standard'});
   throw Error(`Unexpected URL ${u}`);
  };
- const context=vm.createContext({fetch:fetcher,Request,Response,Headers,URL,URLSearchParams,AbortSignal,AbortController,performance,TextEncoder,ReadableStream,process:{env:{OPENROUTER_API_KEY:'test-key',GOOGLE_GENERATIVE_AI_API_KEY:'test-key'}}});
+ const context=vm.createContext({fetch:fetcher,Request,Response,Headers,URL,URLSearchParams,AbortSignal,AbortController,performance,TextEncoder,ReadableStream,process:{env:{OPENSOURCE_API_KEY:'test-key',GEMINI_API_KEY:'test-key'}}});
  const synthetic=(values)=>new vm.SyntheticModule(Object.keys(values),function(){for(const[k,v]of Object.entries(values))this.setExport(k,v);},{context});
  const modules={ai:synthetic({tool,jsonSchema,Output,generateText:async options=>{models.push(options);if(failGoogle && options.model.provider==='google')throw Error('offline');return{finishReason:modelFinish,text:'Polecam Lizbonę na podstawie danych kart.',output:{recommendation:'Lizbona',explanation:'Na podstawie danych kart.'}};}}),'@/lib/auth':synthetic({requireSession:async()=>allowed?null:new Response('Brak sesji',{status:401})}),'@/lib/settings':synthetic({getSetting:key=>/MODEL/.test(key)?'test-model':/ENABLED/.test(key)&&!enabled?'false':undefined}),'@/lib/response-model':synthetic({captureModelFetch:f=>f}),'@/lib/provider-models':synthetic({createProviderModel:provider=>({provider})})};
  modules['./public-tools']=await loadPublicToolsModule(context);

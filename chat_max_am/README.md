@@ -7,17 +7,13 @@ Chatbot Next.js App Router z TypeScript: do czterech okien naraz (OpenRouter, Ge
 1. W folderze projektu wykonaj `npm install`. Zachowaj `package-lock.json`; npm uzupełni go o nowe zależności. Kolejne instalacje z gotowym lockfile można wykonywać przez `npm ci`.
 2. Utwórz samodzielnie plik `.env.local`, kopiując zawartość `.env.example`. Jeśli `.env.local` już istnieje, uzupełnij go bez nadpisywania innych ustawień.
 3. Uzupełnij samodzielnie wartości w `.env.local`:
-   - `OPENROUTER_ENABLED`: `true` włącza OpenRouter, `false` go wyłącza.
-   - `OPENROUTER_API_KEY`: klucz OpenRouter.
-   - `OPENROUTER_MODEL`: identyfikator modelu OpenRouter, np. `openrouter/free`.
-   - `GEMINI_ENABLED`: `true` włącza Gemini, `false` go wyłącza.
-   - `GOOGLE_GENERATIVE_AI_API_KEY`: klucz wygenerowany w Google AI Studio, osobny od klucza OpenRouter.
-   - `GEMINI_MODEL`: identyfikator modelu Google, np. `gemini-helium` ([cennik i darmowy poziom](https://ai.google.dev/gemini-api/docs/pricing)).
-   - `OPENAI_ENABLED`, `OPENAI_API_KEY`, `OPENAI_MODEL`: to samo dla GPT; klucz z platform.openai.com.
-   - `ANTHROPIC_ENABLED`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`: to samo dla Claude; klucz z platform.claude.com.
-   - Modele i włączniki z `config.json` mają pierwszeństwo przed env. Klucze czytane są wyłącznie z env.
+   - `OPENSOURCE_API_KEY`: klucz OpenRouter, używany też do generowania obrazów.
+   - `GEMINI_API_KEY`: klucz z Google AI Studio.
+   - `GPT_API_KEY`: klucz z platform.openai.com.
+   - `CLAUDE_API_KEY`: klucz z platform.claude.com.
+   - `CHAT_PASSWORD` i `SESSION_SECRET`: ochrona dostępu, opis niżej.
 
-   Pola kluczy i modeli w `.env.example` celowo pozostają puste, a flagi mają wartość `true`. Brak flagi w istniejącym `.env.local` oznacza `true`, więc dotychczasowa konfiguracja nadal działa. Nie wklejaj kluczy do rozmowy i nie dodawaj prefiksu `NEXT_PUBLIC_`.
+   Modele i włączniki są w `config.json`: `OPENSOURCE_MODEL`, `GEMINI_MODEL`, `GPT_MODEL`, `CLAUDE_MODEL` oraz te same nazwy z `_ENABLED`. Mają pierwszeństwo przed env, a klucze czytane są wyłącznie z env. Nie wklejaj kluczy do rozmowy i nie dodawaj prefiksu `NEXT_PUBLIC_`.
 4. Uruchom `npm run dev` i otwórz http://localhost:3000 (lub adres wypisany w terminalu). Po zmianie konfiguracji zatrzymaj serwer przez Ctrl+C i uruchom go ponownie.
 
 Pliki `.env` i `.env.local` są ignorowane przez `.gitignore`. Oba klucze są używane wyłącznie w serwerowym `/api/chat`. Pole `provider` wybiera `openrouter` lub `google`; bez tego pola route zachowuje dotychczasowy OpenRouter. Brak konfiguracji jednego dostawcy nie blokuje drugiego. Bez konfiguracji aplikacja pokazuje błąd, bez zastępczej odpowiedzi.
@@ -26,7 +22,7 @@ Pliki `.env` i `.env.local` są ignorowane przez `.gitignore`. Oba klucze są u�
 
 Pojedynek jest dostępny tylko przy dokładnie dwóch zaznaczonych czatach, w dowolnej parze. W układzie telefonu (szerokość do 850 px albo wybrany „Telefon”) czaty są zawsze jeden pod drugim, a ich liczbę ogranicza `CHAT_MAX_ACTIVE_PHONE`. Kolejny zaznaczony ponad limit zastępuje najdawniej zaznaczony. Przy innej liczbie niż dwa przyciski pojedynku są ukryte. Na start zaznaczone są najwyżej dwa pierwsze czaty, które mają klucz.
 
-- `config.json`: `CHAT_MAX_ACTIVE` (1–4) to największa liczba czatów naraz, a `OPENROUTER_ENABLED`, `GEMINI_ENABLED`, `OPENAI_ENABLED`, `ANTHROPIC_ENABLED` z wartością `false` wyłączają dostawcę w API i usuwają jego checkbox. Klucze pozostają w `.env.local`; wzór to `.env.example`. Po zmianie uruchom serwer ponownie. Do przeglądarki przekazywane są tylko booleany dostępności, bez kluczy.
+- `config.json`: `CHAT_MAX_ACTIVE` (1–4) to największa liczba czatów naraz, a `OPENSOURCE_ENABLED`, `GEMINI_ENABLED`, `GPT_ENABLED`, `CLAUDE_ENABLED` z wartością `false` wyłączają dostawcę w API i usuwają jego checkbox. Klucze pozostają w `.env.local`; wzór to `.env.example`. Po zmianie uruchom serwer ponownie. Do przeglądarki przekazywane są tylko booleany dostępności, bez kluczy.
 - Checkboxy „Aktywne czaty” na stronie pozwalają przełączyć się na od jednego do czterech dostępnych modeli bez edycji plików. Ukrycie okna nie usuwa historii; wybór obowiązuje do odświeżenia strony. Podczas odpowiedzi i pojedynku checkboxy są zablokowane. Przy nazwie widać „brak klucza” albo „brak środków”, jeśli ostatnia odpowiedź skończyła się takim błędem.
 - Trzy ikony na pasku wybierają układ czatów i analizy: pionowo, w kwadracie (3–4 czaty w 2×2, 5–9 w 3×3) albo poziomo. Wybór zapisuje przeglądarka. Bez wyboru czaty stoją obok siebie, gdy się mieszczą, a w przeciwnym razie w kwadracie. Układ poziomy na wąskim ekranie przewija się w bok.
 - Nowa odpowiedź oznacza panel jako nieodczytany. Gdy panel jest poza ekranem, pasek „Nieodczytane: …” przewija do niego. Oznaczenie znika po najechaniu, kliknięciu lub fokusie, a na ekranie dotykowym także po chwili z panelem na widoku.

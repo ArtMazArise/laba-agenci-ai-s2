@@ -12,3 +12,6 @@ Trzy i cztery czaty stoją obok siebie na szerokim ekranie. Nowe odpowiedzi są 
 
 v05.04
 Trzy ikony układu czatów na pasku: pionowo, w kwadracie i poziomo; wybór zapisuje przeglądarka. Na telefonie do czterech czatów, zawsze pionowo; limit w config.json jako CHAT_MAX_ACTIVE_PHONE. Przyciski pojedynku są ukryte, gdy nie są zaznaczone dokładnie dwa czaty. Pełna treść błędu w wąskim panelu.
+
+v05.05
+Nazwy parametrów według czatów: OPENSOURCE_, GEMINI_, GPT_ i CLAUDE_ z końcówkami API_KEY, MODEL i ENABLED oraz IMAGE_MODEL. Stare nazwy (OPENROUTER_, GOOGLE_GENERATIVE_AI_, OPENAI_, ANTHROPIC_) nie są już czytane. Krótszy .env.example: tylko sekrety i ustawienia serwera.

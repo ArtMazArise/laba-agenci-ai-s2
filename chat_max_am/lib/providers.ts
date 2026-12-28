@@ -3,10 +3,10 @@ export const providers = ["openrouter", "google", "openai", "anthropic"] as cons
 export type ProviderId = typeof providers[number];
 
 export const providerInfo = {
-  openrouter: { label: "OpenRouter", modelSetting: "OPENROUTER_MODEL", enabledSetting: "OPENROUTER_ENABLED", keyEnv: "OPENROUTER_API_KEY", searchService: "openrouter-search" },
-  google: { label: "Gemini", modelSetting: "GEMINI_MODEL", enabledSetting: "GEMINI_ENABLED", keyEnv: "GOOGLE_GENERATIVE_AI_API_KEY", searchService: "google-search" },
-  openai: { label: "GPT", modelSetting: "OPENAI_MODEL", enabledSetting: "OPENAI_ENABLED", keyEnv: "OPENAI_API_KEY", searchService: "openai-search" },
-  anthropic: { label: "Claude", modelSetting: "ANTHROPIC_MODEL", enabledSetting: "ANTHROPIC_ENABLED", keyEnv: "ANTHROPIC_API_KEY", searchService: "anthropic-search" },
+  openrouter: { label: "OpenRouter", modelSetting: "OPENSOURCE_MODEL", enabledSetting: "OPENSOURCE_ENABLED", keyEnv: "OPENSOURCE_API_KEY", searchService: "openrouter-search" },
+  google: { label: "Gemini", modelSetting: "GEMINI_MODEL", enabledSetting: "GEMINI_ENABLED", keyEnv: "GEMINI_API_KEY", searchService: "google-search" },
+  openai: { label: "GPT", modelSetting: "GPT_MODEL", enabledSetting: "GPT_ENABLED", keyEnv: "GPT_API_KEY", searchService: "openai-search" },
+  anthropic: { label: "Claude", modelSetting: "CLAUDE_MODEL", enabledSetting: "CLAUDE_ENABLED", keyEnv: "CLAUDE_API_KEY", searchService: "anthropic-search" },
 } as const satisfies Record<ProviderId, { label: string; modelSetting: string; enabledSetting: string; keyEnv: string; searchService: string }>;
 
 export type ProviderFlags = Record<ProviderId, boolean>;

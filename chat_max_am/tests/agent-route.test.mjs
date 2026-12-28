@@ -88,7 +88,7 @@ async function setup({ env = {}, allowed = true, steps = [], result = valid, fin
     const chunks = [{ model: 'actual/router-model', choices: [{ index: 0, delta, finish_reason: null }] }, { model: 'actual/router-model', choices: [{ index: 0, delta: signed === 'late' && action ? { reasoning_details: [{ type: 'reasoning.encrypted', data: 'synthetic-signature', id: `call-${step}`, format: 'google-gemini-v1', index: 0 }] } : {}, finish_reason: action ? 'tool_calls' : finish }] }];
     return new Response(chunks.map((x) => `data: ${JSON.stringify(x)}\n\n`).join('') + 'data: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } });
   };
-  const context = vm.createContext({ fetch: fakeFetch, Buffer, Request, Response, Headers, URL, URLSearchParams, AbortSignal, AbortController, TextDecoder, TransformStream, atob, performance, process: { env: { OPENROUTER_API_KEY: 'test-key', OPENROUTER_MODEL: 'test-model', GOOGLE_GENERATIVE_AI_API_KEY: 'test-key', GEMINI_MODEL: googleModel, OPENAI_API_KEY: 'test-key', OPENAI_MODEL: 'gpt-6.2-sol', ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_MODEL: 'claude-sonnet-5-6', ...env } } });
+  const context = vm.createContext({ fetch: fakeFetch, Buffer, Request, Response, Headers, URL, URLSearchParams, AbortSignal, AbortController, TextDecoder, TransformStream, atob, performance, process: { env: { OPENSOURCE_API_KEY: 'test-key', OPENSOURCE_MODEL: 'test-model', GEMINI_API_KEY: 'test-key', GEMINI_MODEL: googleModel, GPT_API_KEY: 'test-key', GPT_MODEL: 'gpt-6.2-sol', CLAUDE_API_KEY: 'test-key', CLAUDE_MODEL: 'claude-sonnet-5-6', ...env } } });
   const settings = await loadSettingsModule(context, config);
   const publicTools = await loadPublicToolsModule(context);
   const timing = await loadTimingModule(context);
@@ -1064,8 +1064,8 @@ test('model bez wymuszania narzędzi: jedno ponowienie z tool_choice=auto', asyn
 });
 
 test('nowi dostawcy: brak klucza i brak środków dają konkretny komunikat', async () => {
-  const missing = await setup({ env: { OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '' } });
-  for (const [provider, key] of [['openai', 'OPENAI_API_KEY'], ['anthropic', 'ANTHROPIC_API_KEY']]) {
+  const missing = await setup({ env: { GPT_API_KEY: '', CLAUDE_API_KEY: '' } });
+  for (const [provider, key] of [['openai', 'GPT_API_KEY'], ['anthropic', 'CLAUDE_API_KEY']]) {
     const out = await missing.post({ provider, mode: 'chat', messages: user('Test') });
     assert.equal(out.response.status, 503);
     assert.match(out.text, new RegExp(key));

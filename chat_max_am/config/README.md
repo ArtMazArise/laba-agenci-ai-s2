@@ -8,8 +8,8 @@ Obsługiwane pola:
 
 | Nazwa | Typ JSON |
 | --- | --- |
-| `OPENROUTER_MODEL`, `GEMINI_MODEL`, `OPENAI_MODEL`, `ANTHROPIC_MODEL` | tekst |
-| `OPENROUTER_ENABLED`, `GEMINI_ENABLED`, `OPENAI_ENABLED`, `ANTHROPIC_ENABLED` | boolean `true`/`false` |
+| `OPENSOURCE_MODEL`, `GEMINI_MODEL`, `GPT_MODEL`, `CLAUDE_MODEL` | tekst |
+| `OPENSOURCE_ENABLED`, `GEMINI_ENABLED`, `GPT_ENABLED`, `CLAUDE_ENABLED` | boolean `true`/`false` |
 | `CHAT_MAX_ACTIVE` | liczba 1–4 (większa działa jak 4); ile czatów naraz |
 | `CHAT_MAX_ACTIVE_PHONE` | liczba 1–4; ile czatów naraz na telefonie, nie więcej niż `CHAT_MAX_ACTIVE` |
 | `CHAT_MAX_ATTEMPTS`, `CHAT_DUEL_ROUNDS` | liczba całkowita 1–100 |
@@ -152,7 +152,7 @@ Test ręczny: wklej niewielki obraz w pole wiadomości; sprawdź podgląd i usun
 
 Pod odpowiedzią i wygenerowanym obrazem widać „Model: ...”. Identyfikator analizy pochodzi z pola `model` odpowiedzi SSE OpenRouter albo `modelVersion` Google. Zainstalowany provider Google nie przekazuje tego ostatniego pola jako faktycznego modelId, dlatego lekka nakładka fetch odczytuje wyłącznie identyfikator z oryginalnych zdarzeń, bez zmieniania strumienia. Brak identyfikatora oznacza jawny komunikat „dostawca nie potwierdził identyfikatora”, a nie nazwę z konfiguracji. Nagłówek panelu nadal pokazuje model skonfigurowany. Wygenerowany obraz ma modelId z `generateImage().responses`, czyli pola model odpowiedzi OpenRouter.
 
-`POST /api/image` najpierw sprawdza sesję, a dopiero potem parsuje opis i wywołuje model. Przyjmuje wyłącznie `{ "prompt": "..." }`, od 1 do 500 znaków. Używa `generateImage` i `openrouter.imageModel`, n=1, maxRetries=0, klucza OPENROUTER_API_KEY oraz publicznego OPENROUTER_IMAGE_MODEL z config.json (env, gdy nie ma wpisu). Domyślny model z instrukcji to `google/gemini-3.1-flash-image-preview`. Błąd dostępności, limit lub brak obrazu nie powodują automatycznej zmiany modelu ani pozornego wyniku. Generowanie uruchamia przycisk „Wygeneruj obraz” albo jawne polecenie zaczynające się od „Wygeneruj obraz:” wysłane przez „Wyślij”/„Ślij”. Takie polecenie omija zwykłe modele rozmowy i kieruje dokładnie jedno żądanie do /api/image. Zwykłe wiadomości nadal trafiają do /api/chat. Generowanie działa teraz w osobnym trybie Generator. Jedno kliknięcie Generuj robi jedno wywołanie i zapisuje wynik w galerii Generatora. Nie powiela go w dwóch czatach. Jawny prefiks Wygeneruj obraz: wysłany w czacie przełącza na Generator i uruchamia to samo pojedyncze wywołanie. Obraz trafia do historii jako osobny wynik; nie jest automatycznie ponownie wysyłany jako załącznik przy kolejnych pytaniach. Brak nowej bazy i trwałego zapisu wygenerowanych plików.
+`POST /api/image` najpierw sprawdza sesję, a dopiero potem parsuje opis i wywołuje model. Przyjmuje wyłącznie `{ "prompt": "..." }`, od 1 do 500 znaków. Używa `generateImage` i `openrouter.imageModel`, n=1, maxRetries=0, klucza OPENSOURCE_API_KEY oraz publicznego IMAGE_MODEL z config.json (env, gdy nie ma wpisu). Domyślny model z instrukcji to `google/gemini-3.1-flash-image-preview`. Błąd dostępności, limit lub brak obrazu nie powodują automatycznej zmiany modelu ani pozornego wyniku. Generowanie uruchamia przycisk „Wygeneruj obraz” albo jawne polecenie zaczynające się od „Wygeneruj obraz:” wysłane przez „Wyślij”/„Ślij”. Takie polecenie omija zwykłe modele rozmowy i kieruje dokładnie jedno żądanie do /api/image. Zwykłe wiadomości nadal trafiają do /api/chat. Generowanie działa teraz w osobnym trybie Generator. Jedno kliknięcie Generuj robi jedno wywołanie i zapisuje wynik w galerii Generatora. Nie powiela go w dwóch czatach. Jawny prefiks Wygeneruj obraz: wysłany w czacie przełącza na Generator i uruchamia to samo pojedyncze wywołanie. Obraz trafia do historii jako osobny wynik; nie jest automatycznie ponownie wysyłany jako załącznik przy kolejnych pytaniach. Brak nowej bazy i trwałego zapisu wygenerowanych plików.
 
 Oficjalne materiały: [Nano Banana 2](https://openrouter.ai/google/gemini-3.1-flash-image-preview), [generowanie obrazów OpenRouter](https://openrouter.ai/docs/guides/overview/multimodal/image-generation), [Google GenerateContentResponse — modelVersion](https://ai.google.dev/api/generate-content). Implementacja korzysta z API zainstalowanych ai 6 i providera OpenRouter 2.9.1, potwierdzonego w lokalnych docs i typach; nie aktualizowano zależności.
 
@@ -161,7 +161,7 @@ Test ręczny A: dodaj zdjęcie, wybierz „Co widzisz na tym zdjęciu? Opisz w t
 
 ## Generator i kopiowanie grafiki
 
-Tryb „Generator” znajduje się obok „Zwykły czat” i „Analiza wiadomości”. Ma osobne pole opisu (500 znaków), mniejszy przycisk „Generuj”, „Wstaw przykład”, historię grafik i usuwanie wyników. Zwykłe czaty i analiza zachowują swoje historie; wcześniejsze grafiki w czatach nadal są wyświetlane. Wyniki nowego Generatora nie są automatycznie wysyłane do modeli rozmowy. Dostępny model nadal pochodzi z OPENROUTER_IMAGE_MODEL; nie dodawano automatycznego porównywania ani zamiany na droższe modele.
+Tryb „Generator” znajduje się obok „Zwykły czat” i „Analiza wiadomości”. Ma osobne pole opisu (500 znaków), mniejszy przycisk „Generuj”, „Wstaw przykład”, historię grafik i usuwanie wyników. Zwykłe czaty i analiza zachowują swoje historie; wcześniejsze grafiki w czatach nadal są wyświetlane. Wyniki nowego Generatora nie są automatycznie wysyłane do modeli rozmowy. Dostępny model nadal pochodzi z IMAGE_MODEL; nie dodawano automatycznego porównywania ani zamiany na droższe modele.
 
 „Kopiuj obraz” przy wygenerowanej grafice i wysłanym zdjęciu zapisuje sam obraz jako image/png. JPEG/WebP są lokalnie konwertowane do PNG na potrzeby schowka. „Kopiuj” i „Kopiuj z JSON” wiadomości przygotowują text/plain, bezpieczny text/html z obrazami i, dla jednej grafiki, image/png. Kopie całego czatu i całości przygotowują HTML z wszystkimi obrazami oraz dotychczasowy tekst. Wspólne pytanie ze zdjęciem pozostaje w kopii całości tylko raz. Surowy JSON wyniku lub diagnostyki nadal kopiuje się jako sam tekst.
 
@@ -227,7 +227,7 @@ Wyraźne zadanie wygenerowania grafiki dopisuje `generujObraz` do kolejki wymaga
 
 ### Wybór AI w Generatorze
 
-Generator ma checkboxy OpenRouter i Gemini, współdzielone z czatem. „Generuj” wysyła zadanie do `/api/agent` osobno dla każdego zaznaczonego AI. Każdy agent sam przygotowuje opis i zleca obraz przez `generujObraz`; oba używają tego samego `OPENROUTER_IMAGE_MODEL`, bez automatycznej zmiany modelu. Zero zaznaczeń blokuje przycisk. Zaznaczenia dotyczą nowych zadań, nie ukrywają wcześniejszych wyników.
+Generator ma checkboxy OpenRouter i Gemini, współdzielone z czatem. „Generuj” wysyła zadanie do `/api/agent` osobno dla każdego zaznaczonego AI. Każdy agent sam przygotowuje opis i zleca obraz przez `generujObraz`; oba używają tego samego `IMAGE_MODEL`, bez automatycznej zmiany modelu. Zero zaznaczeń blokuje przycisk. Zaznaczenia dotyczą nowych zadań, nie ukrywają wcześniejszych wyników.
 
 Galeria przechowuje i pokazuje zlecającego (`MAX · OpenRouter` / `MAX · Gemini`) niezależnie od faktycznego modelu obrazu podanego przez API. Zlecający trafia też do kopii. Starszym wynikom bez tej informacji nie przypisujemy modelu ani agenta na podstawie domysłu. Obrazy utworzone w czacie nadal trafiają do tej samej galerii. Test ręczny: zaznacz tylko jedno AI i wygeneruj grafikę — powinien dojść jeden wynik z właściwym podpisem; po zaznaczeniu obu powstaną dwa niezależne wyniki.
 
@@ -283,7 +283,7 @@ Pola pod pojedynczymi czatami też są wielowierszowe: Enter wysyła, Shift+Ente
 
 ## Kalendarz z ilustracją AI i poprawnymi datami
 
-`generujKalendarz` zleca ilustrację przez istniejący, chroniony `/api/image`, używając `OPENROUTER_IMAGE_MODEL` i obecnego stylu MAX. Dotyczy to obu agentów: model rozmowy wybiera parametry, a ten sam skonfigurowany model obrazów tworzy ilustrację. Nie przełączamy automatycznie modeli na inne. `artPrompt` opisuje motyw ilustracji (do 500 znaków); bez niego stosowany jest ogólny motyw MAX bez danych osobowych. Pod wynikiem i w kopii widnieje rzeczywisty identyfikator modelu ilustracji z odpowiedzi API, osobno od modelu rozmowy.
+`generujKalendarz` zleca ilustrację przez istniejący, chroniony `/api/image`, używając `IMAGE_MODEL` i obecnego stylu MAX. Dotyczy to obu agentów: model rozmowy wybiera parametry, a ten sam skonfigurowany model obrazów tworzy ilustrację. Nie przełączamy automatycznie modeli na inne. `artPrompt` opisuje motyw ilustracji (do 500 znaków); bez niego stosowany jest ogólny motyw MAX bez danych osobowych. Pod wynikiem i w kopii widnieje rzeczywisty identyfikator modelu ilustracji z odpowiedzi API, osobno od modelu rozmowy.
 
 `lib/calendar-poster.ts` składa PNG przez Next.js `ImageResponse`: ilustracja AI w nagłówku i tle, zwykłe czytelne fonty, duże komórki, osobne linie daty, miejsca, godziny lokalnej, godziny warszawskiej i pogody. Dat i podpisów nie rysuje model. Do dwóch wydarzeń jest widocznych w komórce; więcej jest oznaczone i dostępne w rozwijanych szczegółach pod obrazem. Domyślna wysokość wynosi 230 px, przy kilku wydarzeniach jest automatycznie zwiększana. `cellHeight` pozwala poprosić o większe komórki. Cały rok wykorzystuje poprawną siatkę `lib/calendar-image.ts` z ilustracją AI. Wyróżniamy weekendy; święta sprawdza osobne `dniWolnePL`.
 
@@ -424,6 +424,6 @@ Lista dostawców, etykiety i nazwy zmiennych są w `lib/providers.ts`, a tworzen
 - Pozostali: narzędzie jest wymuszane. Gdy model zgłosi brak obsługi `tool_choice`, następuje jedna próba w trybie `auto`.
 - GPT: żądania mają `store=false`, a narzędzia `strict=false`, aby pola opcjonalne pozostały opcjonalne.
 - Wyszukiwanie GPT i Claude to osobne zapytanie z wyszukiwarką dostawcy na tym samym modelu; jest dodatkowo płatne u dostawcy.
-- Obrazy nadal tworzy `OPENROUTER_IMAGE_MODEL` na kluczu OpenRouter, niezależnie od zlecającego AI.
+- Obrazy nadal tworzy `IMAGE_MODEL` na kluczu OpenRouter, niezależnie od zlecającego AI.
 
 `@ai-sdk/openai` i `@ai-sdk/anthropic` są przypięte do wersji używających tej samej `@ai-sdk/provider-utils` co `ai`. Aktualizuj wszystkie pakiety AI SDK razem.

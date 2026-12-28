@@ -1,16 +1,16 @@
 import fileConfig from "../config.json";
 
 const kinds = {
-  OPENROUTER_MODEL: "string",
-  OPENROUTER_IMAGE_MODEL: "string",
+  OPENSOURCE_MODEL: "string",
+  IMAGE_MODEL: "string",
   IMAGE_BRAND_STYLE: "string",
   GEMINI_MODEL: "string",
-  OPENAI_MODEL: "string",
-  ANTHROPIC_MODEL: "string",
-  OPENROUTER_ENABLED: "boolean",
+  GPT_MODEL: "string",
+  CLAUDE_MODEL: "string",
+  OPENSOURCE_ENABLED: "boolean",
   GEMINI_ENABLED: "boolean",
-  OPENAI_ENABLED: "boolean",
-  ANTHROPIC_ENABLED: "boolean",
+  GPT_ENABLED: "boolean",
+  CLAUDE_ENABLED: "boolean",
   CHAT_MAX_ATTEMPTS: "number",
   CHAT_DUEL_ROUNDS: "number",
   CHAT_MAX_STEPS: "number",

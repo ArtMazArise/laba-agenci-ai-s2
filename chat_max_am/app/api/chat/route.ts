@@ -47,7 +47,7 @@ function providerErrorStatus(error: unknown): number | undefined {
 
 function publicError(error: unknown, provider: "openrouter" | "google", analysis = false): string {
   const name = provider === "google" ? "Gemini" : "OpenRouter";
-  const modelVariable = provider === "google" ? "GEMINI_MODEL" : "OPENROUTER_MODEL";
+  const modelVariable = provider === "google" ? "GEMINI_MODEL" : "OPENSOURCE_MODEL";
   const configurationError = `MAX: ${name}: model lub konfiguracja nie obsługuje analizy z JSON Schema lub natywnego wyszukiwania. Sprawdź obsługę structured output i ustaw ${modelVariable} w config.json (lub w env, gdy nie ma go w pliku) na zgodny model w swoim limicie. Model nie został zmieniony automatycznie.`;
   if (analysis && error && typeof error === "object" && "name" in error && error.name === "AI_UnsupportedFunctionalityError") return configurationError;
   const status = providerErrorStatus(error);
@@ -63,7 +63,7 @@ function publicError(error: unknown, provider: "openrouter" | "google", analysis
       case 402:
         return `MAX: Brak środków na koncie ${name}. Sprawdź saldo konta.`;
       case 404:
-        return `MAX: Model jest niedostępny. Sprawdź ${provider === "google" ? "GEMINI_MODEL" : "OPENROUTER_MODEL"} w config.json lub env.`;
+        return `MAX: Model jest niedostępny. Sprawdź ${provider === "google" ? "GEMINI_MODEL" : "OPENSOURCE_MODEL"} w config.json lub env.`;
       case 429:
         return `MAX: ${name} zgłasza limit zapytań lub wyszukiwania (HTTP 429). Poczekaj i sprawdź limity tego modelu oraz wyszukiwania u dostawcy. Sam restart localhost nie odnawia limitu.`;
       case 503:
@@ -90,7 +90,7 @@ export async function POST(request: Request) {
   if (provider !== "openrouter" && provider !== "google") {
     return new Response("MAX: Nieznany dostawca modelu.", { status: 400 });
   }
-  const enabled = provider === "google" ? getSetting("GEMINI_ENABLED") : getSetting("OPENROUTER_ENABLED");
+  const enabled = provider === "google" ? getSetting("GEMINI_ENABLED") : getSetting("OPENSOURCE_ENABLED");
   if (enabled?.trim().toLowerCase() === "false") {
     return new Response("MAX: Ten dostawca jest wyłączony w konfiguracji (config.json lub env).", { status: 403 });
   }
@@ -102,12 +102,12 @@ export async function POST(request: Request) {
   }
   const duel = mode === "duel";
   const analysis = mode === "analysis";
-  const apiKey = (provider === "google" ? process.env.GOOGLE_GENERATIVE_AI_API_KEY : process.env.OPENROUTER_API_KEY)?.trim();
-  const model = (provider === "google" ? getSetting("GEMINI_MODEL") : getSetting("OPENROUTER_MODEL"))?.trim();
+  const apiKey = (provider === "google" ? process.env.GEMINI_API_KEY : process.env.OPENSOURCE_API_KEY)?.trim();
+  const model = (provider === "google" ? getSetting("GEMINI_MODEL") : getSetting("OPENSOURCE_MODEL"))?.trim();
 
   if (!apiKey || !model) {
     return new Response(
-      `MAX: Brakuje konfiguracji. Uzupełnij ${provider === "google" ? "GOOGLE_GENERATIVE_AI_API_KEY i GEMINI_MODEL" : "OPENROUTER_API_KEY i OPENROUTER_MODEL"} — klucz w .env.local, model w config.json lub env. Następnie uruchom serwer ponownie.`,
+      `MAX: Brakuje konfiguracji. Uzupełnij ${provider === "google" ? "GEMINI_API_KEY i GEMINI_MODEL" : "OPENSOURCE_API_KEY i OPENSOURCE_MODEL"} — klucz w .env.local, model w config.json lub env. Następnie uruchom serwer ponownie.`,
       { status: 503 },
     );
   }

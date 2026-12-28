@@ -1,6 +1,6 @@
 {
   "name": "max-chatbot",
-  "version": "0.5.4",
+  "version": "0.5.5",
   "private": true,
   "dependencies": {
     "@ai-sdk/anthropic": "4.0.106",

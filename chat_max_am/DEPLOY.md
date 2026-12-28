@@ -33,33 +33,18 @@ Wymagane do ochrony dostępu:
 - `SESSION_SECRET`
 - `BLOB_READ_WRITE_TOKEN` — dodawany przy połączeniu prywatnego Blob Store
 
-Dla OpenRouter:
+Klucze czatów:
 
-- `OPENROUTER_ENABLED`
-- `OPENROUTER_API_KEY`
-- `OPENROUTER_MODEL`
+- `OPENSOURCE_API_KEY` — OpenRouter, także obrazy
+- `GEMINI_API_KEY`
+- `GPT_API_KEY`
+- `CLAUDE_API_KEY`
 
-Dla Gemini:
+Klucz jest potrzebny tylko dla włączonego czatu. Modele (`*_MODEL`, `IMAGE_MODEL`) i włączniki (`*_ENABLED`) są w `config.json`, który ma pierwszeństwo; nie trzeba ich dodawać na Vercel.
 
-- `GEMINI_ENABLED`
-- `GOOGLE_GENERATIVE_AI_API_KEY`
-- `GEMINI_MODEL`
+Nazwy sprzed v05.05 nie są już czytane: `OPENROUTER_API_KEY` → `OPENSOURCE_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY` → `GEMINI_API_KEY`. Dodaj nowe zmienne przed wdrożeniem, a stare usuń po sprawdzeniu.
 
-Dla GPT:
-
-- `OPENAI_ENABLED`
-- `OPENAI_API_KEY`
-- `OPENAI_MODEL`
-
-Dla Claude:
-
-- `ANTHROPIC_ENABLED`
-- `ANTHROPIC_API_KEY`
-- `ANTHROPIC_MODEL`
-
-Modele z `config.json` mają pierwszeństwo; na Vercel wystarczą wtedy same klucze.
-
-Klucz i model są potrzebne tylko dla włączonego dostawcy. `AUTH_LEARNING_MODE` dotyczy lokalnego developmentu; na Vercel tryb nauki jest zawsze wyłączony. `NODE_ENV` i `VERCEL` ustawia platforma.
+`AUTH_LEARNING_MODE` dotyczy lokalnego developmentu; na Vercel tryb nauki jest zawsze wyłączony. `NODE_ENV` i `VERCEL` ustawia platforma.
 
 ## Obowiązkowe sprawdzenie opublikowanego adresu
 
