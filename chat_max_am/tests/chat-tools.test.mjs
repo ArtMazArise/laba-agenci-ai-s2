@@ -14,7 +14,9 @@ await schemaModule.link(() => {});
 const module = new vm.SourceTextModule(ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 }).outputText, { context: toolsContext });
-await module.link((name) => { if (name === "./chat-result") return schemaModule; throw Error("Unexpected runtime import"); });
+const providersModule = new vm.SourceTextModule(ts.transpileModule(await readFile(new URL("../lib/providers.ts", import.meta.url), "utf8"), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText, { context: toolsContext });
+await providersModule.link(() => { throw Error("Unexpected providers import"); });
+await module.link((name) => { if (name === "./chat-result") return schemaModule; if (name === "./providers") return providersModule; throw Error("Unexpected runtime import"); });
 await module.evaluate();
 const { parseTestQuestions, messageText, formatMessage, formatConversation, formatCombinedConversation, broadcastMessage } = module.namespace;
 
@@ -31,7 +33,7 @@ test("kopie czatu i całości umieszczają właściwy czas zaraz po autorze AI",
   const question = { id: "u", role: "user", metadata: { sharedTurnId: "t" }, parts: [{ type: "text", text: "Pytanie" }] };
   const reply = { id: "a", role: "assistant", parts: [{ type: "text", text: "Odpowiedź" }] };
   assert.match(formatConversation([question, reply], "MAX · OpenRouter", false, { a: 3400, u: 100 }), /MAX · OpenRouter\(3\.4s\): Odpowiedź/);
-  const copy = formatCombinedConversation([question, reply], [question, reply], false, { openrouter: { a: 3400 }, google: { a: 850 } });
+  const copy = formatCombinedConversation({ openrouter: [question, reply], google: [question, reply] }, false, { openrouter: { a: 3400 }, google: { a: 850 } });
   assert.match(copy, /MAX · OpenRouter\(3\.4s\): Odpowiedź/);
   assert.match(copy, /MAX · Gemini\(850ms\): Odpowiedź/);
   assert.equal(copy.match(/Ty: Pytanie/g).length, 1);
@@ -47,7 +49,7 @@ test("użyte narzędzia są deduplikowane i trafiają pod needs_review w każdej
     { type: "data-used-tools", data: ["web_search", "web_search", "customTool", null, 123, "<script>"] },
   ] };
   assert.equal(module.namespace.messageUsedTools(message).join(", "), "web_search, customTool");
-  for (const copy of [formatMessage(message, "MAX"), formatMessage(message, "MAX", true), formatConversation([question, message], "MAX"), formatCombinedConversation([question, message], [])]) {
+  for (const copy of [formatMessage(message, "MAX"), formatMessage(message, "MAX", true), formatConversation([question, message], "MAX"), formatCombinedConversation({ openrouter: [question, message] })]) {
     assert.match(copy, /needs_review = true\nużyto: web_search, customTool/);
   }
   assert.equal(module.namespace.messageUsedTools(question).length, 0);
@@ -188,12 +190,12 @@ test("kopiuj całość z JSON zachowuje wspólne pytanie raz i kolejność obu m
   const data = { category: "support", priority: "high", draft: "Odpowiedź Routera", needs_review: true };
   const reply = { id: "a", role: "assistant", parts: [{ type: "data-chat-result", data }] };
   const gemini = { id: "g", role: "assistant", parts: [{ type: "data-chat-result", data: { ...data, draft: "Odpowiedź Gemini" } }] };
-  const combined = formatCombinedConversation([question, reply], [question, gemini], true);
+  const combined = formatCombinedConversation({ openrouter: [question, reply], google: [question, gemini] }, true);
   assert.equal(combined.match(/Ty: Pomocy/g).length, 1);
   assert.equal(combined.match(/JSON:/g).length, 2);
   assert.ok(combined.indexOf("MAX · OpenRouter") < combined.indexOf("MAX · Gemini"));
   assert.match(combined, /"needs_review": true/);
-  const single = formatCombinedConversation([question, reply], [], true);
+  const single = formatCombinedConversation({ openrouter: [question, reply] }, true);
   assert.equal(single.match(/JSON:/g).length, 1);
   assert.doesNotMatch(single, /MAX · Gemini/);
 });
@@ -233,7 +235,7 @@ test("widok klienta zawiera szkic; kopie przywracają notatkę i needs_review", 
   assert.equal(result.review, "true");
   const question = { id: "u1", role: "user", parts: [{ type: "text", text: "Nie mogę się zalogować." }] };
   const reply = { id: "a1", role: "assistant", parts: [{ type: "text", text }] };
-  for (const copy of [formatMessage(reply, "MAX"), formatConversation([question, reply], "MAX"), formatCombinedConversation([question, reply], [])]) {
+  for (const copy of [formatMessage(reply, "MAX"), formatConversation([question, reply], "MAX"), formatCombinedConversation({ openrouter: [question, reply] })]) {
     assert.match(copy, /Napisz proszę/);
     assert.doesNotMatch(copy, /Kategoria|Szkic:/);
     assert.match(copy, /Do sprawdzenia: przyczyna problemu\.\nneeds_review = true/);
@@ -271,7 +273,7 @@ test("wspólna wiadomość uruchamia oba zaznaczone modele równocześnie", asyn
   let release;
   const waiting = new Promise((resolve) => { release = resolve; });
   const sender = (provider) => async (text) => { calls.push(`${provider}:${text}`); await waiting; };
-  const pending = broadcastMessage("  Co tu robisz?  ", { openrouter: true, google: true }, { openrouter: sender("openrouter"), google: sender("google") });
+  const pending = broadcastMessage("  Co tu robisz?  ", { openrouter: true, google: true }, (provider, text) => sender(provider)(text));
   assert.deepEqual(calls, ["openrouter:Co tu robisz?", "google:Co tu robisz?"]);
   release();
   assert.equal((await pending).length, 2);
@@ -279,7 +281,7 @@ test("wspólna wiadomość uruchamia oba zaznaczone modele równocześnie", asyn
 
 test("wspólna wiadomość pomija niezaznaczony model i pusty tekst", async () => {
   const calls = [];
-  const senders = { openrouter: async () => { calls.push("openrouter"); }, google: async () => { calls.push("google"); } };
+  const senders = async (provider) => { calls.push(provider); };
   await broadcastMessage("Test", { openrouter: false, google: true }, senders);
   await broadcastMessage(" ", { openrouter: true, google: true }, senders);
   await broadcastMessage("Test", { openrouter: false, google: false }, senders);
@@ -288,9 +290,9 @@ test("wspólna wiadomość pomija niezaznaczony model i pusty tekst", async () =
 
 test("błąd jednego modelu nie blokuje wiadomości do drugiego", async () => {
   let googleCalled = false;
-  const results = await broadcastMessage("Test", { openrouter: true, google: true }, {
-    openrouter: async () => { throw Error("Offline"); },
-    google: async () => { googleCalled = true; },
+  const results = await broadcastMessage("Test", { openrouter: true, google: true }, async (provider) => {
+    if (provider === "openrouter") throw Error("Offline");
+    googleCalled = true;
   });
   assert.equal(googleCalled, true);
   assert.equal(results[0].status, "rejected");
@@ -308,21 +310,21 @@ test("kopiuj całość: wspólne pytanie raz, potem OpenRouter i Gemini", () => 
   const answer = (id, text) => ({ id, role: "assistant", parts: [{ type: "text", text }] });
   const router = [question("r1", "shared1", 1), answer("r2", "Router 1"), question("r3", "shared2", 2), answer("r4", "Router 2")];
   const gemini = [question("g1", "shared1", 1), answer("g2", "Gemini 1"), question("g3", "shared2", 2), answer("g4", "Gemini 2")];
-  const result = formatCombinedConversation(router, gemini).split(`\n${"-".repeat(63)}\n`);
+  const result = formatCombinedConversation({ openrouter: router, google: gemini }).split(`\n${"-".repeat(63)}\n`);
   assert.deepEqual(result, ["Ty: Kim jesteś?", "MAX · OpenRouter: Router 1", "MAX · Gemini: Gemini 1", "Ty: Kim jesteś?", "MAX · OpenRouter: Router 2", "MAX · Gemini: Gemini 2"]);
 });
 
 test("kopiuj całość: brak odpowiedzi nie tworzy pustego wpisu; pojedyncze pytania pozostają osobno", () => {
   const question = (id, time) => ({ id, role: "user", metadata: { sentAt: time }, parts: [{ type: "text", text: "Test" }] });
   const answer = (id, text) => ({ id, role: "assistant", parts: [{ type: "text", text }] });
-  const result = formatCombinedConversation([question("r1", 2), answer("r2", "Router")], [question("g1", 1), answer("g2", "Gemini"), question("g3", 3)]);
+  const result = formatCombinedConversation({ openrouter: [question("r1", 2), answer("r2", "Router")], google: [question("g1", 1), answer("g2", "Gemini"), question("g3", 3)] });
   assert.deepEqual(result.split(`\n${"-".repeat(63)}\n`), ["Ty: Test", "MAX · Gemini: Gemini", "Ty: Test", "MAX · OpenRouter: Router", "Ty: Test"]);
 });
 
 test("wspólne pytanie z odpowiedzią tylko Gemini pomija OpenRouter", () => {
   const question = (id) => ({ id, role: "user", metadata: { sharedTurnId: "shared", sentAt: 1 }, parts: [{ type: "text", text: "Test" }] });
   const gemini = { id: "reply", role: "assistant", parts: [{ type: "text", text: "Odpowiedź" }] };
-  assert.equal(formatCombinedConversation([question("r")], [question("g"), gemini]), `Ty: Test\n${"-".repeat(63)}\nMAX · Gemini: Odpowiedź`);
+  assert.equal(formatCombinedConversation({ openrouter: [question("r")], google: [question("g"), gemini] }), `Ty: Test\n${"-".repeat(63)}\nMAX · Gemini: Odpowiedź`);
 });
 
 async function questionLoader(flag, contents) {
@@ -409,7 +411,7 @@ test('wybór miasta zachowuje cały zakres pytania i wysyła do zaznaczonych cza
     const sent = [];
     const completed = completeWeatherQuestion(question, 'Warszawa');
     await sendWithWeatherLocation(completed, false, () => assert.fail('Miasto już wybrano'), async (text) => {
-      await broadcastMessage(text, { openrouter: true, google: true }, { openrouter: async (value) => sent.push(['openrouter', value]), google: async (value) => sent.push(['google', value]) });
+      await broadcastMessage(text, { openrouter: true, google: true }, async (provider, value) => sent.push([provider, value]));
     });
     assert.deepEqual(sent, [['openrouter', `${question}\nMiejscowość: Warszawa`], ['google', `${question}\nMiejscowość: Warszawa`]]);
   }
@@ -482,7 +484,7 @@ test('kopia całego czatu i obu rozmów zachowuje obrazy i wspólne pytanie tylk
   const left = [question, reply('a1', 'Opis A.')], right = [question, reply('a2', 'Opis B.')];
   const chatHtml = formatConversation(left, 'MAX', false, {}, true);
   assert.ok(chatHtml.includes(png.url));
-  const combined = formatCombinedConversation(left, right, false, {}, true);
+  const combined = formatCombinedConversation({ openrouter: left, google: right }, false, {}, true);
   assert.equal((combined.match(/<img /g) ?? []).length, 1);
   assert.ok(combined.indexOf('Opisz obraz.') < combined.indexOf('Opis A.'));
   assert.ok(combined.indexOf('Opis A.') < combined.indexOf('Opis B.'));
@@ -645,8 +647,35 @@ test('statystyki narzędzi i czasu w kopii są walidowane niezależnie od krokó
 test('kopia czatu: brak pustych linii przy kreskach, także przy końcowych enterach wiadomości i w HTML', () => {
  const user={id:'compact-user',role:'user',parts:[{type:'text',text:'Pytanie\n\n'}]};
  const reply={id:'compact-reply',role:'assistant',parts:[{type:'text',text:'Odpowiedź\n\n'}]};
- for(const text of [formatConversation([user,reply],'MAX'),formatCombinedConversation([user,reply],[])]) assert.doesNotMatch(text,/\n\n-{63}|-{63}\n\n/);
+ for(const text of [formatConversation([user,reply],'MAX'),formatCombinedConversation({openrouter:[user,reply]})]) assert.doesNotMatch(text,/\n\n-{63}|-{63}\n\n/);
  const html=formatConversation([user,reply],'MAX',false,{},true);
  assert.match(html,/<hr style="margin:0;/);
  assert.match(html,/<article style="margin:0;padding:0">/);
+});
+
+test("cztery czaty: jedna wiadomość do wszystkich, wspólna kopia w stałej kolejności", async () => {
+  const { providers, forProviders } = providersModule.namespace;
+  const calls = [];
+  await broadcastMessage("Test", forProviders(() => true), async (provider) => { calls.push(provider); });
+  assert.equal(calls.join(), "openrouter,google,openai,anthropic");
+  const question = { id: "u", role: "user", metadata: { sharedTurnId: "t", sentAt: 1 }, parts: [{ type: "text", text: "Test" }] };
+  const copy = formatCombinedConversation(forProviders((provider) => [question, { id: provider, role: "assistant", parts: [{ type: "text", text: provider }] }]));
+  assert.equal(copy.split(`\n${"-".repeat(63)}\n`).join("|"), "Ty: Test|MAX · OpenRouter: openrouter|MAX · Gemini: google|MAX · GPT: openai|MAX · Claude: anthropic");
+  assert.equal(providers.length, 4);
+});
+
+test("wybór czatów: limit telefonu, start od dostawców z kluczem i pojedynek tylko dwóch", () => {
+  const { forProviders, limitSelection, initialSelection, duelPair, PHONE_CHAT_LIMIT } = providersModule.namespace;
+  const only = (...names) => forProviders((provider) => names.includes(provider));
+  const names = (flags) => Object.keys(flags).filter((provider) => flags[provider]).join();
+  const all = forProviders(() => true);
+  assert.equal(names(limitSelection(all, all)), "openrouter,google,openai,anthropic");
+  assert.equal(names(limitSelection(all, all, PHONE_CHAT_LIMIT)), "openrouter,google");
+  assert.equal(names(limitSelection(all, only("google", "anthropic"))), "google,anthropic");
+  assert.equal(names(initialSelection(all, only("openrouter", "google"))), "openrouter,google");
+  assert.equal(names(initialSelection(all, only("anthropic"))), "anthropic");
+  assert.equal(names(initialSelection(all, all)), "openrouter,google");
+  assert.equal(names(initialSelection(all, only())), "openrouter,google");
+  assert.equal(duelPair(only("openai", "anthropic")).join(), "openai,anthropic");
+  for (const flags of [only(), only("openai"), only("openai", "google", "anthropic"), all]) assert.equal(duelPair(flags), null);
 });

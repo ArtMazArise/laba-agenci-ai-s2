@@ -218,7 +218,7 @@ test("pojedynek: kolejność A-B-A, przekazanie odpowiedzi i stop bez następneg
     active -= 1;
     return `Odpowiedź ${name}`;
   };
-  await runDuel({ initialPrompt: "szkielety", responders: [respond("A"), respond("B")], signal: controller.signal,
+  await runDuel({ names: ["OpenRouter", "Gemini"], initialPrompt: "szkielety", responders: [respond("A"), respond("B")], signal: controller.signal,
     onTurn: (turn) => { if (turn === 3) controller.abort(); }, pause: async () => {},
   });
   assert.deepEqual(calls.map((call) => call.name), ["A", "B", "A"]);
@@ -229,7 +229,7 @@ test("pojedynek: kolejność A-B-A, przekazanie odpowiedzi i stop bez następneg
 test("pojedynek: błąd i pusta odpowiedź zatrzymują pętlę", async () => {
   for (const responder of [async () => null, async () => { throw Error("offline"); }]) {
     let secondCalls = 0;
-    await assert.rejects(runDuel({ initialPrompt: "test", responders: [responder, async () => { secondCalls += 1; return "B"; }],
+    await assert.rejects(runDuel({ names: ["OpenRouter", "Gemini"], initialPrompt: "test", responders: [responder, async () => { secondCalls += 1; return "B"; }],
       signal: new AbortController().signal, onTurn: () => {}, pause: async () => {},
     }));
     assert.equal(secondCalls, 0);
@@ -239,7 +239,7 @@ test("pojedynek: błąd i pusta odpowiedź zatrzymują pętlę", async () => {
 test("pojedynek: stop w trakcie odpowiedzi nie uruchamia drugiego modelu", async () => {
   const controller = new AbortController();
   let secondCalls = 0;
-  await runDuel({ initialPrompt: "test", responders: [async () => { controller.abort(); return "Przerwana odpowiedź"; }, async () => { secondCalls += 1; return "B"; }],
+  await runDuel({ names: ["OpenRouter", "Gemini"], initialPrompt: "test", responders: [async () => { controller.abort(); return "Przerwana odpowiedź"; }, async () => { secondCalls += 1; return "B"; }],
     signal: controller.signal, onTurn: () => assert.fail("Przerwana tura"), pause: async () => {},
   });
   assert.equal(secondCalls, 0);
@@ -249,7 +249,7 @@ test("pojedynek: stop przerywa oczekiwanie między turami", async () => {
   const controller = new AbortController();
   let calls = 0;
   const responder = async () => { calls += 1; return "Gotowe"; };
-  await runDuel({ initialPrompt: "test", responders: [responder, responder], signal: controller.signal,
+  await runDuel({ names: ["OpenRouter", "Gemini"], initialPrompt: "test", responders: [responder, responder], signal: controller.signal,
     onTurn: () => { setTimeout(() => controller.abort(), 10); },
   });
   assert.equal(calls, 1);
@@ -274,7 +274,7 @@ test("pauza i kontynuacja: następna tura czeka i zachowuje rozmówcę", async (
   let notifyPaused;
   const paused = new Promise((resolve) => { notifyPaused = resolve; });
   const respond = (name) => async (text) => { calls.push({ name, text }); return `Odpowiedź ${name}`; };
-  const running = runDuel({ initialPrompt: "test", responders: [respond("A"), respond("B")], signal: controller.signal,
+  const running = runDuel({ names: ["OpenRouter", "Gemini"], initialPrompt: "test", responders: [respond("A"), respond("B")], signal: controller.signal,
     waitForResume: gate.wait, pause: async () => {},
     onTurn: (turn) => {
       if (turn === 1) { gate.setPaused(true); notifyPaused(); }
@@ -296,7 +296,7 @@ test("stop podczas pauzy kończy pętlę bez kolejnego wywołania", async () => 
   gate.setPaused(true);
   let calls = 0;
   const respond = async () => { calls += 1; return "Nie powinno się wykonać"; };
-  const running = runDuel({ initialPrompt: "test", responders: [respond, respond], signal: controller.signal,
+  const running = runDuel({ names: ["OpenRouter", "Gemini"], initialPrompt: "test", responders: [respond, respond], signal: controller.signal,
     waitForResume: gate.wait, pause: async () => {}, onTurn: () => {},
   });
   controller.abort();
@@ -309,7 +309,7 @@ test("pojedynek od Gemini: kolejność B-A-B i poprawne podpisy rozmówców", as
   const controller = new AbortController();
   const calls = [];
   const respond = (name) => async (text) => { calls.push({ name, text }); return `Odpowiedź ${name}`; };
-  await runDuel({ initialPrompt: "Temat z pola Gemini", responders: [respond("OpenRouter"), respond("Gemini")],
+  await runDuel({ names: ["OpenRouter", "Gemini"], initialPrompt: "Temat z pola Gemini", responders: [respond("OpenRouter"), respond("Gemini")],
     startIndex: 1, signal: controller.signal, pause: async () => {},
     onTurn: (turn) => { if (turn === 3) controller.abort(); },
   });
@@ -338,6 +338,7 @@ test("partie po 5 rund: 10 odpowiedzi, pauza, zgoda i kolejne 10 odpowiedzi", as
   const paused = new Promise((resolve) => { notifyPaused = resolve; });
   const responder = (name) => async () => { calls.push(name); return name; };
   const running = runDuel({
+    names: ["OpenRouter", "Gemini"],
     initialPrompt: "test", responders: [responder("A"), responder("B")], signal: controller.signal,
     onTurn: () => {}, pause: async () => {}, roundsPerBatch: 5,
     onBatchComplete: async (rounds) => {
@@ -362,7 +363,7 @@ test("partie po 5 rund: 10 odpowiedzi, pauza, zgoda i kolejne 10 odpowiedzi", as
 test("partia konfigurowalna: 2 rundy; bez zgody brak dalszych wywołań", async () => {
   let calls = 0;
   const responder = async () => { calls += 1; return "MAX"; };
-  await runDuel({ initialPrompt: "test", responders: [responder, responder], signal: new AbortController().signal,
+  await runDuel({ names: ["OpenRouter", "Gemini"], initialPrompt: "test", responders: [responder, responder], signal: new AbortController().signal,
     roundsPerBatch: 2, onTurn: () => {}, pause: async () => {},
   });
   assert.equal(calls, 4);
@@ -376,7 +377,7 @@ test("Stop podczas automatycznej pauzy nie uruchamia kolejnej partii", async () 
   const gate = createDuelPause();
   let calls = 0;
   const responder = async () => { calls += 1; return "MAX"; };
-  await runDuel({ initialPrompt: "test", responders: [responder, responder], signal: controller.signal,
+  await runDuel({ names: ["OpenRouter", "Gemini"], initialPrompt: "test", responders: [responder, responder], signal: controller.signal,
     roundsPerBatch: 1, onTurn: () => {}, pause: async () => {},
     onBatchComplete: async () => {
       gate.setPaused(true);

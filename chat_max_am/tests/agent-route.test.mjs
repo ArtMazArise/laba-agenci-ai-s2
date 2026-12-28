@@ -9,6 +9,8 @@ import * as ai from 'ai';
 import { readFile } from 'node:fs/promises';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
+import { createOpenAI } from '@ai-sdk/openai';
+import { createAnthropic } from '@ai-sdk/anthropic';
 import { loadSettingsModule } from './settings-helper.mjs';
 import { loadPublicToolsModule } from './public-tools-helper.mjs';
 import { loadImagesModule, png } from './images-helper.mjs';
@@ -18,7 +20,27 @@ import { loadResponseModelModule } from './response-model-helper.mjs';
 const valid = { category: 'unknown', priority: 'normal', draft: 'Gotowe.', needs_review: false };
 const user = (text) => [{ id: 'u', role: 'user', parts: [{ type: 'text', text }] }];
 const compile = (s) => ts.transpileModule(s, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-async function setup({ allowed = true, steps = [], result = valid, finish = 'stop', status = 200, imageStatus = 200, signed = false, errorMessage = 'PRIVATE', stall = false, stallBody = false, timeoutScale, googleModel = 'test-google', config = {}, nbpStatus = 200 } = {}) {
+const sse = (events) => new Response(events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } });
+function openaiReply(body, action, result, step) {
+  const item = action ? { type: 'function_call', id: `fc-${step}`, call_id: `call-${step}`, name: action.name, arguments: JSON.stringify(action.input ?? {}), status: 'completed' }
+    : { type: 'message', id: `msg-${step}`, role: 'assistant', status: 'completed', content: [{ type: 'output_text', text: JSON.stringify(result), annotations: [] }] };
+  const response = { id: `resp-${step}`, created_at: 1, model: 'actual-gpt-version', output: [item], usage: { input_tokens: 10, output_tokens: 10 } };
+  if (!body.stream) return Response.json(response);
+  return sse([{ type: 'response.created', response: { ...response, output: [] } },
+    { type: 'response.output_item.added', output_index: 0, item: action ? { ...item, arguments: '' } : { ...item, content: [] } },
+    ...(action ? [{ type: 'response.function_call_arguments.delta', item_id: item.id, output_index: 0, delta: item.arguments }] : [{ type: 'response.output_text.delta', item_id: item.id, delta: item.content[0].text }]),
+    { type: 'response.output_item.done', output_index: 0, item }, { type: 'response.completed', response }]);
+}
+function anthropicReply(body, action, result, step) {
+  const content = action ? { type: 'tool_use', id: `call-${step}`, name: action.name, input: action.input ?? {} } : { type: 'text', text: JSON.stringify(result) };
+  const message = { type: 'message', id: `m-${step}`, model: 'actual-claude-version', role: 'assistant', stop_reason: action ? 'tool_use' : 'end_turn', stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 } };
+  if (!body.stream) return Response.json({ ...message, content: [content] });
+  return sse([{ type: 'message_start', message: { ...message, content: [], stop_reason: null } },
+    { type: 'content_block_start', index: 0, content_block: action ? { ...content, input: {} } : { type: 'text', text: '' } },
+    { type: 'content_block_delta', index: 0, delta: action ? { type: 'input_json_delta', partial_json: JSON.stringify(content.input) } : { type: 'text_delta', text: content.text } },
+    { type: 'content_block_stop', index: 0 }, { type: 'message_delta', delta: { stop_reason: message.stop_reason, stop_sequence: null }, usage: { output_tokens: 10 } }, { type: 'message_stop' }]);
+}
+async function setup({ env = {}, allowed = true, steps = [], result = valid, finish = 'stop', status = 200, imageStatus = 200, signed = false, errorMessage = 'PRIVATE', stall = false, stallBody = false, timeoutScale, googleModel = 'test-google', config = {}, nbpStatus = 200 } = {}) {
   const requests = [], images = [], timeouts = [], sourceRequests = [];
   let step = 0;
   const fakeFetch = async (url, init) => {
@@ -48,6 +70,8 @@ async function setup({ allowed = true, steps = [], result = valid, finish = 'sto
     } }), { headers: { 'content-type': 'text/event-stream' } });
     if (status !== 200) return Response.json({ error: { message: errorMessage, code: status } }, { status });
     const action = steps[step++];
+    if (String(url).includes('api.openai.com')) return openaiReply(body, action, result, step);
+    if (String(url).includes('api.anthropic.com')) return anthropicReply(body, action, result, step);
     const google = String(url).includes('generativelanguage');
     if (google) {
       const parts = action?.parallel ? action.parallel.map(a=>({functionCall:{name:a.name,args:a.input??{}}})) : action ? [{ functionCall: { name: action.name, args: action.input ?? {} } }] : [{ text: JSON.stringify(result) }];
@@ -64,7 +88,7 @@ async function setup({ allowed = true, steps = [], result = valid, finish = 'sto
     const chunks = [{ model: 'actual/router-model', choices: [{ index: 0, delta, finish_reason: null }] }, { model: 'actual/router-model', choices: [{ index: 0, delta: signed === 'late' && action ? { reasoning_details: [{ type: 'reasoning.encrypted', data: 'synthetic-signature', id: `call-${step}`, format: 'google-gemini-v1', index: 0 }] } : {}, finish_reason: action ? 'tool_calls' : finish }] }];
     return new Response(chunks.map((x) => `data: ${JSON.stringify(x)}\n\n`).join('') + 'data: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } });
   };
-  const context = vm.createContext({ fetch: fakeFetch, Buffer, Request, Response, Headers, URL, URLSearchParams, AbortSignal, AbortController, TextDecoder, TransformStream, atob, performance, process: { env: { OPENROUTER_API_KEY: 'test-key', OPENROUTER_MODEL: 'test-model', GOOGLE_GENERATIVE_AI_API_KEY: 'test-key', GEMINI_MODEL: googleModel } } });
+  const context = vm.createContext({ fetch: fakeFetch, Buffer, Request, Response, Headers, URL, URLSearchParams, AbortSignal, AbortController, TextDecoder, TransformStream, atob, performance, process: { env: { OPENROUTER_API_KEY: 'test-key', OPENROUTER_MODEL: 'test-model', GOOGLE_GENERATIVE_AI_API_KEY: 'test-key', GEMINI_MODEL: googleModel, OPENAI_API_KEY: 'test-key', OPENAI_MODEL: 'gpt-6.2-sol', ANTHROPIC_API_KEY: 'test-key', ANTHROPIC_MODEL: 'claude-sonnet-5-6', ...env } } });
   const settings = await loadSettingsModule(context, config);
   const publicTools = await loadPublicToolsModule(context);
   const timing = await loadTimingModule(context);
@@ -77,8 +101,10 @@ async function setup({ allowed = true, steps = [], result = valid, finish = 'sto
   const zlib = new vm.SyntheticModule(["deflateSync"], function () { this.setExport("deflateSync", deflateSync); }, { context });
   const reactModule = new vm.SyntheticModule(['createElement'], function () { this.setExport('createElement', createElement); }, { context });
   const ogModule = new vm.SyntheticModule(['ImageResponse'], function () { this.setExport('ImageResponse', ImageResponse); }, { context });
-  const modules = { react: reactModule, 'next/og': ogModule, "node:zlib": zlib, ai: aiModule, '@/lib/settings': settings, '@/lib/auth': auth, '@/lib/public-tools': publicTools, '@/lib/chat-timing': timing, '@/lib/chat-images': imagesModule, '@/lib/response-model': responseModel, '@openrouter/ai-sdk-provider': router, '@ai-sdk/google': google };
-  for (const [name, file] of [['./geocoding', '../lib/geocoding.ts'], ['@/lib/agent-budget', '../lib/agent-budget.ts'], ['@/lib/ui-settings', '../lib/ui-settings.ts'], ['@/lib/agent-progress', '../lib/agent-progress.ts'], ['@/lib/extra-tools', '../lib/extra-tools.ts'], ['@/lib/chat-result', '../lib/chat-result.ts'], ['@/app/api/image/route', '../app/api/image/route.ts'], ['./calendar-image', '../lib/calendar-image.ts'], ['./calendar-events', '../lib/calendar-events.ts'], ['./calendar-weather', '../lib/calendar-weather.ts'], ['./calendar-poster', '../lib/calendar-poster.ts'], ['@/lib/agent-tools', '../lib/agent-tools.ts'], ['agent', '../app/api/agent/route.ts']]) {
+  const modules = { react: reactModule, 'next/og': ogModule, "node:zlib": zlib, ai: aiModule, '@/lib/settings': settings, '@/lib/auth': auth, '@/lib/public-tools': publicTools, '@/lib/chat-timing': timing, '@/lib/chat-images': imagesModule, '@/lib/response-model': responseModel, '@openrouter/ai-sdk-provider': router, '@ai-sdk/google': google,
+    '@ai-sdk/openai': new vm.SyntheticModule(['createOpenAI'], function () { this.setExport('createOpenAI', createOpenAI); }, { context }),
+    '@ai-sdk/anthropic': new vm.SyntheticModule(['createAnthropic'], function () { this.setExport('createAnthropic', createAnthropic); }, { context }) };
+  for (const [name, file] of [['@/lib/providers', '../lib/providers.ts'], ['@/lib/provider-models', '../lib/provider-models.ts'], ['./geocoding', '../lib/geocoding.ts'], ['@/lib/agent-budget', '../lib/agent-budget.ts'], ['@/lib/ui-settings', '../lib/ui-settings.ts'], ['@/lib/agent-progress', '../lib/agent-progress.ts'], ['@/lib/extra-tools', '../lib/extra-tools.ts'], ['@/lib/chat-result', '../lib/chat-result.ts'], ['@/app/api/image/route', '../app/api/image/route.ts'], ['./calendar-image', '../lib/calendar-image.ts'], ['./calendar-events', '../lib/calendar-events.ts'], ['./calendar-weather', '../lib/calendar-weather.ts'], ['./calendar-poster', '../lib/calendar-poster.ts'], ['@/lib/agent-tools', '../lib/agent-tools.ts'], ['agent', '../app/api/agent/route.ts']]) {
     const module = new vm.SourceTextModule(compile(await readFile(new URL(file, import.meta.url), 'utf8')), { context });
     await module.link((id) => { assert.ok(modules[id], `Unexpected import: ${id}`); return modules[id]; });
     modules[name] = module;
@@ -106,7 +132,7 @@ test('/api/agent: odrzuca obce tryby, send_now i nadpisanie uprawnień', async (
 });
 
 test('chat: dwa różne narzędzia w jednym zadaniu, kolejność etykiet, streaming i obraz w UI; do modelu bez base64', async () => {
-  for (const provider of ['openrouter', 'google']) {
+  for (const provider of ['openrouter', 'google', 'openai', 'anthropic']) {
     const app = await setup({ steps: [{ name: 'aktualnyCzas' }, { name: 'generujObraz', input: { prompt: 'Plakat biegu po Plantach' } }] });
     const out = await app.post({ provider, mode: 'chat', messages: user('Podaj DOKŁADNIE godzinę z ms, potem wygeneruj plakat biegu.') });
     assert.equal(out.response.status, 200);
@@ -135,7 +161,7 @@ test('6 kroków: częściowe ustalenia, bez siódmego wywołania', async () => {
 });
 
 test('analyze: generateText bez stream do providera, Output.object i wszystkie cztery pola', async () => {
-  for (const provider of ['openrouter', 'google']) {
+  for (const provider of ['openrouter', 'google', 'openai', 'anthropic']) {
     const app = await setup();
     const out = await app.post({ provider, mode: 'analyze', messages: user('Nie mogę się zalogować.') });
     assert.deepEqual(out.chunks.find((c) => c.type === 'data-chat-result')?.data, valid, out.text);
@@ -999,4 +1025,64 @@ test('scenariusz sześciu kroków: brak końcowej odpowiedzi przy limicie 5, eta
  assert.ok(!result.chunks.some(c=>c.type==='data-chat-result'));assert.match(result.text,/action=list/);
  const notes=await bad.post({mode:'chat',messages:user('Wypisz notatki.')},'max_session=six-step-no-duplicate');
  assert.doesNotMatch(notes.text,/Nie wolno dublować zapisu/);
+});
+
+test('GPT i Claude: rzeczywisty model z odpowiedzi, wymuszenie narzędzia tylko tam, gdzie jest dozwolone', async () => {
+  for (const [provider, actual] of [['openai', 'actual-gpt-version'], ['anthropic', 'actual-claude-version']]) {
+    const app = await setup({ steps: [{ name: 'aktualnyCzas' }] });
+    const out = await app.post({ provider, mode: 'chat', messages: user('Podaj DOKŁADNIE godzinę z ms.') });
+    assert.deepEqual(out.chunks.find((c) => c.type === 'data-chat-result')?.data, valid, out.text);
+    assert.equal(out.chunks.find((c) => c.type === 'data-response-model').data.modelId, actual);
+    const [first, second] = app.requests;
+    assert.deepEqual(first.tools.map((tool) => tool.name), ['aktualnyCzas']);
+    if (provider === 'openai') {
+      assert.deepEqual(first.tool_choice, { type: 'function', name: 'aktualnyCzas' });
+      assert.equal(first.store, false);
+      assert.equal(first.tools[0].strict, false);
+    } else {
+      assert.equal(first.tool_choice.type, 'auto');
+      assert.match(JSON.stringify(first.system), /W tym kroku wywołaj narzędzie aktualnyCzas/);
+      assert.doesNotMatch(JSON.stringify(second.system), /W tym kroku wywołaj narzędzie/);
+      assert.equal(second.output_config.format.type, 'json_schema');
+    }
+  }
+});
+
+test('Claude: pominięcie wymaganego narzędzia nadal odrzuca odpowiedź', async () => {
+  const app = await setup();
+  const out = await app.post({ provider: 'anthropic', mode: 'chat', messages: user('Podaj DOKŁADNIE godzinę z ms.') });
+  assert.ok(out.chunks.some((c) => c.type === 'error' && /pominął wymagane narzędzie/.test(c.errorText)), out.text);
+  assert.ok(!out.chunks.some((c) => c.type === 'data-chat-result'));
+});
+
+test('model bez wymuszania narzędzi: jedno ponowienie z tool_choice=auto', async () => {
+  const app = await setup({ status: 404, errorMessage: "No endpoints found that support the provided 'tool_choice' value." });
+  await app.post({ provider: 'openrouter', mode: 'chat', messages: user('Podaj DOKŁADNIE godzinę z ms.') });
+  assert.equal(app.requests.length, 2);
+  assert.equal(app.requests[0].tool_choice.type, 'function');
+  assert.equal(app.requests[1].tool_choice, 'auto');
+});
+
+test('nowi dostawcy: brak klucza i brak środków dają konkretny komunikat', async () => {
+  const missing = await setup({ env: { OPENAI_API_KEY: '', ANTHROPIC_API_KEY: '' } });
+  for (const [provider, key] of [['openai', 'OPENAI_API_KEY'], ['anthropic', 'ANTHROPIC_API_KEY']]) {
+    const out = await missing.post({ provider, mode: 'chat', messages: user('Test') });
+    assert.equal(out.response.status, 503);
+    assert.match(out.text, new RegExp(key));
+  }
+  assert.equal(missing.requests.length, 0);
+  const empty = await setup({ status: 400, errorMessage: 'Your credit balance is too low to access the Anthropic API.' });
+  const out = await empty.post({ provider: 'anthropic', mode: 'chat', messages: user('Kim jesteś?') });
+  assert.match(out.text, /Brak środków na koncie Claude/);
+});
+
+test('wyszukiwarki GPT i Claude: osobne zapytanie z narzędziem dostawcy', async () => {
+  const app = await setup();
+  for (const [create, type, service] of [['createOpenAISearchTool', 'web_search', 'openai-search'], ['createClaudeSearchTool', 'web_search_20250305', 'anthropic-search']]) {
+    const services = [];
+    const output = await app.tools[create]('test-key', create.includes('Claude') ? 'claude-sonnet-5-6' : 'gpt-6.2-sol', new AbortController().signal, (name) => services.push(name)).execute({ query: 'test' });
+    assert.equal(output.ok, true);
+    assert.deepEqual(services, [service]);
+    assert.equal(app.requests.at(-1).tools[0].type, type);
+  }
 });

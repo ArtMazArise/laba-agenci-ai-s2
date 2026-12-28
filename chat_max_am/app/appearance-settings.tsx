@@ -7,6 +7,8 @@ const themes = [
   { id: "skeleton", icon: "☠", name: "Szkielet" },
   { id: "halloween", icon: "🎃", name: "Halloween" },
   { id: "gothic", icon: "☾", name: "Gotyk" },
+  { id: "christmas", icon: "🎄", name: "Święta" },
+  { id: "newyear", icon: "🎆", name: "Sylwester" },
 ] as const;
 const layouts = ["auto", "mobile", "desktop"] as const;
 const subscribe = (callback: () => void) => {

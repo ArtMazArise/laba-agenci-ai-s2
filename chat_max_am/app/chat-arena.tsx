@@ -11,7 +11,9 @@ import ImageAttachments, { useImageAttachments, prepareImagePart } from "./image
 import LogoutButton from "./logout-button";
 import ResponseCard from "./response-card";
 import DashboardWorkspace from "./dashboard-workspace";
-import HauntedScene, { Skull, Pumpkin } from "./haunted-scene";
+import ProviderToggles, { usePhoneLayout } from "./provider-toggles";
+import { duelPair, forProviders, initialSelection, isProviderId, limitSelection, PHONE_CHAT_LIMIT, providerInfo, providers, type ProviderFlags, type ProviderId as Provider } from "@/lib/providers";
+import HauntedScene, { Skull, Pumpkin, DarkTree, Firework } from "./haunted-scene";
 import BuildInfo, { type AppInfo } from "./build-info";
 import { DEFAULT_VISION_QUESTION } from "@/lib/chat-images";
 import imagePrompts from "../config/image-prompts.json";
@@ -28,10 +30,8 @@ const authenticatedFetch: typeof fetch = async (input, init) => {
 
 const StepLimitContext = createContext({ limit: 6, maximum: 6, setLimit: (_value: number) => {}, height: 600, setHeight: (_value: number | ((previous: number) => number)) => {} });
 
-const transports = {
-  openrouter: new DefaultChatTransport({ api: "/api/agent", body: { provider: "openrouter" }, fetch: authenticatedFetch }),
-  google: new DefaultChatTransport({ api: "/api/agent", body: { provider: "google" }, fetch: authenticatedFetch }),
-};
+const transports = forProviders((provider) => new DefaultChatTransport({ api: "/api/agent", body: { provider }, fetch: authenticatedFetch }));
+const chatTitle = (provider: Provider) => `MAX · ${providerInfo[provider].label}`;
 
 function pasteMessage(event: ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>, setValue: (value: string) => void) {
   const pasted = event.clipboardData.getData("text/plain");
@@ -46,7 +46,7 @@ function pasteMessage(event: ClipboardEvent<HTMLInputElement | HTMLTextAreaEleme
   requestAnimationFrame(() => input.setSelectionRange(start + text.length, start + text.length));
 }
 
-function useMaxChat(provider: "openrouter" | "google", mode: "chat" | "analysis", id: string = provider, location?: WeatherLocation, onCompleted?: (message: UIMessage) => void) {
+function useMaxChat(provider: Provider, mode: "chat" | "analysis", id: string, location?: WeatherLocation, onCompleted?: (message: UIMessage) => void) {
   const uiSettings = useContext(StepLimitContext);
   const { limit: maxSteps } = uiSettings;
   const startedAt = useRef<number | null>(null);
@@ -114,9 +114,26 @@ function useMaxChat(provider: "openrouter" | "google", mode: "chat" | "analysis"
 }
 
 type MaxChat = ReturnType<typeof useMaxChat>;
-type Provider = "openrouter" | "google";
-type EnabledProviders = Record<Provider, boolean>;
+type MaxChats = Record<Provider, MaxChat>;
 type ModelNames = Partial<Record<Provider, string>>;
+
+/** Komplet czatów; hooki zawsze w tej samej liczbie i kolejności, niezależnie od zaznaczeń. */
+function useMaxChats(mode: "chat" | "analysis", prefix: string, location?: WeatherLocation, onCompleted?: (provider: Provider, message: UIMessage) => void): MaxChats {
+  const openrouter = useMaxChat("openrouter", mode, `${prefix}openrouter`, location, (message) => onCompleted?.("openrouter", message));
+  const google = useMaxChat("google", mode, `${prefix}google`, location, (message) => onCompleted?.("google", message));
+  const openai = useMaxChat("openai", mode, `${prefix}openai`, location, (message) => onCompleted?.("openai", message));
+  const anthropic = useMaxChat("anthropic", mode, `${prefix}anthropic`, location, (message) => onCompleted?.("anthropic", message));
+  useEffect(() => () => { for (const chat of [openrouter, google, openai, anthropic]) void chat.stop(); }, [openrouter.stop, google.stop, openai.stop, anthropic.stop]);
+  return { openrouter, google, openai, anthropic };
+}
+const anyChat = (chats: MaxChats, test: (chat: MaxChat) => boolean) => providers.some((provider) => test(chats[provider]));
+const hasContent = (chat: MaxChat) => chat.messages.length > 0 || Boolean(chat.error);
+
+function CopyAll({ chats }: { chats: MaxChats }) {
+  const messages = forProviders((provider) => chats[provider].messages);
+  const times = forProviders((provider) => chats[provider].responseTimes);
+  return <>{[false, true].map((withJson) => <CopyButton key={String(withJson)} label={withJson ? "Kopiuj całość z JSON" : "Kopiuj całość"} text={formatCombinedConversation(messages, withJson, times)} html={formatCombinedConversation(messages, withJson, times, true)} />)}</>;
+}
 
 function PanelHeading({ title, modelName, chat, responseTime, children }: {
   title: string;
@@ -132,6 +149,8 @@ function PanelHeading({ title, modelName, chat, responseTime, children }: {
     <div className="panel-identity">
       <Skull className="panel-theme-icon panel-theme-skeleton" />
       <Pumpkin className="panel-theme-icon panel-theme-halloween" />
+      <DarkTree className="panel-theme-icon panel-theme-christmas" />
+      <Firework className="panel-theme-icon panel-theme-newyear" />
       <svg className="panel-theme-icon panel-theme-gothic" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20.7 14A9 9 0 0 1 10 3.3 9 9 0 1 0 20.7 14Z" fill="currentColor" /><path d="m17 2 .7 2.3L20 5l-2.3.7L17 8l-.7-2.3L14 5l2.3-.7Z" fill="currentColor" /></svg>
       <div className="panel-labels">
         <span className="panel-title">{title}<ResponseTime milliseconds={responseTime} /></span>
@@ -223,25 +242,22 @@ function AnalyzedImage({ url, index }: { url: string; index: number }) {
   </figure>;
 }
 
-function AnalysisWorkspace({ active, enabled, modelNames, setActive, onBusyChange, location }: {
-  active: EnabledProviders;
-  enabled: EnabledProviders;
+function AnalysisWorkspace({ active, toggles, modelNames, onBusyChange, location }: {
+  active: ProviderFlags;
+  toggles: (legend: string, disabled: boolean) => ReactNode;
   modelNames: ModelNames;
-  setActive: (value: EnabledProviders | ((previous: EnabledProviders) => EnabledProviders)) => void;
   onBusyChange: (busy: boolean) => void;
   location?: WeatherLocation;
 }) {
-  const openrouter = useMaxChat("openrouter", "analysis", "analysis-openrouter", location);
-  const google = useMaxChat("google", "analysis", "analysis-google", location);
+  const chats = useMaxChats("analysis", "analysis-", location);
   const [clientMessage, setClientMessage] = useState("");
   const [lastAnalysisWasImage, setLastAnalysisWasImage] = useState(false);
   const attachments = useImageAttachments();
   const sending = useRef(false);
-  const busy = openrouter.isBusy || google.isBusy;
+  const busy = anyChat(chats, (chat) => chat.isBusy);
   const visionView = attachments.files.length > 0 || lastAnalysisWasImage;
-  const activeCount = Number(active.openrouter) + Number(active.google);
+  const activeCount = providers.filter((provider) => active[provider]).length;
   useEffect(() => { onBusyChange(busy); }, [busy, onBusyChange]);
-  useEffect(() => () => { void openrouter.stop(); void google.stop(); }, [openrouter.stop, google.stop]);
 
   async function analyze(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -251,10 +267,10 @@ function AnalysisWorkspace({ active, enabled, modelNames, setActive, onBusyChang
     setLastAnalysisWasImage(files.length > 0);
     const sentAt = Date.now();
     attachments.clear();
-    try { await analyzeClientMessage(clientMessage.trim() || DEFAULT_VISION_QUESTION, active, {
-      openrouter: { clearConversation: openrouter.clearConversation, sendText: (text, turnId) => openrouter.sendText(text, turnId, sentAt, files) },
-      google: { clearConversation: google.clearConversation, sendText: (text, turnId) => google.sendText(text, turnId, sentAt, files) },
-    }, crypto.randomUUID()); }
+    try { await analyzeClientMessage(clientMessage.trim() || DEFAULT_VISION_QUESTION, active, forProviders((provider) => ({
+      clearConversation: chats[provider].clearConversation,
+      sendText: (text: string, turnId?: string) => chats[provider].sendText(text, turnId, sentAt, files),
+    })), crypto.randomUUID()); }
     finally { sending.current = false; }
   }
 
@@ -265,23 +281,19 @@ function AnalysisWorkspace({ active, enabled, modelNames, setActive, onBusyChang
       <label htmlFor="analysis-client-message">{visionView ? "Pytanie do obrazu (opcjonalnie)" : "Wiadomość klienta"}</label>
       <textarea onKeyDown={submitOnEnter} id="analysis-client-message" rows={7} value={clientMessage} onChange={(event) => setClientMessage(event.target.value)} onPaste={(event) => { if (!attachments.paste(event)) pasteMessage(event, setClientMessage); }} disabled={busy} placeholder={visionView ? "Domyślnie: opis obrazu w trzech konkretnych punktach…" : "Wklej wiadomość klienta…"} />
       <ImageAttachments attachments={attachments} disabled={busy} />
-      <fieldset className="provider-toggles" disabled={busy}>
-        <legend>Analizuj przez</legend>
-        <label><input type="checkbox" checked={active.openrouter} disabled={!enabled.openrouter} onChange={(event) => setActive((previous) => ({ ...previous, openrouter: event.target.checked }))} /> OpenRouter</label>
-        <label><input type="checkbox" checked={active.google} disabled={!enabled.google} onChange={(event) => setActive((previous) => ({ ...previous, google: event.target.checked }))} /> Gemini</label>
-      </fieldset>
+      {toggles("Analizuj przez", busy)}
       <div className="analysis-action-bar">
       <button type="submit" disabled={busy || !activeCount || attachments.reading || (!clientMessage.trim() && !attachments.files.length)}>{busy ? "Analizowanie…" : attachments.files.length ? "Analizuj zdjęcie" : "Analizuj wiadomość"}</button>
     <div className="analysis-copy-controls">
-      <CopyButton text={formatCombinedConversation(openrouter.messages, google.messages, false, { openrouter: openrouter.responseTimes, google: google.responseTimes })} html={formatCombinedConversation(openrouter.messages, google.messages, false, { openrouter: openrouter.responseTimes, google: google.responseTimes }, true)} label="Kopiuj całość" />
-      <CopyButton text={formatCombinedConversation(openrouter.messages, google.messages, true, { openrouter: openrouter.responseTimes, google: google.responseTimes })} html={formatCombinedConversation(openrouter.messages, google.messages, true, { openrouter: openrouter.responseTimes, google: google.responseTimes }, true)} label="Kopiuj całość z JSON" />
-      <button type="button" className="copy-button clear-chat-button" disabled={busy || (!openrouter.messages.length && !google.messages.length && !openrouter.error && !google.error)} onClick={() => { openrouter.clearConversation(); google.clearConversation(); setLastAnalysisWasImage(false); }}>Wyczyść</button>
+      <CopyAll chats={chats} />
+      <button type="button" className="copy-button clear-chat-button" disabled={busy || !anyChat(chats, hasContent)} onClick={() => { for (const provider of providers) chats[provider].clearConversation(); setLastAnalysisWasImage(false); }}>Wyczyść</button>
     </div>
       </div>
     </form>
     {!activeCount && <p className="chat-feedback">Włącz przynajmniej jeden model.</p>}
     <div className="analysis-results" data-count={activeCount}>
-      {([["openrouter", openrouter, "MAX · OpenRouter"], ["google", google, "MAX · Gemini"]] as const).filter(([provider]) => active[provider]).map(([provider, chat, title]) => {
+      {providers.filter((provider) => active[provider]).map((provider) => {
+        const chat = chats[provider], title = chatTitle(provider);
         const reply = [...chat.messages].reverse().find((message) => message.role === "assistant");
         const result = reply && messageResult(reply);
         const analyzedMessage = [...chat.messages].reverse().find((message) => message.role === "user");
@@ -334,7 +346,7 @@ function CalendarDetails({ data }: { data: unknown }) {
   return text ? <details className="message-metadata image-effective-prompt"><summary>Wydarzenia i uwagi</summary><pre>{text}</pre><CopyButton text={text} /></details> : null;
 }
 
-function GeneratorPicture({ picture, onRemove, onDescription }: { picture: UIMessage; onRemove: () => void; onDescription: (provider: Provider, reply: UIMessage) => void }) {
+function GeneratorPicture({ picture, available, onRemove, onDescription }: { picture: UIMessage; available: ProviderFlags; onRemove: () => void; onDescription: (provider: Provider, reply: UIMessage) => void }) {
   const images = messageImageUrls(picture);
   const generated = picture.parts.find((part) => part.type === "data-generated-image");
   const prompt = generated && "data" in generated && generated.data && typeof generated.data === "object" && "prompt" in generated.data && typeof generated.data.prompt === "string" ? generated.data.prompt : clientMessageText(picture).replace(/^Opis:\s*/i, "");
@@ -342,22 +354,20 @@ function GeneratorPicture({ picture, onRemove, onDescription }: { picture: UIMes
   const hybridCalendar = generated && "data" in generated && generated.data && typeof generated.data === "object" && "renderer" in generated.data && generated.data.renderer === "calendar-hybrid";
   const isCalendar = hybridCalendar || generated && "data" in generated && generated.data && typeof generated.data === "object" && "renderer" in generated.data && generated.data.renderer === "calendar-code";
   const requestedBy = generated && "data" in generated && generated.data && typeof generated.data === "object" && "requestedBy" in generated.data ? generated.data.requestedBy : undefined;
-  const requesterName = requestedBy === "openrouter" ? "MAX · OpenRouter" : requestedBy === "google" ? "MAX · Gemini" : "Generator";
+  const requesterName = isProviderId(requestedBy) ? chatTitle(requestedBy) : "Generator";
   const effectivePrompt = generated && "data" in generated && generated.data && typeof generated.data === "object" && "effectivePrompt" in generated.data && typeof generated.data.effectivePrompt === "string" ? generated.data.effectivePrompt : undefined;
-  const openrouter = useMaxChat("openrouter", "chat", `generator-vision-openrouter-${picture.id}`, undefined, (reply) => onDescription("openrouter", reply));
-  const google = useMaxChat("google", "chat", `generator-vision-google-${picture.id}`, undefined, (reply) => onDescription("google", reply));
+  const chats = useMaxChats("chat", `generator-vision-${picture.id}-`, undefined, onDescription);
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState("");
   const preparingRef = useRef(false);
-  const busy = preparing || openrouter.isBusy || google.isBusy;
-  useEffect(() => () => { void openrouter.stop(); void google.stop(); }, [openrouter.stop, google.stop]);
+  const busy = preparing || anyChat(chats, (chat) => chat.isBusy);
   async function describe(provider: Provider) {
     if (busy || preparingRef.current || !images[0]) return;
     preparingRef.current = true; setPreparing(true); setError("");
     try {
       const blob = await (await fetch(images[0])).blob();
       const file = await prepareImagePart(new File([blob], "wygenerowany-obraz", { type: blob.type }));
-      const chat = provider === "openrouter" ? openrouter : google;
+      const chat = chats[provider];
       chat.clearConversation();
       await chat.sendText(DEFAULT_VISION_QUESTION, undefined, Date.now(), [file]);
     } catch (error) { setError(error instanceof Error ? error.message : "Nie udało się opisać obrazu."); }
@@ -376,10 +386,11 @@ function GeneratorPicture({ picture, onRemove, onDescription }: { picture: UIMes
     {generated && "data" in generated && <CalendarDetails data={generated.data} />}
     <Sources message={picture} />
     {effectivePrompt && <details className="message-metadata image-effective-prompt"><summary>Pełny opis ze stylem MAX</summary><pre>{effectivePrompt}</pre><CopyButton text={effectivePrompt} /></details>}
-    <div className="generator-actions"><button type="button" className="copy-button" disabled={busy} onClick={() => void describe("openrouter")}>Opisz — OpenRouter</button><button type="button" className="copy-button" disabled={busy} onClick={() => void describe("google")}>Opisz — Gemini</button></div>
+    <div className="generator-actions">{providers.filter((provider) => available[provider]).map((provider) => <button key={provider} type="button" className="copy-button" disabled={busy} onClick={() => void describe(provider)}>Opisz — {providerInfo[provider].label}</button>)}</div>
     {error && <p className="questions-error" role="alert">{error}</p>}
     {busy && <p className="message-metadata" role="status">Analizuję obraz…</p>}
-    {([["openrouter", openrouter, "OpenRouter"], ["google", google, "Gemini"]] as const).map(([provider, chat, title]) => {
+    {providers.map((provider) => {
+      const chat = chats[provider], title = providerInfo[provider].label;
       const reply = [...chat.messages].reverse().find((message) => message.role === "assistant");
       const result = reply && messageResult(reply);
       const saved = picture.parts.find((part) => part.type === "data-vision-description" && part.data && typeof part.data === "object" && "provider" in part.data && part.data.provider === provider);
@@ -406,7 +417,7 @@ function ChatPanel({ chat, title, modelName, mode, dueling, canDuel, onStartDuel
   onStartDuel: (text: string) => boolean;
   onSendText: (text: string, files: FileUIPart[]) => Promise<void>;
   generating: boolean;
-  /** Wspólna wysyłka do obu czatów wciąż trwa; panel nie może wtedy przyjąć wiadomości. */
+  /** Wspólna wysyłka do zaznaczonych czatów wciąż trwa; panel nie może wtedy przyjąć wiadomości. */
   waiting: boolean;
   generationError: string;
 }) {
@@ -485,10 +496,10 @@ function ChatPanel({ chat, title, modelName, mode, dueling, canDuel, onStartDuel
     </div>
     <form className="panel-composer" onSubmit={handleSubmit}>
       <label className="sr-only" htmlFor={`draft-${chat.id}`}>Wiadomość do {title}</label>
-      <textarea rows={2} onKeyDown={submitOnEnter} id={`draft-${chat.id}`} placeholder="Napisz do tego MAX-a…" value={draft} onChange={(event) => setDraft(event.target.value)} onPaste={(event) => { if (!attachments.paste(event)) pasteMessage(event, setDraft); }} disabled={chat.isBusy || dueling || generating} autoComplete="off" />
+      <textarea rows={2} onKeyDown={submitOnEnter} id={`draft-${chat.id}`} placeholder="Napisz do tego MAX-a…" value={draft} onChange={(event) => setDraft(event.target.value)} onPaste={(event) => { if (!attachments.paste(event)) pasteMessage(event, setDraft); }} disabled={chat.isBusy || dueling || generating || waiting} autoComplete="off" />
       <div className="chat-actions">
         <button type="submit" disabled={(!draft.trim() && !attachments.files.length) || chat.isBusy || dueling || generating || waiting || attachments.reading}>{mode === "analysis" ? "Analizuj" : "Ślij"}</button>
-        <button type="button" className="secondary-button" disabled={mode === "analysis" || !draft.trim() || !canDuel || dueling || attachments.reading || attachments.files.length > 0} title="Zaczyna ten MAX. Oba czaty muszą być aktywne i gotowe." onClick={() => {
+        <button type="button" className="secondary-button" disabled={mode === "analysis" || !draft.trim() || !canDuel || dueling || attachments.reading || attachments.files.length > 0} title={canDuel ? "Zaczyna ten MAX." : "Pojedynek wymaga dokładnie dwóch zaznaczonych i gotowych czatów."} onClick={() => {
           if (onStartDuel(draft.trim())) setDraft("");
         }}>Pojedynek!</button>
       </div>
@@ -543,7 +554,7 @@ function QuestionPicker({ questions, value, onChange, disabled, inputRef, onPast
   </div>;
 }
 
-type ChatArenaProps = { enabled: EnabledProviders; modelNames?: ModelNames; roundsPerBatch?: number; appInfo: AppInfo; testQuestions?: { questions: string[]; invalid: boolean } };
+type ChatArenaProps = { enabled: ProviderFlags; configured: ProviderFlags; modelNames?: ModelNames; roundsPerBatch?: number; appInfo: AppInfo; testQuestions?: { questions: string[]; invalid: boolean } };
 
 export default function ChatArena({ maxStepLimit = 6, ...props }: ChatArenaProps & { maxStepLimit?: number }) {
   const [selectedLimit, setSelectedLimit] = useState(maxStepLimit);
@@ -553,7 +564,7 @@ export default function ChatArena({ maxStepLimit = 6, ...props }: ChatArenaProps
   return <StepLimitContext.Provider value={{ limit, maximum, height, setHeight, setLimit: (value) => { if (Number.isInteger(value) && value >= 1 && value <= maximum) setSelectedLimit(value); } }}><ChatArenaContent {...props} /></StepLimitContext.Provider>;
 }
 
-function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInfo, testQuestions = { questions: [], invalid: false } }: ChatArenaProps) {
+function ChatArenaContent({ enabled, configured, modelNames = {}, roundsPerBatch = 5, appInfo, testQuestions = { questions: [], invalid: false } }: ChatArenaProps) {
   const stepControl = useContext(StepLimitContext);
   const [mode, setMode] = useState<"chat" | "analysis" | "generator" | "dashboard">("chat");
   const [generatingImage, setGeneratingImage] = useState(false);
@@ -567,14 +578,12 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
   const [location, setLocation] = useState<WeatherLocation>();
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState("");
-  const [pendingWeather, setPendingWeather] = useState<{ question: string; targets: EnabledProviders } | null>(null);
+  const [pendingWeather, setPendingWeather] = useState<{ question: string; targets: ProviderFlags } | null>(null);
   const [customWeatherCity, setCustomWeatherCity] = useState("");
-  const openrouter = useMaxChat("openrouter", "chat", "openrouter", location);
-  const google = useMaxChat("google", "chat", "google", location);
-  const generatorRouter = useMaxChat("openrouter", "chat", "generator-openrouter", location);
-  const generatorGoogle = useMaxChat("google", "chat", "generator-google", location);
+  const chats = useMaxChats("chat", "", location);
+  const generators = useMaxChats("chat", "generator-", location);
   useEffect(() => {
-    const pictures = ([["openrouter", openrouter.messages], ["google", google.messages], ["openrouter", generatorRouter.messages], ["google", generatorGoogle.messages]] as const).flatMap(([requestedBy, messages]) => messages.flatMap((message, messageIndex) => message.parts.flatMap((part, index) => {
+    const pictures = [chats, generators].flatMap((group) => providers.map((provider) => [provider, group[provider].messages] as const)).flatMap(([requestedBy, messages]) => messages.flatMap((message, messageIndex) => message.parts.flatMap((part, index) => {
       if (part.type !== "data-generated-image" || !part.data || typeof part.data !== "object") return [];
       const data = part.data as Record<string, unknown>;
       const precedingUser = [...messages.slice(0, messageIndex)].reverse().find((item) => item.role === "user");
@@ -598,7 +607,7 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
       const fresh = pictures.filter((picture) => !ids.has(picture.id));
       return fresh.length ? [...fresh, ...previous] : previous;
     });
-  }, [openrouter.messages, google.messages, generatorRouter.messages, generatorGoogle.messages]);
+  }, [chats, generators].flatMap((group) => providers.map((provider) => group[provider].messages)));
   function requestLocation() {
     if (locating) return;
     setLocationError("");
@@ -620,8 +629,12 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
   const [sendingShared, setSendingShared] = useState(false);
   const sharedSending = useRef(false);
   const sharedInput = useRef<HTMLTextAreaElement>(null);
-  const [selection, setActive] = useState(enabled);
-  const active = { openrouter: selection.openrouter && enabled.openrouter, google: selection.google && enabled.google };
+  const [selection, setSelection] = useState(() => initialSelection(enabled, configured));
+  // Limit telefonu działa też po obrocie ekranu; wybór z szerokiego ekranu wraca po powrocie.
+  const chatLimit = usePhoneLayout() ? PHONE_CHAT_LIMIT : providers.length;
+  const active = limitSelection(selection, enabled, chatLimit);
+  const toggles = (legend: string, disabled: boolean) => <ProviderToggles legend={legend} active={active} enabled={enabled} configured={configured} disabled={disabled} limit={chatLimit}
+    onToggle={(provider, checked) => setSelection(limitSelection({ ...active, [provider]: checked }, enabled, chatLimit))} />;
   const { height: chatHeight, setHeight: setChatHeight } = stepControl;
   const [heightDraft, setHeightDraft] = useState("600");
   useEffect(() => { setHeightDraft(String(chatHeight)); }, [chatHeight]);
@@ -630,15 +643,15 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
   const [turns, setTurns] = useState(0);
   const [duelError, setDuelError] = useState("");
   const duelController = useRef<AbortController | null>(null);
-  const busy = openrouter.isBusy || google.isBusy || generatingImage;
-  const activeCount = Number(active.openrouter) + Number(active.google);
+  const busy = anyChat(chats, (chat) => chat.isBusy) || generatingImage;
+  const activeCount = providers.filter((provider) => active[provider]).length;
   const sharedDisabled = busy || dueling || sendingShared || sharedAttachments.reading || activeCount === 0;
+  const pair = duelPair(active);
   const weatherRequested = Boolean(pendingWeather);
 
   function clearAllConversations() {
     if (busy || duelController.current || sharedSending.current) return;
-    openrouter.clearConversation();
-    google.clearConversation();
+    for (const provider of providers) chats[provider].clearConversation();
     setPendingWeather(null);
     setCustomWeatherCity("");
     sharedAttachments.clear();
@@ -655,9 +668,9 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
     if (!prompt || prompt.length > 500) { setImageError("Opis obrazu musi mieć od 1 do 500 znaków."); return; }
     imageGenerating.current = true; setGeneratingImage(true); setImageError("");
     try {
-      await broadcastMessage(`Wygeneruj obraz: ${prompt}`, active, {
-        openrouter: async (text) => { generatorRouter.clearConversation(); await generatorRouter.sendText(text, undefined, Date.now(), [], value, exactImagePrompt); },
-        google: async (text) => { generatorGoogle.clearConversation(); await generatorGoogle.sendText(text, undefined, Date.now(), [], value, exactImagePrompt); },
+      await broadcastMessage(`Wygeneruj obraz: ${prompt}`, active, async (provider, text) => {
+        generators[provider].clearConversation();
+        await generators[provider].sendText(text, undefined, Date.now(), [], value, exactImagePrompt);
       });
     } catch (error) { setImageError(error instanceof Error ? error.message : "MAX: Nie udało się wygenerować obrazu."); }
     finally { imageGenerating.current = false; setGeneratingImage(false); }
@@ -668,10 +681,10 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
     await sendSharedText(sharedDraft);
   }
 
-  async function submitToChats(text: string, targets: EnabledProviders, files: FileUIPart[] = []) {
+  async function submitToChats(text: string, targets: ProviderFlags, files: FileUIPart[] = []) {
     if (sharedDisabled || sharedSending.current) return;
-    const selected = { openrouter: targets.openrouter && active.openrouter, google: targets.google && active.google };
-    if (!selected.openrouter && !selected.google) return;
+    const selected = limitSelection(targets, active);
+    if (!providers.some((provider) => selected[provider])) return;
     sharedSending.current = true;
     setSendingShared(true);
     const sharedTurnId = crypto.randomUUID();
@@ -680,10 +693,7 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
     setSharedDraft("");
     sharedAttachments.clear();
     try {
-      await broadcastMessage(text, selected, {
-        openrouter: (value) => openrouter.sendText(value, sharedTurnId, sentAt, files),
-        google: (value) => google.sendText(value, sharedTurnId, sentAt, files),
-      });
+      await broadcastMessage(text, selected, (provider, value) => chats[provider].sendText(value, sharedTurnId, sentAt, files));
     } finally { sharedSending.current = false; setSendingShared(false); }
   }
 
@@ -698,20 +708,21 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
   }
 
   async function sendPanelText(provider: Provider, value: string, files: FileUIPart[] = []) {
-    if ((provider === "openrouter" ? openrouter : google).isBusy || dueling || sharedSending.current) return;
-    if (files.length) { setPendingWeather(null); await (provider === "openrouter" ? openrouter : google).sendText(value.trim() || "Opisz załączone zdjęcie.", undefined, Date.now(), files); return; }
+    const chat = chats[provider];
+    if (chat.isBusy || dueling || sharedSending.current) return;
+    if (files.length) { setPendingWeather(null); await chat.sendText(value.trim() || "Opisz załączone zdjęcie.", undefined, Date.now(), files); return; }
     await sendWithWeatherLocation(value, Boolean(location), (question) => {
-      setPendingWeather({ question, targets: { openrouter: provider === "openrouter", google: provider === "google" } });
+      setPendingWeather({ question, targets: forProviders((id) => id === provider) });
     }, async (question) => {
       setPendingWeather(null);
-      await (provider === "openrouter" ? openrouter : google).sendText(question);
+      await chat.sendText(question);
     });
   }
 
   async function chooseWeatherCity(city: string) {
     if (!pendingWeather || !city.trim() || sharedDisabled || analysisBusy) return;
-    const selected = { openrouter: pendingWeather.targets.openrouter && active.openrouter, google: pendingWeather.targets.google && active.google };
-    if (!selected.openrouter && !selected.google) return;
+    const selected = limitSelection(pendingWeather.targets, active);
+    if (!providers.some((provider) => selected[provider])) return;
     await submitToChats(completeWeatherQuestion(pendingWeather.question, city), selected);
     setCustomWeatherCity("");
   }
@@ -720,16 +731,11 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
     if (location && pendingWeather && !busy && !dueling && !sharedSending.current) void submitToChats(pendingWeather.question, pendingWeather.targets);
   }, [location]);
 
-  useEffect(() => () => {
-    duelController.current?.abort();
-    void openrouter.stop();
-    void google.stop();
-  }, [openrouter.stop, google.stop]);
+  useEffect(() => () => duelController.current?.abort(), []);
 
   function stopDuel() {
     duelController.current?.abort();
-    void openrouter.stop();
-    void google.stop();
+    for (const provider of providers) { void chats[provider].stop(); void generators[provider].stop(); }
     // Kontroler zostaje zajęty do zakończenia pętli, więc nie powstaną dwie pętle.
   }
 
@@ -767,7 +773,7 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
   }
 
   function startDuel(provider: Provider, text: string): boolean {
-    if (!text.trim() || busy || sharedSending.current || duelController.current || activeCount !== 2) return false;
+    if (!text.trim() || busy || sharedSending.current || duelController.current || !pair?.includes(provider)) return false;
     const controller = new AbortController();
     duelController.current = controller;
     const gate = createDuelPause();
@@ -777,12 +783,12 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
     setDueling(true);
     setTurns(0);
     setDuelError("");
-    openrouter.clearError();
-    google.clearError();
+    for (const id of pair) chats[id].clearError();
     void runDuel({
       initialPrompt: text.trim(),
-      responders: [openrouter.reply, google.reply],
-      startIndex: provider === "google" ? 1 : 0,
+      responders: [chats[pair[0]].reply, chats[pair[1]].reply],
+      names: [providerInfo[pair[0]].label, providerInfo[pair[1]].label],
+      startIndex: provider === pair[1] ? 1 : 0,
       signal: controller.signal,
       onTurn: setTurns,
       roundsPerBatch,
@@ -824,7 +830,7 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
           <p className="eyebrow"><span /> PO DRUGIEJ STRONIE EKRANU</p>
         </div>
         <h1>Jestem <span>MAX</span>, od AM</h1>
-        <p className="subtitle"><span className="theme-intro theme-intro-skeleton">Twoja krypta.</span><span className="theme-intro theme-intro-halloween">Dyniowy zakątek.</span><span className="theme-intro theme-intro-gothic">Gotycki salon.</span>{" "}Wybierz jednego MAX-a lub zaproś obu do pojedynku.</p>
+        <p className="subtitle"><span className="theme-intro theme-intro-skeleton">Twoja krypta.</span><span className="theme-intro theme-intro-halloween">Dyniowy zakątek.</span><span className="theme-intro theme-intro-gothic">Gotycki salon.</span><span className="theme-intro theme-intro-christmas">Zaśnieżona krypta.</span><span className="theme-intro theme-intro-newyear">Krypta o północy.</span>{" "}Rozmawiaj z wybranymi MAX-ami albo wystaw dwóch do pojedynku.</p>
       </header>
       <div className="chat-height-controls top-chat-controls">
         {modeButtons}
@@ -840,7 +846,7 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
         <div className="chat-size-settings">
         <div className="local-step-limit">
         <label htmlFor="local-step-limit">Kroki <input id="local-step-limit" type="number" min={1} max={stepControl.maximum} step={1} value={stepControl.limit} disabled={busy || analysisBusy || dueling || generatingImage || sendingShared} onChange={(event) => stepControl.setLimit(event.currentTarget.valueAsNumber)} /></label>
-        <small title="Maksimum z konfiguracji · wspólny limit obu AI">/ {stepControl.maximum}</small>
+        <small title="Maksimum z konfiguracji · wspólny limit wszystkich AI">/ {stepControl.maximum}</small>
         <button type="button" className="copy-button" title="Przywróć maksimum" aria-label="Przywróć maksimum" disabled={busy || analysisBusy || dueling || generatingImage || sendingShared || stepControl.limit === stepControl.maximum} onClick={() => stepControl.setLimit(stepControl.maximum)}>↺</button>
       </div>
         {mode === "chat" && activeCount > 0 && <label className="height-editor"><span className="height-caption">Wysokość</span>
@@ -881,7 +887,7 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
           <button type="submit" className="secondary-button" disabled={sharedDisabled || analysisBusy || !customWeatherCity.trim()}>Sprawdź pogodę</button>
         </form>
       </div>}
-      <div hidden={mode !== "dashboard"}><DashboardWorkspace enabled={enabled} onBusyChange={setAnalysisBusy} /></div>
+      <div hidden={mode !== "dashboard"}><DashboardWorkspace enabled={enabled} configured={configured} onBusyChange={setAnalysisBusy} /></div>
       <section hidden={mode !== "generator"} className="generator-workspace" aria-labelledby="generator-title">
         <h2 id="generator-title">Generator grafiki</h2>
         <p className="message-metadata">Styl marki MAX · stosowany automatycznie</p>
@@ -890,21 +896,16 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
           <textarea onKeyDown={submitOnEnter} id="generator-prompt" rows={2} maxLength={500} value={generatorPrompt} disabled={generatingImage} onChange={(event) => setGeneratorPrompt(event.target.value)} placeholder="Opisz grafikę, którą chcesz wygenerować…" />
           <small className="message-metadata">{generatorPrompt.length}/500 znaków</small>
           <div className="image-prompt-suggestions" aria-label="Podpowiedzi opisów grafiki">{imagePrompts.prompts.map((item) => <button key={item.label} type="button" className="copy-button" disabled={generatingImage} onClick={() => setGeneratorPrompt(item.prompt)}>{item.label}</button>)}</div>
-          <fieldset className="provider-toggles" disabled={busy || dueling || analysisBusy || generatingImage}>
-            <legend>Zleć generowanie przez</legend>
-            <label><input type="checkbox" checked={active.openrouter} disabled={!enabled.openrouter} onChange={(event) => setActive((previous) => ({ ...previous, openrouter: event.target.checked }))} /> OpenRouter</label>
-            <label><input type="checkbox" checked={active.google} disabled={!enabled.google} onChange={(event) => setActive((previous) => ({ ...previous, google: event.target.checked }))} /> Gemini</label>
-          </fieldset>
+          {toggles("Zleć generowanie przez", busy || dueling || analysisBusy || generatingImage)}
           <small className="message-metadata">Każde zaznaczone AI zleca osobny obraz. Wybór jest wspólny z czatem.</small>
           <label className="exact-image-prompt"><input type="checkbox" checked={exactImagePrompt} disabled={busy || generatingImage || analysisBusy || dueling} onChange={(event) => setExactImagePrompt(event.target.checked)} /> Przekaż mój tekst bez zmian</label>
-          {exactImagePrompt && <small className="message-metadata">Oba AI przekażą identyczny tekst. Styl MAX jest dodawany jednakowo.</small>}
+          {exactImagePrompt && <small className="message-metadata">Każde AI przekaże identyczny tekst. Styl MAX jest dodawany jednakowo.</small>}
           <div className="generator-actions">
             <button type="submit" className="generate-image-button" disabled={busy || dueling || analysisBusy || generatingImage || !activeCount || !generatorPrompt.trim()}>{generatingImage ? "Generuję obraz…" : "Generuj"}</button>
             <button type="button" className="copy-button" disabled={generatingImage} onClick={() => setGeneratorPrompt((testQuestions.questions.find((question) => /^Wygeneruj obraz:/i.test(question)) ?? "Wygeneruj obraz: Artystyczna czaszka wampira, dwa kolory, czarne tło").replace(/^Wygeneruj obraz:\s*/i, ""))}>Wstaw przykład</button>
           </div>
           {imageError && <p className="questions-error" role="alert">{imageError}</p>}
-          {generatorRouter.error && <p className="questions-error" role="alert">OpenRouter: {generatorRouter.error.message}</p>}
-          {generatorGoogle.error && <p className="questions-error" role="alert">Gemini: {generatorGoogle.error.message}</p>}
+          {providers.map((provider) => generators[provider].error && <p key={provider} className="questions-error" role="alert">{providerInfo[provider].label}: {generators[provider].error.message}</p>)}
         </form>
         <div className="generator-toolbar">
           <div className="generator-actions">{generatedPictures.length > 0 && <>
@@ -913,7 +914,7 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
           </>}</div>
         </div>
         <div className="generator-results" role="log" aria-label="Wygenerowane grafiki" aria-busy={generatingImage}>
-          {generatedPictures.map((picture) => <GeneratorPicture key={picture.id} picture={picture} onRemove={() => setGeneratedPictures((previous) => previous.filter((item) => item.id !== picture.id))} onDescription={(provider, reply) => {
+          {generatedPictures.map((picture) => <GeneratorPicture key={picture.id} picture={picture} available={limitSelection(enabled, configured)} onRemove={() => setGeneratedPictures((previous) => previous.filter((item) => item.id !== picture.id))} onDescription={(provider, reply) => {
             const result = messageResult(reply);
             if (!result) return;
             setGeneratedPictures((previous) => previous.map((item) => item.id !== picture.id ? item : { ...item, parts: [...item.parts.filter((part) => !(part.type === "data-vision-description" && part.data && typeof part.data === "object" && "provider" in part.data && part.data.provider === provider)), { type: "data-vision-description", data: { provider, draft: result.draft, modelId: messageResponseModel(reply) ?? null } }] }));
@@ -921,15 +922,11 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
         </div>
       </section>
       <div hidden={mode !== "analysis"}>
-        <AnalysisWorkspace active={active} enabled={enabled} modelNames={modelNames} setActive={setActive} onBusyChange={setAnalysisBusy} location={location} />
+        <AnalysisWorkspace active={active} toggles={toggles} modelNames={modelNames} onBusyChange={setAnalysisBusy} location={location} />
       </div>
       <div hidden={mode !== "chat"}>
       <div className="arena-controls">
-        <fieldset className="provider-toggles" disabled={busy || dueling || sendingShared}>
-          <legend>Aktywne czaty</legend>
-          <label><input type="checkbox" checked={active.openrouter} disabled={!enabled.openrouter} onChange={(event) => setActive((previous) => ({ ...previous, openrouter: event.target.checked }))} /> OpenRouter{!enabled.openrouter && " · wyłączony w konfiguracji"}</label>
-          <label><input type="checkbox" checked={active.google} disabled={!enabled.google} onChange={(event) => setActive((previous) => ({ ...previous, google: event.target.checked }))} /> Gemini{!enabled.google && " · wyłączony w konfiguracji"}</label>
-        </fieldset>
+        {toggles("Aktywne czaty", busy || dueling || sendingShared)}
         <form className="shared-composer" onSubmit={(event) => void sendShared(event)}>
           <label className="sr-only" htmlFor="shared-question">Wiadomość do zaznaczonych czatów</label>
           <QuestionPicker questions={testQuestions.questions} value={sharedDraft} onChange={setSharedDraft} disabled={sharedDisabled} inputRef={sharedInput} onPaste={(event) => { if (!sharedAttachments.paste(event)) pasteMessage(event, setSharedDraft); }} />
@@ -938,19 +935,17 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
           <ImageAttachments attachments={sharedAttachments} disabled={sharedDisabled} />
         </form>
         <div className="copy-clear-controls">
-          <CopyButton text={formatCombinedConversation(openrouter.messages, google.messages, false, { openrouter: openrouter.responseTimes, google: google.responseTimes })} html={formatCombinedConversation(openrouter.messages, google.messages, false, { openrouter: openrouter.responseTimes, google: google.responseTimes }, true)} label="Kopiuj całość" />
-          <CopyButton text={formatCombinedConversation(openrouter.messages, google.messages, true, { openrouter: openrouter.responseTimes, google: google.responseTimes })} html={formatCombinedConversation(openrouter.messages, google.messages, true, { openrouter: openrouter.responseTimes, google: google.responseTimes }, true)} label="Kopiuj całość z JSON" />
-          <button type="button" className="copy-button clear-chat-button" disabled={busy || dueling || sendingShared || (!openrouter.messages.length && !google.messages.length && !openrouter.error && !google.error && !turns && !duelError)} onClick={clearAllConversations}>Wyczyść całość</button>
+          <CopyAll chats={chats} />
+          <button type="button" className="copy-button clear-chat-button" disabled={busy || dueling || sendingShared || (!anyChat(chats, hasContent) && !turns && !duelError)} onClick={clearAllConversations}>Wyczyść całość</button>
         </div>
         {imageError && <p className="questions-error" role="alert">{imageError}</p>}
         {testQuestions.invalid && <p className="questions-error" role="alert">Nie można odczytać listy z config/test-questions.json. Sprawdź plik i format JSON. Nadal możesz wpisać własną wiadomość.</p>}
       </div>
       <div className="chat-grid" data-count={activeCount} style={{ "--chat-height": `${chatHeight}px` } as CSSProperties}>
-        {active.openrouter && <ChatPanel generating={generatingImage} waiting={sendingShared} generationError={imageError} onSendText={(text, files) => sendPanelText("openrouter", text, files)} chat={openrouter} title="MAX · OpenRouter" modelName={modelNames.openrouter} mode={mode === "analysis" ? "analysis" : "chat"} dueling={dueling} canDuel={activeCount === 2 && !busy && !sendingShared} onStartDuel={(text) => startDuel("openrouter", text)} />}
-        {active.google && <ChatPanel generating={generatingImage} waiting={sendingShared} generationError={imageError} onSendText={(text, files) => sendPanelText("google", text, files)} chat={google} title="MAX · Gemini" modelName={modelNames.google} mode={mode === "analysis" ? "analysis" : "chat"} dueling={dueling} canDuel={activeCount === 2 && !busy && !sendingShared} onStartDuel={(text) => startDuel("google", text)} />}
+        {providers.filter((provider) => active[provider]).map((provider) => <ChatPanel key={provider} generating={generatingImage} waiting={sendingShared} generationError={imageError} onSendText={(text, files) => sendPanelText(provider, text, files)} chat={chats[provider]} title={chatTitle(provider)} modelName={modelNames[provider]} mode={mode === "analysis" ? "analysis" : "chat"} dueling={dueling} canDuel={pair !== null && !busy && !sendingShared} onStartDuel={(text) => startDuel(provider, text)} />)}
       </div>
       <div className="duel-controls">
-        <p className="duel-status" role="status">{batchQuestion ? `Ukończono ${Math.floor(turns / 2)} rund. Czy chcesz kontynuować przez kolejne ${roundsPerBatch} rund?` : dueling ? `${paused ? busy ? "Pauza po bieżącej odpowiedzi" : "Pojedynek wstrzymany" : "Pojedynek trwa"} · ukończone rundy: ${Math.floor(turns / 2)} · wypowiedzi: ${turns}` : activeCount === 0 ? "Włącz przynajmniej jeden czat powyżej." : activeCount === 1 ? "Tryb jednego czatu. Zaznacz drugi model, aby uruchomić pojedynek." : turns ? `Pojedynek zakończony · rundy: ${Math.floor(turns / 2)} · wypowiedzi: ${turns}` : `Wpisz temat i kliknij Pojedynek! Automatyczna pauza co ${roundsPerBatch} rund.`}</p>
+        <p className="duel-status" role="status">{batchQuestion ? `Ukończono ${Math.floor(turns / 2)} rund. Czy chcesz kontynuować przez kolejne ${roundsPerBatch} rund?` : dueling ? `${paused ? busy ? "Pauza po bieżącej odpowiedzi" : "Pojedynek wstrzymany" : "Pojedynek trwa"} · ukończone rundy: ${Math.floor(turns / 2)} · wypowiedzi: ${turns}` : activeCount === 0 ? "Włącz przynajmniej jeden czat powyżej." : activeCount === 1 ? "Tryb jednego czatu. Zaznacz drugi czat, aby uruchomić pojedynek." : activeCount > 2 ? "Pojedynek wymaga dokładnie dwóch zaznaczonych czatów." : turns ? `Pojedynek zakończony · rundy: ${Math.floor(turns / 2)} · wypowiedzi: ${turns}` : `Wpisz temat i kliknij Pojedynek! Automatyczna pauza co ${roundsPerBatch} rund.`}</p>
         <div className="duel-toolbar">
           <div className="duel-buttons">
             <button className="secondary-button" onClick={togglePause} disabled={!dueling}>{batchQuestion ? `Tak, kolejne ${roundsPerBatch} rund` : paused ? "Kontynuuj" : "Pauza"}</button>
@@ -961,7 +956,7 @@ function ChatArenaContent({ enabled, modelNames = {}, roundsPerBatch = 5, appInf
         {duelError && <p className="chat-feedback chat-error" role="alert">{duelError}</p>}
       </div>
       </div>
-      <p className="footer-note"><span className="theme-intro theme-intro-skeleton">Tylko Ty, mrok i dwa głosy z zaświatów.</span><span className="theme-intro theme-intro-halloween">Tylko Ty, dyniowy blask i dwa niespokojne duchy.</span><span className="theme-intro theme-intro-gothic">Tylko Ty, cień katedry i szept dwóch kruków.</span></p>
+      <p className="footer-note"><span className="theme-intro theme-intro-skeleton">Tylko Ty, mrok i głosy z zaświatów.</span><span className="theme-intro theme-intro-halloween">Tylko Ty, dyniowy blask i niespokojne duchy.</span><span className="theme-intro theme-intro-gothic">Tylko Ty, cień katedry i szept kruków.</span><span className="theme-intro theme-intro-christmas">Tylko Ty, przygasłe lampki i kolędy z zaświatów.</span><span className="theme-intro theme-intro-newyear">Tylko Ty, ostatnie odliczanie i echo dawnych toastów.</span></p>
       <BuildInfo info={appInfo} />
     </main>
   </>;

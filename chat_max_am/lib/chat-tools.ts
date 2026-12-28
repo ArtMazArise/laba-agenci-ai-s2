@@ -1,6 +1,7 @@
 import type { ChatTiming, ChatRequestDiagnostics } from "./chat-timing";
 import type { UIMessage } from "ai";
 import { isChatResult, type ChatRequestMode } from "./chat-result";
+import { forProviders, isProviderId, providerInfo, providers, type ProviderFlags, type ProviderId } from "./providers";
 
 export function messageResponseModel(message: Pick<UIMessage, "parts">): string | null | undefined {
   const part = [...message.parts].reverse().find((item) => item.type === "data-response-model");
@@ -24,7 +25,7 @@ export function messageRequest(message: Pick<UIMessage, "parts">): ChatRequestDi
   const part = [...message.parts].reverse().find((item) => item.type === "data-request");
   if (!part || !("data" in part) || !part.data || typeof part.data !== "object") return;
   const data = part.data as Record<string, unknown>;
-  if ((data.endpoint !== "/api/chat" && data.endpoint !== "/api/agent") || (data.provider !== "openrouter" && data.provider !== "google") || !["chat", "analysis", "duel"].includes(String(data.mode)) || typeof data.model !== "string" || typeof data.message !== "string" || typeof data.historyMessageCount !== "number" || !Number.isInteger(data.historyMessageCount) || data.historyMessageCount < 0 || !Array.isArray(data.toolCalls)) return;
+  if ((data.endpoint !== "/api/chat" && data.endpoint !== "/api/agent") || !isProviderId(data.provider) || !["chat", "analysis", "duel"].includes(String(data.mode)) || typeof data.model !== "string" || typeof data.message !== "string" || typeof data.historyMessageCount !== "number" || !Number.isInteger(data.historyMessageCount) || data.historyMessageCount < 0 || !Array.isArray(data.toolCalls)) return;
   const safeInput = (input: unknown): Record<string, string | number | boolean | null> => {
     if (!input || typeof input !== "object" || Array.isArray(input)) return {};
     return Object.fromEntries(Object.entries(input).filter(([key, value]) => ["city", "startOffsetDays", "days", "currency", "date", "prompt", "query", "from", "to", "time", "fromZone", "toZone", "year", "month", "weatherCity", "cellHeight"].includes(key) && (value === null || typeof value === "string" || typeof value === "boolean" || typeof value === "number" && Number.isFinite(value))));
@@ -35,7 +36,7 @@ export function messageRequest(message: Pick<UIMessage, "parts">): ChatRequestDi
   const policy = data.requestPolicy as Record<string, unknown> | undefined;
   const requestPolicy: ChatRequestDiagnostics["requestPolicy"] = policy && ["simple_chat", "agent", "analysis"].includes(String(policy.profile)) && typeof policy.timeoutMs === "number" && Number.isFinite(policy.timeoutMs) && policy.timeoutMs > 0 && policy.timeoutMs <= 60_000 && typeof policy.structuredOutput === "boolean" && Array.isArray(policy.toolNames) && policy.toolNames.every((name) => typeof name === "string" && /^[A-Za-z]\w{0,63}$/.test(name)) ? { profile: policy.profile as "simple_chat" | "agent" | "analysis", timeoutMs: policy.timeoutMs, structuredOutput: policy.structuredOutput, ...(Number.isInteger(policy.stepLimit) && Number(policy.stepLimit) >= 1 && Number(policy.stepLimit) <= 100 ? { stepLimit: Number(policy.stepLimit) } : {}), toolNames: policy.toolNames as string[] } : undefined;
   const f = data.failure as Record<string, unknown> | undefined;
-  const failure: ChatRequestDiagnostics["failure"] = f && typeof f.code === "string" && /^[A-Z_]{1,64}$/.test(f.code) && (f.statusCode === null || typeof f.statusCode === "number" && Number.isInteger(f.statusCode) && f.statusCode >= 400 && f.statusCode <= 599) && (f.finishReason === null || typeof f.finishReason === "string" && /^[a-z-]{1,32}$/.test(f.finishReason)) && (f.stage === "before_tool" || f.stage === "after_tool") && Array.isArray(f.requiredTools) && f.requiredTools.every((v) => typeof v === "string" && /^[A-Za-z]\w{0,63}$/.test(v)) && typeof f.message === "string" && f.message.startsWith("MAX:") && f.message.length <= 1200 ? { ...(["thought_signature", "tool_schema", "tool_choice", "routing"].includes(String(f.providerHint)) ? { providerHint: f.providerHint as "thought_signature" | "tool_schema" | "tool_choice" | "routing" } : {}), code: f.code, statusCode: f.statusCode as number | null, finishReason: f.finishReason as string | null, stage: f.stage, requiredTools: f.requiredTools as string[], message: f.message } : undefined;
+  const failure: ChatRequestDiagnostics["failure"] = f && typeof f.code === "string" && /^[A-Z_]{1,64}$/.test(f.code) && (f.statusCode === null || typeof f.statusCode === "number" && Number.isInteger(f.statusCode) && f.statusCode >= 400 && f.statusCode <= 599) && (f.finishReason === null || typeof f.finishReason === "string" && /^[a-z-]{1,32}$/.test(f.finishReason)) && (f.stage === "before_tool" || f.stage === "after_tool") && Array.isArray(f.requiredTools) && f.requiredTools.every((v) => typeof v === "string" && /^[A-Za-z]\w{0,63}$/.test(v)) && typeof f.message === "string" && f.message.startsWith("MAX:") && f.message.length <= 1200 ? { ...(["thought_signature", "tool_schema", "tool_choice", "routing", "billing"].includes(String(f.providerHint)) ? { providerHint: f.providerHint as "thought_signature" | "tool_schema" | "tool_choice" | "routing" | "billing" } : {}), code: f.code, statusCode: f.statusCode as number | null, finishReason: f.finishReason as string | null, stage: f.stage, requiredTools: f.requiredTools as string[], message: f.message } : undefined;
   return { endpoint: data.endpoint, provider: data.provider, model: data.model, mode: data.mode as ChatRequestDiagnostics["mode"], message: data.message, historyMessageCount: data.historyMessageCount, location, toolCalls, ...(requestPolicy ? { requestPolicy } : {}), ...(failure ? { failure } : {}), ...(Array.isArray(data.images) ? { images: data.images.flatMap((image) => image && typeof image.filename === "string" && typeof image.mediaType === "string" && typeof image.sizeBytes === "number" && Number.isFinite(image.sizeBytes) && image.sizeBytes >= 0 ? [{ filename: image.filename, mediaType: image.mediaType, sizeBytes: image.sizeBytes }] : []) } : {}) };
 }
 
@@ -143,7 +144,7 @@ export function messageUiSettings(message: Pick<UIMessage, "parts">, maximum: nu
 }
 
 export function messageNetworkUsage(message: Pick<UIMessage, "parts">): string[] {
-  const labels: Record<string, string> = { "mf-vat": "API Ministerstwa Finansów", "sunrise-sunset": "API Sunrise-Sunset.org", wikipedia: "polska Wikipedia", nbp: "API NBP", "open-meteo": "API Open-Meteo", nager: "API Nager.Holidays", "google-search": "wyszukiwarka Google", "openrouter-search": "wyszukiwarka OpenRouter (native)" };
+  const labels: Record<string, string> = { "mf-vat": "API Ministerstwa Finansów", "sunrise-sunset": "API Sunrise-Sunset.org", wikipedia: "polska Wikipedia", nbp: "API NBP", "open-meteo": "API Open-Meteo", nager: "API Nager.Holidays", "google-search": "wyszukiwarka Google", "openrouter-search": "wyszukiwarka OpenRouter (native)", "openai-search": "wyszukiwarka OpenAI", "anthropic-search": "wyszukiwarka Claude" };
   const services = message.parts.flatMap((part) => part.type === "data-network-usage" && Array.isArray(part.data) ? part.data : []);
   return [...new Set(services.filter((service): service is string => typeof service === "string" && Object.hasOwn(labels, service)).map((service) => labels[service]))];
 }
@@ -211,8 +212,8 @@ function copyMessageText(message: Pick<UIMessage, "role" | "parts">, withJson: b
   for (const part of message.parts) {
     if (part.type !== "data-vision-description" || !part.data || typeof part.data !== "object") continue;
     const data = part.data as Record<string, unknown>;
-    if ((data.provider !== "openrouter" && data.provider !== "google") || typeof data.draft !== "string") continue;
-    copy += `\nOpis zdjęcia — ${data.provider === "google" ? "Gemini" : "OpenRouter"}: ${data.draft}\nModel: ${typeof data.modelId === "string" ? data.modelId : "dostawca nie potwierdził identyfikatora"}`;
+    if (!isProviderId(data.provider) || typeof data.draft !== "string") continue;
+    copy += `\nOpis zdjęcia — ${providerInfo[data.provider].label}: ${data.draft}\nModel: ${typeof data.modelId === "string" ? data.modelId : "dostawca nie potwierdził identyfikatora"}`;
   }
   for (const part of message.parts) {
     if (part.type === "data-generated-image") { const details = calendarDetailsText(part.data); if (details) copy += `\nWydarzenia i uwagi:\n${details}`; }
@@ -220,7 +221,7 @@ function copyMessageText(message: Pick<UIMessage, "role" | "parts">, withJson: b
     if (part.type === "data-generated-image" && part.data && typeof part.data === "object" && "renderer" in part.data && part.data.renderer === "calendar-hybrid") copy += `\nWykonanie: ilustracja AI + daty i podpisy nałożone kodem.\nModel ilustracji: ${"modelId" in part.data && typeof part.data.modelId === "string" ? part.data.modelId : "dostawca nie potwierdził"}`;
     if (part.type === "data-generated-image" && part.data && typeof part.data === "object" && "requestedBy" in part.data) {
       const provider = part.data.requestedBy;
-      if (provider === "openrouter" || provider === "google") copy += `\nZlecił: MAX · ${provider === "google" ? "Gemini" : "OpenRouter"}`;
+      if (isProviderId(provider)) copy += `\nZlecił: MAX · ${providerInfo[provider].label}`;
     }
   }
   if (withJson && result) copy += `\nJSON:\n${JSON.stringify(result, null, 2)}`;
@@ -299,10 +300,11 @@ export function formatConversation(messages: UIMessage[], assistantName: string,
   return messages.filter((message) => messageText(message).trim() || messageImageUrls(message).length).map((message) => asHtml ? formatMessageHtml(message, assistantName, withJson, responseTimes[message.id]) : formatMessage(message, assistantName, withJson, responseTimes[message.id])).map((text) => asHtml ? text : text.trim()).join(asHtml ? '<hr style="margin:0;border:0;border-top:1px solid #888">' : `\n${"-".repeat(63)}\n`);
 }
 
-export function formatCombinedConversation(openrouter: UIMessage[], google: UIMessage[], withJson = false, responseTimes: Partial<Record<"openrouter" | "google", Record<string, number>>> = {}, asHtml = false) {
-  type Group = { question: string; sentAt: number; order: number; openrouter: string[]; google: string[] };
+export function formatCombinedConversation(conversations: Partial<Record<ProviderId, UIMessage[]>>, withJson = false, responseTimes: Partial<Record<ProviderId, Record<string, number>>> = {}, asHtml = false) {
+  type Group = { question: string; sentAt: number; order: number; replies: Record<ProviderId, string[]> };
   const groups = new Map<string, Group>();
-  for (const [provider, messages] of [["openrouter", openrouter], ["google", google]] as const) {
+  for (const provider of providers) {
+    const messages = conversations[provider] ?? [], title = `MAX · ${providerInfo[provider].label}`;
     let current: Group | undefined;
     for (const message of messages) {
       if (message.role === "user") {
@@ -310,19 +312,18 @@ export function formatCombinedConversation(openrouter: UIMessage[], google: UIMe
         const key = typeof metadata.sharedTurnId === "string" ? `shared:${metadata.sharedTurnId}` : `${provider}:${message.id}`;
         current = groups.get(key);
         if (!current) {
-          current = { question: asHtml ? formatMessageHtml(message, "Ty", withJson) : messageText(message), sentAt: typeof metadata.sentAt === "number" && Number.isFinite(metadata.sentAt) ? metadata.sentAt : 0, order: groups.size, openrouter: [], google: [] };
+          current = { question: asHtml ? formatMessageHtml(message, "Ty", withJson) : messageText(message), sentAt: typeof metadata.sentAt === "number" && Number.isFinite(metadata.sentAt) ? metadata.sentAt : 0, order: groups.size, replies: forProviders(() => []) };
           groups.set(key, current);
         }
       } else if (message.role === "assistant" && current) {
         const text = copyMessageText(message, withJson);
-        if (text || messageImageUrls(message).length) current[provider].push(asHtml ? formatMessageHtml(message, provider === "openrouter" ? "MAX · OpenRouter" : "MAX · Gemini", withJson, responseTimes[provider]?.[message.id]) : formatMessage(message, provider === "openrouter" ? "MAX · OpenRouter" : "MAX · Gemini", withJson, responseTimes[provider]?.[message.id]));
+        if (text || messageImageUrls(message).length) current.replies[provider].push(asHtml ? formatMessageHtml(message, title, withJson, responseTimes[provider]?.[message.id]) : formatMessage(message, title, withJson, responseTimes[provider]?.[message.id]));
       }
     }
   }
   return [...groups.values()].sort((a, b) => a.sentAt - b.sentAt || a.order - b.order).flatMap((group) => [
     ...(group.question ? [asHtml ? group.question : `Ty: ${group.question}`] : []),
-    ...group.openrouter,
-    ...group.google,
+    ...providers.flatMap((provider) => group.replies[provider]),
   ]).map((text) => asHtml ? text : text.trim()).join(asHtml ? '<hr style="margin:0;border:0;border-top:1px solid #888">' : `\n${"-".repeat(63)}\n`);
 }
 
@@ -353,20 +354,21 @@ export async function sendWithWeatherLocation(text: string, hasLocation: boolean
   await send(question);
 }
 
-export async function broadcastMessage(text: string, active: Record<"openrouter" | "google", boolean>, senders: Record<"openrouter" | "google", (text: string) => Promise<void>>) {
+export async function broadcastMessage(text: string, active: Partial<ProviderFlags>, send: (provider: ProviderId, text: string) => Promise<void>) {
   if (!text.trim()) return [];
-  return Promise.allSettled((["openrouter", "google"] as const).filter((provider) => active[provider]).map((provider) => senders[provider](text.trim())));
+  return Promise.allSettled(providers.filter((provider) => active[provider]).map((provider) => send(provider, text.trim())));
 }
 
-export async function analyzeClientMessage(text: string, active: Record<"openrouter" | "google", boolean>, chats: Record<"openrouter" | "google", {
+export async function analyzeClientMessage(text: string, active: Partial<ProviderFlags>, chats: Partial<Record<ProviderId, {
   clearConversation: () => void;
   sendText: (text: string, sharedTurnId?: string) => Promise<void>;
-}>, turnId: string) {
-  const sender = (provider: "openrouter" | "google") => async (value: string) => {
-    chats[provider].clearConversation();
-    await chats[provider].sendText(value, turnId);
-  };
-  return broadcastMessage(text, active, { openrouter: sender("openrouter"), google: sender("google") });
+}>>, turnId: string) {
+  return broadcastMessage(text, active, async (provider, value) => {
+    const chat = chats[provider];
+    if (!chat) return;
+    chat.clearConversation();
+    await chat.sendText(value, turnId);
+  });
 }
 
 export async function retryLastChatRequest(chat: {

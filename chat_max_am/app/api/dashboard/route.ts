@@ -3,8 +3,8 @@ import { getSetting } from "@/lib/settings";
 import { dashboardCard, dashboardKinds, dashboardTitles, validDashboardInput, validDashboardRetry, validDashboardSummaryRetry, type DashboardCard, type DashboardInput } from "@/lib/dashboard";
 import type { DashboardSummaryRequest } from "@/lib/dashboard-types";
 import { generateText, Output, jsonSchema } from "ai";
-import { createOpenRouter } from "@openrouter/ai-sdk-provider";
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createProviderModel } from "@/lib/provider-models";
+import { providerInfo, type ProviderId } from "@/lib/providers";
 import { captureModelFetch } from "@/lib/response-model";
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -37,11 +37,11 @@ export async function POST(request: Request) {
     await Promise.allSettled(tasks);
     const missing = cards.filter((card) => card.status === "error").map((card) => `${card.city}: ${dashboardTitles[card.kind]}`);
     if (missing.length) send({ type: "missing", text: `Nie udało się pobrać: ${missing.join(", ")}.` });
-    async function summarize(provider: "openrouter" | "google") {
+    async function summarize(provider: ProviderId) {
     let modelCalls = 0;
-    const providerEnabled = getSetting(provider === "google" ? "GEMINI_ENABLED" : "OPENROUTER_ENABLED")?.trim().toLowerCase() !== "false";
-    const key = (provider === "google" ? process.env.GOOGLE_GENERATIVE_AI_API_KEY : process.env.OPENROUTER_API_KEY)?.trim();
-    const modelId = getSetting(provider === "google" ? "GEMINI_MODEL" : "OPENROUTER_MODEL");
+    const providerEnabled = getSetting(providerInfo[provider].enabledSetting)?.trim().toLowerCase() !== "false";
+    const key = process.env[providerInfo[provider].keyEnv]?.trim();
+    const modelId = getSetting(providerInfo[provider].modelSetting);
     let actualModel: string | null = null;
     const payload = { date: input.date, cities: input.cities, kinds, missing, cards: cards.map((card) => ({ city: card.city, kind: card.kind, status: card.status, text: card.text, sources: card.sources })) };
     const summaryRequest: DashboardSummaryRequest = { endpoint: "/api/dashboard", action: summaryRetry ? "retry-summary" : "summary", provider, model: modelId ?? null, attempted: false, input: payload };
@@ -52,7 +52,7 @@ export async function POST(request: Request) {
       if (!cards.some((card) => card.status === "ok")) throw Error("Brak potwierdzonych danych. Nie mogę rzetelnie polecić miasta.");
       if (signal.aborted) throw Error("Przekroczono limit 60 sekund.");
       const capture = captureModelFetch(fetch, (id) => { actualModel = id; });
-      const model = provider === "google" ? createGoogleGenerativeAI({ apiKey: key, fetch: capture })(modelId) : createOpenRouter({ apiKey: key, fetch: capture })(modelId);
+      const model = createProviderModel(provider, { apiKey: key, model: modelId, fetch: capture });
       modelCalls++;
       summaryRequest.attempted = true;
       send({ type: "summary-request", provider, request: summaryRequest });

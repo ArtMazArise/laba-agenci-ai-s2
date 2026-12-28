@@ -1,6 +1,6 @@
 # MAX od AM
 
-Chatbot Next.js App Router z TypeScript: dwa okna (OpenRouter i Gemini), strumieniowanie i oddzielna historia każdej rozmowy. Historia jest w pamięci przeglądarki i znika po odświeżeniu strony.
+Chatbot Next.js App Router z TypeScript: do czterech okien naraz (OpenRouter, Gemini, GPT, Claude; na telefonie najwyżej dwa), strumieniowanie i oddzielna historia każdej rozmowy. Historia jest w pamięci przeglądarki i znika po odświeżeniu strony.
 
 ## Uruchomienie
 
@@ -12,17 +12,22 @@ Chatbot Next.js App Router z TypeScript: dwa okna (OpenRouter i Gemini), strumie
    - `OPENROUTER_MODEL`: identyfikator modelu OpenRouter, np. `openrouter/free`.
    - `GEMINI_ENABLED`: `true` włącza Gemini, `false` go wyłącza.
    - `GOOGLE_GENERATIVE_AI_API_KEY`: klucz wygenerowany w Google AI Studio, osobny od klucza OpenRouter.
-   - `GEMINI_MODEL`: identyfikator modelu Google, np. `gemini-3.5-flash-lite` ([cennik i darmowy poziom](https://aistudio.google.com/docs/pricing#gemini-3.5-flash-lite)).
+   - `GEMINI_MODEL`: identyfikator modelu Google, np. `gemini-helium` ([cennik i darmowy poziom](https://ai.google.dev/gemini-api/docs/pricing)).
+   - `OPENAI_ENABLED`, `OPENAI_API_KEY`, `OPENAI_MODEL`: to samo dla GPT; klucz z platform.openai.com.
+   - `ANTHROPIC_ENABLED`, `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`: to samo dla Claude; klucz z platform.claude.com.
+   - Modele i włączniki z `config.json` mają pierwszeństwo przed env. Klucze czytane są wyłącznie z env.
 
    Pola kluczy i modeli w `.env.example` celowo pozostają puste, a flagi mają wartość `true`. Brak flagi w istniejącym `.env.local` oznacza `true`, więc dotychczasowa konfiguracja nadal działa. Nie wklejaj kluczy do rozmowy i nie dodawaj prefiksu `NEXT_PUBLIC_`.
 4. Uruchom `npm run dev` i otwórz http://localhost:3000 (lub adres wypisany w terminalu). Po zmianie konfiguracji zatrzymaj serwer przez Ctrl+C i uruchom go ponownie.
 
 Pliki `.env` i `.env.local` są ignorowane przez `.gitignore`. Oba klucze są używane wyłącznie w serwerowym `/api/chat`. Pole `provider` wybiera `openrouter` lub `google`; bez tego pola route zachowuje dotychczasowy OpenRouter. Brak konfiguracji jednego dostawcy nie blokuje drugiego. Bez konfiguracji aplikacja pokazuje błąd, bez zastępczej odpowiedzi.
 
-## Dwa czaty i pojedynek
+## Czaty i pojedynek
+
+Pojedynek jest dostępny tylko przy dokładnie dwóch zaznaczonych czatach, w dowolnej parze. W układzie telefonu (szerokość do 850 px albo wybrany „Telefon”) można zaznaczyć najwyżej dwa. Na start zaznaczone są najwyżej dwa pierwsze czaty, które mają klucz.
 
 - Cała konfiguracja jest w `.env.local`; wzór to `.env.example`. `OPENROUTER_ENABLED=false` lub `GEMINI_ENABLED=false` wyłącza dostawcę w interfejsie i API. `true` go włącza. Po zmianie uruchom serwer ponownie. Do przeglądarki przekazywane są tylko booleany dostępności, bez kluczy.
-- Checkboxy „Aktywne czaty” na stronie pozwalają przełączyć się na jeden lub dwa dostępne modele bez edycji plików. Ukrycie okna nie usuwa historii; wybór obowiązuje do odświeżenia strony. Podczas odpowiedzi i pojedynku checkboxy są zablokowane. Dostawcy wyłączeni w konfiguracji nie mogą zostać włączeni checkboxem.
+- Checkboxy „Aktywne czaty” na stronie pozwalają przełączyć się na od jednego do czterech dostępnych modeli bez edycji plików. Ukrycie okna nie usuwa historii; wybór obowiązuje do odświeżenia strony. Podczas odpowiedzi i pojedynku checkboxy są zablokowane. Dostawcy wyłączeni w konfiguracji nie mogą zostać włączeni checkboxem.
 - Własne pole pod każdym oknem wysyła wiadomość tylko do tego dostawcy.
 - Obok „Ślij” przy każdym czacie jest „Pojedynek!”. Wpisz temat w polu tego MAX-a, który ma zacząć, i kliknij jego „Pojedynek!”. Oba czaty muszą być aktywne i gotowe. Jego pełna odpowiedź trafi do drugiego MAX-a, dalej odpowiadają na zmianę. Każdy model zachowuje własną historię. Między wypowiedziami jest 1,5 sekundy przerwy.
 - Przyciski „Pauza / Kontynuuj” i „Stop” są pośrodku pod oknami czatów. „Stop” przerywa bieżący strumień i blokuje kolejne tury. Błąd, przerwany strumień lub brak odpowiedzi także kończą pojedynek. Tryb nie uruchamia się sam po otwarciu strony.

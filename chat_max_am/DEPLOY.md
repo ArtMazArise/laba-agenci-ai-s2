@@ -45,6 +45,20 @@ Dla Gemini:
 - `GOOGLE_GENERATIVE_AI_API_KEY`
 - `GEMINI_MODEL`
 
+Dla GPT:
+
+- `OPENAI_ENABLED`
+- `OPENAI_API_KEY`
+- `OPENAI_MODEL`
+
+Dla Claude:
+
+- `ANTHROPIC_ENABLED`
+- `ANTHROPIC_API_KEY`
+- `ANTHROPIC_MODEL`
+
+Modele z `config.json` mają pierwszeństwo; na Vercel wystarczą wtedy same klucze.
+
 Klucz i model są potrzebne tylko dla włączonego dostawcy. `AUTH_LEARNING_MODE` dotyczy lokalnego developmentu; na Vercel tryb nauki jest zawsze wyłączony. `NODE_ENV` i `VERCEL` ustawia platforma.
 
 ## Obowiązkowe sprawdzenie opublikowanego adresu

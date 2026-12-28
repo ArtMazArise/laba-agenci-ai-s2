@@ -1,3 +1,4 @@
+import { providerInfo } from "./providers";
 import { dashboardTitles, type DashboardCard, type DashboardAnalysis } from "./dashboard-types";
 export type PanelCard = Omit<DashboardCard, "status"> & { status: "loading" | "ok" | "error" };
 const separator = "\n---------------------------------------------------------------\n";
@@ -10,7 +11,7 @@ export type PanelStats = { modelSteps: number; toolCalls: number; elapsedMs: num
 export function panelStatsText(stats?: PanelStats): string { return stats ? `Kroki modelu: ${stats.modelSteps} · narzędzia: ${stats.toolCalls} / 16 · czas: ${(stats.elapsedMs / 1000).toFixed(2)} s` : ""; }
 export function copyPanelAnalyses(analyses: DashboardAnalysis[], withJson = false): string {
   const text = analyses.map((analysis) => [
-    `MAX · ${analysis.provider === "google" ? "Gemini" : "OpenRouter"}`,
+    `MAX · ${providerInfo[analysis.provider].label}`,
     copyPanelSummary(analysis.summary, analysis.model, analysis.stats),
     compact(analysis.error),
     !analysis.summary ? panelStatsText(analysis.stats) : "",

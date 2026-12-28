@@ -107,6 +107,8 @@ async function setup(t, overrides = {}, sharedDirectory, blobState = { value: nu
     } else {
       const exports = name === "ai" ? ["APICallError", "ToolChoiceViolationError", "convertToModelMessages", "streamText", "validateUIMessages", "generateText", "generateImage", "tool", "Output", "jsonSchema", "createUIMessageStream", "createUIMessageStreamResponse", "isStepCount", "wrapLanguageModel", "toUIMessageStream"]
         : name === "@ai-sdk/google" ? ["createGoogleGenerativeAI"]
+        : name === "@ai-sdk/openai" ? ["createOpenAI"]
+        : name === "@ai-sdk/anthropic" ? ["createAnthropic"]
         : name === "@openrouter/ai-sdk-provider" ? ["createOpenRouter"] : null;
       if (!exports) throw Error(`Unexpected import: ${name}`);
       module = new vm.SyntheticModule(exports, function () {

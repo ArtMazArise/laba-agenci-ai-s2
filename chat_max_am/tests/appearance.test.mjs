@@ -21,8 +21,8 @@ test('Telefon → Komputer → Telefon zmienia wyłącznie preferencje, bez nawi
  const source=await readFile(new URL('../app/appearance-settings.tsx',import.meta.url),'utf8');
  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,context);
  const render=()=>context.exports.default().props.children.props.children;
- for(const theme of ['auto','skeleton','halloween','gothic']){
-  render()[0].props.children.find(item=>item.props.children[1].props.children===({auto:'Auto',skeleton:'Szkielet',halloween:'Halloween',gothic:'Gotyk'})[theme]).props.onClick();
+ for(const theme of ['auto','skeleton','halloween','gothic','christmas','newyear']){
+  render()[0].props.children.find(item=>item.props.children[1].props.children===({auto:'Auto',skeleton:'Szkielet',halloween:'Halloween',gothic:'Gotyk',christmas:'Święta',newyear:'Sylwester'})[theme]).props.onClick();
   for(const layout of ['desktop','mobile','desktop','mobile','auto']){
    render()[1].props.children[1].props.onChange({target:{value:layout}});
    assert.equal(attrs.layout,layout);assert.equal(storage.get('max-layout'),layout);

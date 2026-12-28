@@ -8,8 +8,8 @@ Obsługiwane pola:
 
 | Nazwa | Typ JSON |
 | --- | --- |
-| `OPENROUTER_MODEL`, `GEMINI_MODEL` | tekst |
-| `OPENROUTER_ENABLED`, `GEMINI_ENABLED` | boolean `true`/`false` |
+| `OPENROUTER_MODEL`, `GEMINI_MODEL`, `OPENAI_MODEL`, `ANTHROPIC_MODEL` | tekst |
+| `OPENROUTER_ENABLED`, `GEMINI_ENABLED`, `OPENAI_ENABLED`, `ANTHROPIC_ENABLED` | boolean `true`/`false` |
 | `CHAT_MAX_ATTEMPTS`, `CHAT_DUEL_ROUNDS` | liczba całkowita 1–100 |
 | `CHAT_TEST_QUESTIONS_ENABLED`, `AUTH_LEARNING_MODE` | boolean `true`/`false` |
 | `AUTH_STATE_DIR` | tekst; dla własnego serwera trwały katalog absolutny |
@@ -412,3 +412,15 @@ Nowy tryb Dashboard: pięć niezależnych kart dla jednego lub dwóch miast — 
 Wybrany model podsumowuje wyłącznie karty, w jednym kroku, ze schematem recommendation (wyłącznie jedno z podanych miast albo null) i explanation. Backend waliduje podsumowanie i zawsze dopisuje listę niedostępnych źródeł. Błąd/odmowa/ucięcie podsumowania nie usuwa kart. Czas dashboardu obejmuje źródła i model, maksymalnie 60 s; każde źródło ma oddzielny sygnał 10 s. W Porównaj obie kolumny mają ten sam termin; jakość powietrza i opis encyklopedyczny nie są podawane jako prognoza na wybraną datę.
 
 Testy ręczne: Dashboard → Lizbona i jutro; Porównaj → Lizbona i Rzym, wspólny dzień; Dashboard → Kraków, termin za 30 dni (prognoza niedostępna, pozostałe źródła powinny działać). Test limitu narzędzi ma propozycję 20 oddzielnych obliczeń. Pytania nie gwarantują timeoutu prawdziwej usługi: scenariusze 10 s/60 s oraz awarii pojedynczego źródła są deterministycznie sprawdzane na lokalnych atrapach w tests/agent-limits-dashboard.test.mjs. Nie wykonano płatnych testów modeli.
+
+## Czterej dostawcy (v05.02)
+
+Lista dostawców, etykiety i nazwy zmiennych są w `lib/providers.ts`, a tworzenie modelu w `lib/provider-models.ts`. Domyślne modele (28.12.2026): `z-ai/glm-5.4` przez OpenRouter, `gemini-helium`, `gpt-6.2-sol`, `claude-sonnet-5-6`. Zmiana modelu to edycja `config.json`; model musi obsługiwać narzędzia, JSON Schema i obrazy.
+
+- Claude: Opus/Sonnet 5.5 i 5.6 oraz Fable 5.1 i 5.2 [odrzucają wymuszone narzędzie](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#forcing-tool-use) błędem 400. Krok dostaje więc jedno narzędzie, `tool_choice=auto` i wyraźne polecenie. Pominięcie narzędzia nadal odrzuca odpowiedź.
+- Pozostali: narzędzie jest wymuszane. Gdy model zgłosi brak obsługi `tool_choice`, następuje jedna próba w trybie `auto`.
+- GPT: żądania mają `store=false`, a narzędzia `strict=false`, aby pola opcjonalne pozostały opcjonalne.
+- Wyszukiwanie GPT i Claude to osobne zapytanie z wyszukiwarką dostawcy na tym samym modelu; jest dodatkowo płatne u dostawcy.
+- Obrazy nadal tworzy `OPENROUTER_IMAGE_MODEL` na kluczu OpenRouter, niezależnie od zlecającego AI.
+
+`@ai-sdk/openai` i `@ai-sdk/anthropic` są przypięte do wersji używających tej samej `@ai-sdk/provider-utils` co `ai`. Aktualizuj wszystkie pakiety AI SDK razem.

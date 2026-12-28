@@ -1,12 +1,14 @@
 {
   "name": "max-chatbot",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "dependencies": {
-    "@vercel/blob": "2.8.2",
+    "@ai-sdk/anthropic": "4.0.106",
     "@ai-sdk/google": "^4.0.122",
+    "@ai-sdk/openai": "4.0.121",
     "@ai-sdk/react": "^4.0.181",
     "@openrouter/ai-sdk-provider": "^3.1.0",
+    "@vercel/blob": "2.8.2",
     "ai": "^7.0.177",
     "next": "^16.0.0",
     "react": "^19.0.0",
@@ -14,10 +16,10 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "typescript": "^5.0.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0"
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.0.0"
   },
   "scripts": {
     "publish:prepare": "node scripts/prepare-publish.mjs",

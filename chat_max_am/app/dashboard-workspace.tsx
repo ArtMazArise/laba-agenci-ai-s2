@@ -1,15 +1,16 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { dashboardKinds, dashboardTitles, sameDashboardCity, selectedDashboardCities, type DashboardAnalysis, type DashboardProvider, type DashboardKind, type DashboardSummaryRequest } from "@/lib/dashboard-types";
+import { initialSelection, providerInfo, providers as allProviders } from "@/lib/providers";
 import ResponseCard from "./response-card";
 import CityPicker from "./city-picker";
 import CopyButton from "./copy-button";
 import { copyPanelCard, copyPanelCity, copyPanelAnalyses, copyWholePanel, panelStatsText, type PanelCard } from "@/lib/dashboard-copy";
-const providerName = (provider: DashboardProvider) => provider === "google" ? "Gemini" : "OpenRouter";
-export default function DashboardWorkspace({ enabled, onBusyChange }: { enabled: Record<DashboardProvider, boolean>; onBusyChange: (value: boolean) => void }) {
+const providerName = (provider: DashboardProvider) => providerInfo[provider].label;
+export default function DashboardWorkspace({ enabled, configured, onBusyChange }: { enabled: Record<DashboardProvider, boolean>; configured: Record<DashboardProvider, boolean>; onBusyChange: (value: boolean) => void }) {
   const [compare, setCompare] = useState(false), [city, setCity] = useState(""), [other, setOther] = useState("");
   const [date, setDate] = useState(() => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()));
-  const [selected, setSelected] = useState<Record<DashboardProvider, boolean>>({ ...enabled });
+  const [selected, setSelected] = useState<Record<DashboardProvider, boolean>>(() => initialSelection(enabled, configured));
   const [kinds, setKinds] = useState<DashboardKind[]>([...dashboardKinds]);
   const [resultKinds, setResultKinds] = useState<DashboardKind[]>([...dashboardKinds]);
   const [cards, setCards] = useState<PanelCard[]>([]), [analyses, setAnalyses] = useState<DashboardAnalysis[]>([]);
@@ -26,7 +27,7 @@ export default function DashboardWorkspace({ enabled, onBusyChange }: { enabled:
     if (compare && sameDashboardCity(city, other)) { setOther(""); return; }
     const cities = selectedDashboardCities(city, other, compare);
     if (!cities.length) { setOther(""); return; }
-    const providers = (["openrouter", "google"] as const).filter((provider) => enabled[provider] && selected[provider]);
+    const providers = allProviders.filter((provider) => enabled[provider] && selected[provider]);
     const controller = new AbortController(); task.current?.abort(); task.current = controller;
     setResultKinds([...kinds]); setResultDate(date); setBusy(true); setError("");
     setAnalyses(providers.map((provider) => ({ provider, summary: "", model: null, error: "" })));
@@ -111,11 +112,11 @@ export default function DashboardWorkspace({ enabled, onBusyChange }: { enabled:
       <CityPicker label="Miasto" value={city} onChange={(value) => { setCity(value); if (compare && sameDashboardCity(value, other)) { setOther(""); } }} disabled={busy} />
       {compare && <CityPicker label="Drugie miasto" value={other} onChange={(value) => { if (sameDashboardCity(city, value)) { setOther(""); } else setOther(value); }} disabled={busy} />}
       <label>Termin<input type="date" value={date} onChange={(e) => setDate(e.target.value)} required disabled={busy} /></label>
-      <fieldset className="dashboard-providers"><legend>Podsumowania AI</legend>{(["openrouter", "google"] as const).map((provider) => <label key={provider}><input type="checkbox" checked={enabled[provider] && selected[provider]} disabled={busy || !enabled[provider]} onChange={(event) => setSelected((old) => ({ ...old, [provider]: event.target.checked }))} />{providerName(provider)}</label>)}</fieldset>
+      <fieldset className="dashboard-providers"><legend>Podsumowania AI</legend>{allProviders.map((provider) => <label key={provider}><input type="checkbox" checked={enabled[provider] && selected[provider]} disabled={busy || !enabled[provider]} onChange={(event) => setSelected((old) => ({ ...old, [provider]: event.target.checked }))} />{providerName(provider)}{enabled[provider] && !configured[provider] && " · brak klucza"}</label>)}</fieldset>
       <button disabled={busy || !city.trim() || !kinds.length || compare && (!other.trim() || sameDashboardCity(city, other))}>{busy ? "Ładuję…" : compare ? "Porównaj" : "Sprawdź"}</button>
       <fieldset className="dashboard-providers dashboard-sources"><legend>Źródła do analizy</legend>{dashboardKinds.map((kind) => <label key={kind}><input type="checkbox" checked={kinds.includes(kind)} disabled={busy} onChange={(event) => { const checked = event.target.checked; setKinds((old) => dashboardKinds.filter((item) => item === kind ? checked : old.includes(item))); setCards([]); setAnalyses([]); setError(""); }} />{dashboardTitles[kind]}</label>)}</fieldset>
     </form>
-    <p className="message-metadata">{compare ? "Ta sama data dla obu miast. " : ""}Analiza obejmuje tylko zaznaczone źródła. Oba AI korzystają z tych samych kart, pobranych raz.</p>
+    <p className="message-metadata">{compare ? "Ta sama data dla obu miast. " : ""}Analiza obejmuje tylko zaznaczone źródła. Wszystkie AI korzystają z tych samych kart, pobranych raz.</p>
     {!kinds.length && <p className="questions-error" role="status">Wybierz przynajmniej jedno źródło.</p>}
     <div className="dashboard-grid dashboard-analyses" data-count={analyses.length}>
       {analyses.map((analysis) => <ResponseCard key={analysis.provider} className="travel-response" author={`MAX · ${providerName(analysis.provider)}`} busy={busy && !analysis.summary && !analysis.error} actions={<>

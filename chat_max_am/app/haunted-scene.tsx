@@ -65,6 +65,51 @@ function Ghost() {
   </svg>;
 }
 
+function DarkTree({ className = "" }: { className?: string }) {
+  return <svg className={className} viewBox="0 0 160 220" fill="none" aria-hidden="true">
+    <path d="M72 178h16v28H72Z" fill="currentColor" opacity=".5" />
+    <path d="m80 30 30 46H96l28 42h-16l34 60H18l34-60H36l28-42H50Z" fill="var(--field)" stroke="currentColor" strokeWidth="3" strokeLinejoin="round" />
+    <path d="M56 88q26 16 50 2M44 130q36 20 74 0M32 164q48 20 96 0" stroke="currentColor" opacity=".45" strokeWidth="2" />
+    <path d="M80 4c-9 0-14 6-14 13 0 5 3 8 6 10v6h16v-6c3-2 6-5 6-10 0-7-5-13-14-13Z" fill="var(--accent)" />
+    <circle cx="75" cy="17" r="3" fill="var(--page)" /><circle cx="85" cy="17" r="3" fill="var(--page)" />
+    <g className="tree-lights" fill="var(--accent)"><circle cx="64" cy="93" r="4" /><circle cx="98" cy="136" r="4" /><circle cx="48" cy="168" r="4" /></g>
+    <g className="tree-lights tree-lights-late" fill="var(--accent-text)"><circle cx="94" cy="95" r="4" /><circle cx="62" cy="138" r="4" /><circle cx="108" cy="169" r="4" /></g>
+  </svg>;
+}
+
+function SkullBauble() {
+  return <svg viewBox="0 0 160 220" fill="none" aria-hidden="true">
+    <g className="lantern-swing">
+      <path d="M80 0v66" stroke="currentColor" strokeWidth="2" /><path d="M69 66h22v14H69Z" fill="currentColor" opacity=".7" />
+      <circle cx="80" cy="136" r="57" fill="var(--field)" stroke="currentColor" strokeWidth="3" />
+      <path d="M80 100c-20 0-31 13-31 29 0 12 6 20 15 24v14h32v-14c9-4 15-12 15-24 0-16-11-29-31-29Z" fill="var(--accent)" opacity=".85" />
+      <ellipse cx="67" cy="130" rx="7" ry="9" fill="var(--page)" /><ellipse cx="93" cy="130" rx="7" ry="9" fill="var(--page)" />
+      <path d="m80 142-5 9h10Zm-7 15v10m7-10v10m7-10v10" stroke="var(--page)" strokeWidth="2" />
+      <path d="M38 112q8-18 24-24" stroke="var(--text)" strokeWidth="3" strokeLinecap="round" opacity=".5" />
+    </g>
+  </svg>;
+}
+
+function Firework({ className = "" }: { className?: string }) {
+  const rays = [0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330];
+  return <svg className={className} viewBox="0 0 180 200" fill="none" aria-hidden="true">
+    <g className="firework-burst" strokeLinecap="round" strokeWidth="4">
+      {rays.map((angle, index) => <g key={angle} transform={`rotate(${angle} 90 80)`} stroke={index % 2 ? "var(--accent)" : "currentColor"}><path d={index % 2 ? "M90 58V34" : "M90 56V18"} /><circle cx="90" cy={index % 2 ? 24 : 8} r="2" /></g>)}
+    </g>
+    <path d="M90 104q-6 44 6 92" stroke="currentColor" strokeWidth="2" strokeDasharray="3 8" opacity=".5" />
+  </svg>;
+}
+
+function MidnightClock() {
+  return <svg viewBox="0 0 160 220" fill="none" aria-hidden="true">
+    <circle cx="80" cy="86" r="66" fill="var(--field)" stroke="currentColor" strokeWidth="4" /><circle cx="80" cy="86" r="55" stroke="currentColor" opacity=".35" />
+    <path d="M80 28v12m0 92v12m58-58h-12m-92 0H22" stroke="var(--accent)" strokeWidth="4" />
+    <path d="M80 86 77 52" stroke="var(--accent)" strokeWidth="6" strokeLinecap="round" /><path className="clock-minute" d="M80 86V38" stroke="currentColor" strokeWidth="3" strokeLinecap="round" /><circle cx="80" cy="86" r="5" fill="var(--accent)" />
+    <path d="M80 152v18" stroke="currentColor" strokeWidth="3" />
+    <g className="clock-pendulum"><path d="M80 168v28" stroke="currentColor" strokeWidth="3" /><circle cx="80" cy="203" r="11" fill="var(--accent)" opacity=".8" /></g>
+  </svg>;
+}
+
 function SeasonalDecorations() {
   return <>
     {(["left", "right"] as const).map((side) => <div className={`decor-rail decor-rail-${side}`} key={side}>
@@ -72,16 +117,21 @@ function SeasonalDecorations() {
       <div className="gothic-art decor-lower"><Lantern /></div>
       <div className="halloween-art decor-upper"><Pumpkin /></div>
       <div className="halloween-art decor-lower"><Ghost /></div>
+      <div className="christmas-art decor-upper"><DarkTree /></div>
+      <div className="christmas-art decor-lower"><SkullBauble /></div>
+      <div className="newyear-art decor-upper"><Firework /></div>
+      <div className="newyear-art decor-lower"><MidnightClock /></div>
     </div>)}
   </>;
 }
 
 export default function HauntedScene({ className = "" }: { className?: string }) {
   return <div className={`haunted-scene ${className}`} aria-hidden="true">
+    <div className="festive-fall" />
     <SeasonalDecorations />
     <Skeleton className="skeleton-left" /><Skeleton className="skeleton-right" />
     <Skull className="floating-skull skull-one" /><Skull className="floating-skull skull-two" /><Skull className="floating-skull skull-three" />
   </div>;
 }
 
-export { Skull, Pumpkin };
+export { Skull, Pumpkin, DarkTree, Firework };

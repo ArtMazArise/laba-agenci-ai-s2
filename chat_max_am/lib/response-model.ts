@@ -1,3 +1,7 @@
+type ModelPayload = { model?: unknown; modelVersion?: unknown; message?: { model?: unknown }; response?: { model?: unknown } };
+// OpenRouter i JSON: model; Gemini: modelVersion; strumień Claude: message.model; strumień OpenAI: response.model.
+const modelOf = (data: ModelPayload) => data.model ?? data.modelVersion ?? data.message?.model ?? data.response?.model;
+
 // Odczytujemy wyłącznie identyfikator podany w odpowiedzi API, nigdy nazwę z konfiguracji.
 export function captureModelFetch(fetcher: typeof fetch, report: (model: string) => void): typeof fetch {
   return async (input, init) => {
@@ -7,7 +11,7 @@ export function captureModelFetch(fetcher: typeof fetch, report: (model: string)
       if (response.headers.get("content-type")?.includes("application/json")) {
         try {
           const data = await response.clone().json();
-          const model = data.model ?? data.modelVersion;
+          const model = modelOf(data);
           if (typeof model === "string" && /^[A-Za-z0-9][A-Za-z0-9._/:@-]{0,199}$/.test(model)) report(model);
         } catch { /* Nie zastępuj błędu providera ani nazwy brakiem z konfiguracji. */ }
       }
@@ -20,7 +24,7 @@ export function captureModelFetch(fetcher: typeof fetch, report: (model: string)
       if (!value) {
         try {
           const parsed = JSON.parse(data.join("\n"));
-          const model = parsed.model ?? parsed.modelVersion;
+          const model = modelOf(parsed);
           if (typeof model === "string" && /^[A-Za-z0-9][A-Za-z0-9._/:@-]{0,199}$/.test(model)) report(model);
         } catch { /* Pozostałe zdarzenia i błędy obsługuje provider SDK. */ }
         data = [];
