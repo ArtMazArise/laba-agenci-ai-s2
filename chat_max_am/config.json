@@ -1,5 +1,6 @@
 {
   "CHAT_MAX_ACTIVE": 4,
+  "CHAT_MAX_ACTIVE_PHONE": 4,
   "OPENROUTER_ENABLED": true,
   "GEMINI_ENABLED": true,
   "OPENAI_ENABLED": true,

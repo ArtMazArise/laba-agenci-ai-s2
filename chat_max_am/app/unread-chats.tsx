@@ -2,6 +2,15 @@
 import { useEffect, useRef, useState } from "react";
 import { providerInfo, providers, type ProviderId } from "@/lib/providers";
 
+const arrows = { above: "↑", below: "↓", left: "←", right: "→" } as const;
+type Place = keyof typeof arrows;
+function panelPlace(panel: Element, rect: DOMRectReadOnly): Place {
+  // Układ poziomy na węższym ekranie przewija się w bok.
+  const grid = panel.parentElement?.getBoundingClientRect();
+  if (grid && rect.left > grid.right - rect.width / 2) return "right";
+  if (grid && rect.right < grid.left + rect.width / 2) return "left";
+  return rect.top < 0 ? "above" : "below";
+}
 type ChatState = { isBusy: boolean; messages: unknown[]; error?: unknown };
 const panelId = (provider: ProviderId) => `chat-panel-${provider}`;
 
@@ -32,7 +41,7 @@ export type UnreadPanelProps = ReturnType<ReturnType<typeof useUnreadChats>["pan
 
 /** Pasek przy krawędzi ekranu: które nieodczytane czaty są poza widokiem. Kliknięcie przewija do nich. */
 export default function UnreadNotice({ shown, unread, onRead }: { shown: ProviderId[]; unread: ProviderId[]; onRead: (provider: ProviderId) => void }) {
-  const [places, setPlaces] = useState<Partial<Record<ProviderId, "above" | "below">>>({});
+  const [places, setPlaces] = useState<Partial<Record<ProviderId, Place>>>({});
   const read = useRef(onRead);
   read.current = onRead;
   const waiting = shown.filter((provider) => unread.includes(provider));
@@ -47,7 +56,7 @@ export default function UnreadNotice({ shown, unread, onRead }: { shown: Provide
         if (!provider) continue;
         const viewport = entry.rootBounds?.height ?? window.innerHeight;
         const visible = entry.intersectionRatio >= .2 || entry.intersectionRect.height >= viewport * .25;
-        setPlaces((old) => ({ ...old, [provider]: visible ? undefined : entry.boundingClientRect.top < 0 ? "above" : "below" }));
+        setPlaces((old) => ({ ...old, [provider]: visible ? undefined : panelPlace(entry.target, entry.boundingClientRect) }));
         clearTimeout(timers.get(entry.target));
         // Ekran dotykowy nie ma najechania: wystarczy chwila z panelem na widoku.
         if (touchOnly && visible) timers.set(entry.target, setTimeout(() => read.current(provider), 1500));
@@ -59,12 +68,12 @@ export default function UnreadNotice({ shown, unread, onRead }: { shown: Provide
     }
     return () => { observer.disconnect(); for (const timer of timers.values()) clearTimeout(timer); setPlaces({}); };
   }, [key]);
-  const groups = (["above", "below"] as const).map((place) => ({ place, items: waiting.filter((provider) => places[provider] === place) })).filter((group) => group.items.length);
+  const groups = (Object.keys(arrows) as Place[]).map((place) => ({ place, items: waiting.filter((provider) => places[provider] === place) })).filter((group) => group.items.length);
   return <div className="unread-notices" role="status">
     {groups.map(({ place, items }) => <button key={place} type="button" className={`unread-notice unread-${place}`} onClick={() => {
-      const target = place === "above" ? items[items.length - 1] : items[0];
+      const target = place === "above" || place === "left" ? items[items.length - 1] : items[0];
       const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      document.getElementById(panelId(target))?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "center" });
-    }}><span aria-hidden="true">{place === "above" ? "↑" : "↓"}</span> Nieodczytane: {items.map((provider) => providerInfo[provider].label).join(", ")}</button>)}
+      document.getElementById(panelId(target))?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: place === "above" || place === "below" ? "center" : "nearest", inline: "center" });
+    }}><span aria-hidden="true">{arrows[place]}</span> Nieodczytane: {items.map((provider) => providerInfo[provider].label).join(", ")}</button>)}
   </div>;
 }

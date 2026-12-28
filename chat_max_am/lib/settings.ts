@@ -15,6 +15,7 @@ const kinds = {
   CHAT_DUEL_ROUNDS: "number",
   CHAT_MAX_STEPS: "number",
   CHAT_MAX_ACTIVE: "number",
+  CHAT_MAX_ACTIVE_PHONE: "number",
   CHAT_TEST_QUESTIONS_ENABLED: "boolean",
   CHAT_SHOW_USED_TOOLS: "boolean",
   AUTH_LEARNING_MODE: "boolean",
@@ -51,7 +52,7 @@ export function getAgentStepLimit(): number {
 }
 
 /** Ile czatów może być zaznaczonych jednocześnie; domyślnie wszystkie cztery. */
-export function getActiveChatLimit(): number {
-  const value = Number(getSetting("CHAT_MAX_ACTIVE"));
+export function getActiveChatLimit(key: "CHAT_MAX_ACTIVE" | "CHAT_MAX_ACTIVE_PHONE" = "CHAT_MAX_ACTIVE"): number {
+  const value = Number(getSetting(key));
   return Number.isInteger(value) && value >= 1 ? Math.min(4, value) : 4;
 }

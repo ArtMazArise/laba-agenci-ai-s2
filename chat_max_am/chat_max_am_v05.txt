@@ -9,3 +9,6 @@ Cztery czaty: doszły GPT i Claude (przełączniki w dwóch rzędach, czat, anal
 
 v05.03
 Trzy i cztery czaty stoją obok siebie na szerokim ekranie. Nowe odpowiedzi są oznaczone jako nieodczytane, a pasek wskazuje czaty poza ekranem; oznaczenie znika po najechaniu. Zaznaczanie bez blokad: czat ponad limit zastępuje najdawniej zaznaczony. W config.json: CHAT_MAX_ACTIVE oraz włączniki dostawców; wyłączony znika z listy. Przy przełączniku widać też „brak środków”. Gemini 3 i nowsze używają krótkiego myślenia, aby mieścić się w limicie czasu.
+
+v05.04
+Trzy ikony układu czatów na pasku: pionowo, w kwadracie i poziomo; wybór zapisuje przeglądarka. Na telefonie do czterech czatów, zawsze pionowo; limit w config.json jako CHAT_MAX_ACTIVE_PHONE. Przyciski pojedynku są ukryte, gdy nie są zaznaczone dokładnie dwa czaty. Pełna treść błędu w wąskim panelu.

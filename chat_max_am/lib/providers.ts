@@ -19,7 +19,8 @@ export function forProviders<T>(value: (provider: ProviderId) => T): Record<Prov
   return Object.fromEntries(providers.map((provider) => [provider, value(provider)])) as Record<ProviderId, T>;
 }
 
-export const PHONE_CHAT_LIMIT = 2;
+/** Tyle czatów jest zaznaczonych po wejściu na stronę. */
+export const INITIAL_CHATS = 2;
 
 /** Zostawia zaznaczenia tylko tych dostawców, którzy są dozwoleni. */
 export function onlyAllowed(selection: ProviderFlags, allowed: ProviderFlags): ProviderFlags {
@@ -41,7 +42,7 @@ export function toggleSelection(order: ProviderId[], provider: ProviderId, check
 export function initialSelection(enabled: ProviderFlags, configured: ProviderFlags, limit: number = providers.length): ProviderId[] {
   const allowed = providers.filter((provider) => enabled[provider]);
   const ready = allowed.filter((provider) => configured[provider]);
-  return (ready.length ? ready : allowed).slice(0, Math.min(PHONE_CHAT_LIMIT, limit));
+  return (ready.length ? ready : allowed).slice(0, Math.min(INITIAL_CHATS, limit));
 }
 
 /** Pojedynek toczą dokładnie dwa zaznaczone czaty. */

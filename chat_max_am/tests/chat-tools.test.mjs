@@ -665,12 +665,12 @@ test("cztery czaty: jedna wiadomość do wszystkich, wspólna kopia w stałej ko
 });
 
 test("wybór czatów: limit bez blokad, start od dostawców z kluczem i pojedynek tylko dwóch", () => {
-  const { forProviders, onlyAllowed, activeSelection, toggleSelection, initialSelection, duelPair, PHONE_CHAT_LIMIT } = providersModule.namespace;
+  const { forProviders, onlyAllowed, activeSelection, toggleSelection, initialSelection, duelPair } = providersModule.namespace;
   const only = (...names) => forProviders((provider) => names.includes(provider));
   const all = forProviders(() => true);
   const four = ["openrouter", "google", "openai", "anthropic"];
   assert.equal(activeSelection(four, all, 4).join(), four.join());
-  assert.equal(activeSelection(four, all, PHONE_CHAT_LIMIT).join(), "openai,anthropic");
+  assert.equal(activeSelection(four, all, 2).join(), "openai,anthropic");
   assert.equal(activeSelection(four, only("google"), 4).join(), "google");
   // Trzecie zaznaczenie zastępuje najdawniejsze, a nie pierwsze na liście.
   assert.equal(toggleSelection(["google", "openrouter"], "openai", true, all, 2).join(), "openrouter,openai");

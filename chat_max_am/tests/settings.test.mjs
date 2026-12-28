@@ -68,3 +68,10 @@ test("CHAT_MAX_ACTIVE: config.json przed env, najwyżej cztery, błędna wartoś
   assert.equal((await setup({ CHAT_MAX_ACTIVE: 9 })).getActiveChatLimit(), 4);
   for (const value of [undefined, "", "0", "x"]) assert.equal((await setup({}, { CHAT_MAX_ACTIVE: value })).getActiveChatLimit(), 4);
 });
+
+test("CHAT_MAX_ACTIVE_PHONE jest niezależny od limitu komputera", async () => {
+  const settings = await setup({ CHAT_MAX_ACTIVE: 4, CHAT_MAX_ACTIVE_PHONE: 3 });
+  assert.equal(settings.getActiveChatLimit("CHAT_MAX_ACTIVE_PHONE"), 3);
+  assert.equal(settings.getActiveChatLimit(), 4);
+  assert.equal((await setup({ CHAT_MAX_ACTIVE: 1 })).getActiveChatLimit("CHAT_MAX_ACTIVE_PHONE"), 4);
+});

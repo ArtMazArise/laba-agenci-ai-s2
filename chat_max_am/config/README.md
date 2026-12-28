@@ -10,7 +10,8 @@ Obsługiwane pola:
 | --- | --- |
 | `OPENROUTER_MODEL`, `GEMINI_MODEL`, `OPENAI_MODEL`, `ANTHROPIC_MODEL` | tekst |
 | `OPENROUTER_ENABLED`, `GEMINI_ENABLED`, `OPENAI_ENABLED`, `ANTHROPIC_ENABLED` | boolean `true`/`false` |
-| `CHAT_MAX_ACTIVE` | liczba 1–4 (większa działa jak 4); ile czatów naraz, na telefonie i tak najwyżej 2 |
+| `CHAT_MAX_ACTIVE` | liczba 1–4 (większa działa jak 4); ile czatów naraz |
+| `CHAT_MAX_ACTIVE_PHONE` | liczba 1–4; ile czatów naraz na telefonie, nie więcej niż `CHAT_MAX_ACTIVE` |
 | `CHAT_MAX_ATTEMPTS`, `CHAT_DUEL_ROUNDS` | liczba całkowita 1–100 |
 | `CHAT_TEST_QUESTIONS_ENABLED`, `AUTH_LEARNING_MODE` | boolean `true`/`false` |
 | `AUTH_STATE_DIR` | tekst; dla własnego serwera trwały katalog absolutny |

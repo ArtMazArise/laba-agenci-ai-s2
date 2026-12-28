@@ -654,7 +654,7 @@ html[data-layout="mobile"]:not([data-theme="skeleton"]) .arena { width: calc(100
 @media (prefers-reduced-motion: reduce) { .decor-rail *, .decor-rail, .festive-fall { animation: none !important; } }
 
 /* Nagłówek i formularz nie mogą zredukować rozmowy do zera po zmianie układu. */
-.chat-grid .chat-panel { display: grid; grid-template-rows: auto minmax(180px, 1fr) auto auto; min-height: min-content; }
+.chat-grid .chat-panel { display: grid; grid-template-rows: auto minmax(110px, 1fr) auto auto; min-height: min-content; }
 .chat-grid .conversation { min-height: 180px; }
 @media (max-width: 850px) {
   html:not([data-layout="desktop"]) .skeleton-left { left: -9px; right: auto; }
@@ -922,26 +922,24 @@ html[data-layout="mobile"] .appearance-inner > .theme-options { width: 100%; fle
 .city-picker-options > button > small { flex: 0 0 auto; }
 .dashboard-form .dashboard-sources { flex: 1 1 100%; }
 
-/* Cztery czaty: przełączniki 2×2 i siatka 2×2; trzeci z trzech zajmuje cały wiersz. */
+/* Cztery czaty: przełączniki 2×2. */
 .provider-toggles { display: grid; grid-template-columns: repeat(2, minmax(0, max-content)); align-content: center; gap: 6px 20px; }
 .provider-toggles label:has(input:disabled) { cursor: not-allowed; }
 .provider-toggles label > span { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 6px; }
 .provider-toggles label small, .provider-toggles .provider-limit { color: var(--muted); font-size: 11px; }
 .provider-toggles .provider-limit { grid-column: 1 / -1; }
-.chat-grid[data-count="3"] > :last-child, .analysis-results[data-count="3"] > :last-child { grid-column: 1 / -1; }
 @media (max-width: 850px) { html:not([data-layout="desktop"]) .provider-toggles { grid-template-columns: repeat(2, minmax(0, 1fr)); } html:not([data-layout="desktop"]) .provider-toggles label { min-height: 44px; } }
 html[data-layout="mobile"] .provider-toggles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 html[data-layout="mobile"] .provider-toggles label { min-height: 44px; }
 /* Status krypty nie nachodzi na przyciski kopiowania w węższych panelach. */
 @container (min-width: 560px) { html[data-layout][data-theme] .chat-topbar { grid-template-columns: minmax(0, 1fr) auto auto; } }
-/* Na szerokim ekranie wszystkie zaznaczone czaty stoją obok siebie, bez przewijania do drugiego rzędu. */
-@media (min-width: 1100px) {
-  html:not([data-layout="mobile"]) :is(.chat-grid, .analysis-results)[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-  html:not([data-layout="mobile"]) :is(.chat-grid, .analysis-results)[data-count="3"] > :last-child { grid-column: auto; }
-}
-@media (min-width: 1360px) {
-  html:not([data-layout="mobile"]) :is(.chat-grid, .analysis-results)[data-count="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-}
+/* Układ z paska: pionowo, w kwadracie, poziomo. Poziomo na wąskim ekranie przewija się w bok. */
+html[data-layout] :is(.chat-grid, .analysis-results)[data-arrange] { grid-template-columns: repeat(var(--chat-columns, 1), minmax(0, 1fr)); gap: 16px; }
+html[data-layout] :is(.chat-grid, .analysis-results)[data-arrange="row"]:not([data-count="1"]) { grid-template-columns: repeat(var(--chat-columns), minmax(280px, 1fr)); overflow-x: auto; padding: 2px; }
+.arrange-buttons { display: flex; gap: 4px; }
+.arrange-buttons button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: transparent; color: var(--muted); }
+.arrange-buttons button:hover { border-color: var(--accent); color: var(--text); }
+.arrange-buttons button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 /* Nieodczytane odpowiedzi: znacznik na panelu i pasek, gdy panel jest poza ekranem. */
 .chat-panel[data-unread] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .unread-badge { width: fit-content; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 10px; font-weight: 700; letter-spacing: .3px; }
@@ -954,3 +952,15 @@ html[data-layout="mobile"] .provider-toggles label { min-height: 44px; }
   html[data-layout][data-theme] .panel-header-actions { grid-column: 1 / -1; grid-row: 2; justify-self: end; }
 }
 .unread-badge { white-space: nowrap; }
+.unread-notice.unread-left, .unread-notice.unread-right { bottom: 20px; transform: none; }
+.unread-notice.unread-left { left: 16px; }
+.unread-notice.unread-right { left: auto; right: 16px; }
+/* Wąski panel: pełna treść błędu, przycisk „Ponów” pod nią. */
+@container (max-width: 420px) {
+  .panel-feedback { max-height: none; overflow: visible; }
+  .panel-feedback .chat-retry { flex-direction: column; align-items: stretch; gap: 6px; padding: 10px 14px; font-size: 12px; line-height: 1.45; }
+  .panel-feedback .chat-retry .copy-button { align-self: flex-end; }
+  .chat-grid .conversation { min-height: 110px; }
+}
+/* Samo „Ślij” (bez pojedynku) wypełnia swoją kolumnę. */
+.panel-composer > .chat-actions > button:only-child { flex: 1; }

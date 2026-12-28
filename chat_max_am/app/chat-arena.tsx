@@ -12,7 +12,8 @@ import LogoutButton from "./logout-button";
 import ResponseCard from "./response-card";
 import DashboardWorkspace from "./dashboard-workspace";
 import ProviderToggles, { usePhoneLayout } from "./provider-toggles";
-import { activeSelection, duelPair, forProviders, initialSelection, isProviderId, onlyAllowed, PHONE_CHAT_LIMIT, toggleSelection, providerInfo, providers, type ProviderFlags, type ProviderId as Provider } from "@/lib/providers";
+import { activeSelection, duelPair, forProviders, initialSelection, isProviderId, onlyAllowed, toggleSelection, providerInfo, providers, type ProviderFlags, type ProviderId as Provider } from "@/lib/providers";
+import ArrangeButtons, { useChatArrange } from "./chat-arrange";
 import UnreadNotice, { useUnreadChats, type UnreadPanelProps } from "./unread-chats";
 import HauntedScene, { Skull, Pumpkin, DarkTree, Firework } from "./haunted-scene";
 import BuildInfo, { type AppInfo } from "./build-info";
@@ -245,7 +246,8 @@ function AnalyzedImage({ url, index }: { url: string; index: number }) {
   </figure>;
 }
 
-function AnalysisWorkspace({ active, toggles, modelNames, onBusyChange, location }: {
+function AnalysisWorkspace({ gridProps, active, toggles, modelNames, onBusyChange, location }: {
+  gridProps: ReturnType<typeof useChatArrange>["gridProps"];
   active: ProviderFlags;
   toggles: (legend: string, disabled: boolean) => ReactNode;
   modelNames: ModelNames;
@@ -294,7 +296,7 @@ function AnalysisWorkspace({ active, toggles, modelNames, onBusyChange, location
       </div>
     </form>
     {!activeCount && <p className="chat-feedback">Włącz przynajmniej jeden model.</p>}
-    <div className="analysis-results" data-count={activeCount}>
+    <div className="analysis-results" {...gridProps}>
       {providers.filter((provider) => active[provider]).map((provider) => {
         const chat = chats[provider], title = chatTitle(provider);
         const reply = [...chat.messages].reverse().find((message) => message.role === "assistant");
@@ -410,7 +412,7 @@ function GeneratorPicture({ picture, available, onRemove, onDescription }: { pic
   </article>;
 }
 
-function ChatPanel({ unread, panelProps, chat, title, modelName, mode, dueling, canDuel, onStartDuel, onSendText, generating, waiting, generationError }: {
+function ChatPanel({ unread, panelProps, chat, title, modelName, mode, dueling, showDuel, canDuel, onStartDuel, onSendText, generating, waiting, generationError }: {
   unread: boolean;
   panelProps: UnreadPanelProps;
   chat: MaxChat;
@@ -418,6 +420,8 @@ function ChatPanel({ unread, panelProps, chat, title, modelName, mode, dueling, 
   modelName?: string;
   mode: "chat" | "analysis";
   dueling: boolean;
+  /** Pojedynek toczą dokładnie dwa czaty; przy innej liczbie przycisk znika. */
+  showDuel: boolean;
   canDuel: boolean;
   onStartDuel: (text: string) => boolean;
   onSendText: (text: string, files: FileUIPart[]) => Promise<void>;
@@ -504,9 +508,9 @@ function ChatPanel({ unread, panelProps, chat, title, modelName, mode, dueling, 
       <textarea rows={2} onKeyDown={submitOnEnter} id={`draft-${chat.id}`} placeholder="Napisz do tego MAX-a…" value={draft} onChange={(event) => setDraft(event.target.value)} onPaste={(event) => { if (!attachments.paste(event)) pasteMessage(event, setDraft); }} disabled={chat.isBusy || dueling || generating || waiting} autoComplete="off" />
       <div className="chat-actions">
         <button type="submit" disabled={(!draft.trim() && !attachments.files.length) || chat.isBusy || dueling || generating || waiting || attachments.reading}>{mode === "analysis" ? "Analizuj" : "Ślij"}</button>
-        <button type="button" className="secondary-button" disabled={mode === "analysis" || !draft.trim() || !canDuel || dueling || attachments.reading || attachments.files.length > 0} title={canDuel ? "Zaczyna ten MAX." : "Pojedynek wymaga dokładnie dwóch zaznaczonych i gotowych czatów."} onClick={() => {
+        {showDuel && <button type="button" className="secondary-button" disabled={mode === "analysis" || !draft.trim() || !canDuel || dueling || attachments.reading || attachments.files.length > 0} title={canDuel ? "Zaczyna ten MAX." : "Pojedynek wymaga dokładnie dwóch zaznaczonych i gotowych czatów."} onClick={() => {
           if (onStartDuel(draft.trim())) setDraft("");
-        }}>Pojedynek!</button>
+        }}>Pojedynek!</button>}
       </div>
       <ImageAttachments attachments={attachments} disabled={chat.isBusy || dueling || generating || waiting} />
 
@@ -559,7 +563,7 @@ function QuestionPicker({ questions, value, onChange, disabled, inputRef, onPast
   </div>;
 }
 
-type ChatArenaProps = { maxActive?: number; enabled: ProviderFlags; configured: ProviderFlags; modelNames?: ModelNames; roundsPerBatch?: number; appInfo: AppInfo; testQuestions?: { questions: string[]; invalid: boolean } };
+type ChatArenaProps = { maxActive?: number; maxActivePhone?: number; enabled: ProviderFlags; configured: ProviderFlags; modelNames?: ModelNames; roundsPerBatch?: number; appInfo: AppInfo; testQuestions?: { questions: string[]; invalid: boolean } };
 
 export default function ChatArena({ maxStepLimit = 6, ...props }: ChatArenaProps & { maxStepLimit?: number }) {
   const [selectedLimit, setSelectedLimit] = useState(maxStepLimit);
@@ -569,7 +573,7 @@ export default function ChatArena({ maxStepLimit = 6, ...props }: ChatArenaProps
   return <StepLimitContext.Provider value={{ limit, maximum, height, setHeight, setLimit: (value) => { if (Number.isInteger(value) && value >= 1 && value <= maximum) setSelectedLimit(value); } }}><ChatArenaContent {...props} /></StepLimitContext.Provider>;
 }
 
-function ChatArenaContent({ enabled, configured, maxActive = providers.length, modelNames = {}, roundsPerBatch = 5, appInfo, testQuestions = { questions: [], invalid: false } }: ChatArenaProps) {
+function ChatArenaContent({ enabled, configured, maxActive = providers.length, maxActivePhone = maxActive, modelNames = {}, roundsPerBatch = 5, appInfo, testQuestions = { questions: [], invalid: false } }: ChatArenaProps) {
   const stepControl = useContext(StepLimitContext);
   const [mode, setMode] = useState<"chat" | "analysis" | "generator" | "dashboard">("chat");
   const [generatingImage, setGeneratingImage] = useState(false);
@@ -637,7 +641,8 @@ function ChatArenaContent({ enabled, configured, maxActive = providers.length, m
   const sharedInput = useRef<HTMLTextAreaElement>(null);
   const [selection, setSelection] = useState(() => initialSelection(enabled, configured, maxActive));
   // Limit telefonu działa też po obrocie ekranu; wybór z szerokiego ekranu wraca po powrocie.
-  const chatLimit = usePhoneLayout() ? Math.min(PHONE_CHAT_LIMIT, maxActive) : maxActive;
+  const phone = usePhoneLayout();
+  const chatLimit = phone ? Math.min(maxActivePhone, maxActive) : maxActive;
   const activeOrder = activeSelection(selection, enabled, chatLimit);
   const active = forProviders((provider) => activeOrder.includes(provider));
   const issues = Object.fromEntries(providers.filter((provider) => [chats, generators].some((group) => group[provider].error?.message.includes("Brak środków na koncie"))).map((provider) => [provider, "brak środków"]));
@@ -655,6 +660,7 @@ function ChatArenaContent({ enabled, configured, maxActive = providers.length, m
   const activeCount = providers.filter((provider) => active[provider]).length;
   const sharedDisabled = busy || dueling || sendingShared || sharedAttachments.reading || activeCount === 0;
   const pair = duelPair(active);
+  const { arrange, choose: chooseArrange, gridProps } = useChatArrange(activeCount, phone);
   const weatherRequested = Boolean(pendingWeather);
 
   function clearAllConversations() {
@@ -852,6 +858,7 @@ function ChatArenaContent({ enabled, configured, maxActive = providers.length, m
       }}><span /><span className="resize-caption">Przeciągnij</span></div>
         </>}
         <div className="chat-size-settings">
+        {!phone && activeCount > 1 && (mode === "chat" || mode === "analysis") && <ArrangeButtons value={arrange} onChange={chooseArrange} />}
         <div className="local-step-limit">
         <label htmlFor="local-step-limit">Kroki <input id="local-step-limit" type="number" min={1} max={stepControl.maximum} step={1} value={stepControl.limit} disabled={busy || analysisBusy || dueling || generatingImage || sendingShared} onChange={(event) => stepControl.setLimit(event.currentTarget.valueAsNumber)} /></label>
         <small title="Maksimum z konfiguracji · wspólny limit wszystkich AI">/ {stepControl.maximum}</small>
@@ -930,7 +937,7 @@ function ChatArenaContent({ enabled, configured, maxActive = providers.length, m
         </div>
       </section>
       <div hidden={mode !== "analysis"}>
-        <AnalysisWorkspace active={active} toggles={toggles} modelNames={modelNames} onBusyChange={setAnalysisBusy} location={location} />
+        <AnalysisWorkspace gridProps={gridProps} active={active} toggles={toggles} modelNames={modelNames} onBusyChange={setAnalysisBusy} location={location} />
       </div>
       <div hidden={mode !== "chat"}>
       <div className="arena-controls">
@@ -949,19 +956,19 @@ function ChatArenaContent({ enabled, configured, maxActive = providers.length, m
         {imageError && <p className="questions-error" role="alert">{imageError}</p>}
         {testQuestions.invalid && <p className="questions-error" role="alert">Nie można odczytać listy z config/test-questions.json. Sprawdź plik i format JSON. Nadal możesz wpisać własną wiadomość.</p>}
       </div>
-      <div className="chat-grid" data-count={activeCount} style={{ "--chat-height": `${chatHeight}px` } as CSSProperties}>
-        {providers.filter((provider) => active[provider]).map((provider) => <ChatPanel key={provider} unread={unread.includes(provider)} panelProps={panelProps(provider)} generating={generatingImage} waiting={sendingShared} generationError={imageError} onSendText={(text, files) => sendPanelText(provider, text, files)} chat={chats[provider]} title={chatTitle(provider)} modelName={modelNames[provider]} mode={mode === "analysis" ? "analysis" : "chat"} dueling={dueling} canDuel={pair !== null && !busy && !sendingShared} onStartDuel={(text) => startDuel(provider, text)} />)}
+      <div className="chat-grid" {...gridProps} style={{ ...gridProps.style, "--chat-height": `${chatHeight}px` } as CSSProperties}>
+        {providers.filter((provider) => active[provider]).map((provider) => <ChatPanel key={provider} unread={unread.includes(provider)} panelProps={panelProps(provider)} generating={generatingImage} waiting={sendingShared} generationError={imageError} onSendText={(text, files) => sendPanelText(provider, text, files)} chat={chats[provider]} title={chatTitle(provider)} modelName={modelNames[provider]} mode={mode === "analysis" ? "analysis" : "chat"} dueling={dueling} showDuel={pair !== null} canDuel={pair !== null && !busy && !sendingShared} onStartDuel={(text) => startDuel(provider, text)} />)}
       </div>
       {mode === "chat" && <UnreadNotice shown={providers.filter((provider) => active[provider])} unread={unread} onRead={markRead} />}
       <div className="duel-controls">
         <p className="duel-status" role="status">{batchQuestion ? `Ukończono ${Math.floor(turns / 2)} rund. Czy chcesz kontynuować przez kolejne ${roundsPerBatch} rund?` : dueling ? `${paused ? busy ? "Pauza po bieżącej odpowiedzi" : "Pojedynek wstrzymany" : "Pojedynek trwa"} · ukończone rundy: ${Math.floor(turns / 2)} · wypowiedzi: ${turns}` : activeCount === 0 ? "Włącz przynajmniej jeden czat powyżej." : chatLimit === 1 || providers.filter((provider) => enabled[provider]).length === 1 ? "Konfiguracja pozwala na jeden czat, więc pojedynek jest niedostępny." : activeCount === 1 ? "Tryb jednego czatu. Zaznacz drugi czat, aby uruchomić pojedynek." : activeCount > 2 ? "Pojedynek wymaga dokładnie dwóch zaznaczonych czatów." : turns ? `Pojedynek zakończony · rundy: ${Math.floor(turns / 2)} · wypowiedzi: ${turns}` : `Wpisz temat i kliknij Pojedynek! Automatyczna pauza co ${roundsPerBatch} rund.`}</p>
         <div className="duel-toolbar">
           <div className="duel-buttons">
-            <button className="secondary-button" onClick={togglePause} disabled={!dueling}>{batchQuestion ? `Tak, kolejne ${roundsPerBatch} rund` : paused ? "Kontynuuj" : "Pauza"}</button>
-            <button className="stop-button" onClick={stopDuel} disabled={!dueling && !busy}>{batchQuestion ? "Nie, zakończ" : "Stop"}</button>
+            {pair && <button className="secondary-button" onClick={togglePause} disabled={!dueling}>{batchQuestion ? `Tak, kolejne ${roundsPerBatch} rund` : paused ? "Kontynuuj" : "Pauza"}</button>}
+            {(pair || busy) && <button className="stop-button" onClick={stopDuel} disabled={!dueling && !busy}>{batchQuestion ? "Nie, zakończ" : "Stop"}</button>}
           </div>
         </div>
-        <p className="usage-note">Runda to po jednej odpowiedzi obu MAX-ów. Każda odpowiedź zużywa limit API; przy płatnych modelach także środki. Po {roundsPerBatch} rundach następuje pauza i pytanie o kolejną partię.</p>
+        {pair && <p className="usage-note">Runda to po jednej odpowiedzi obu MAX-ów. Każda odpowiedź zużywa limit API; przy płatnych modelach także środki. Po {roundsPerBatch} rundach następuje pauza i pytanie o kolejną partię.</p>}
         {duelError && <p className="chat-feedback chat-error" role="alert">{duelError}</p>}
       </div>
       </div>
