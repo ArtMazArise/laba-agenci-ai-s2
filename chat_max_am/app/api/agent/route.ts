@@ -74,7 +74,7 @@ function providerErrorHint(error: unknown): "thought_signature" | "tool_schema" 
   }
   const text = texts.join(" ");
   // Anthropic zgłasza brak środków jako HTTP 400, a OpenAI jako 429.
-  if (/credit balance is too low|insufficient_quota/i.test(text)) return "billing";
+  if (/credit balance is too low|insufficient_quota|credit_balance_exhausted/i.test(text)) return "billing";
   if (/thought.?signature|reasoning_details/i.test(text)) return "thought_signature";
   if (/tool_choice|tool choice|function.?calling.?config/i.test(text)) return "tool_choice";
   if (/schema|function.?declarations|input.?schema|parameters.*invalid/i.test(text)) return "tool_schema";

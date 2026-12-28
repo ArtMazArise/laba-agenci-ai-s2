@@ -1,11 +1,11 @@
 # Zasady tego projektu
 
 - Pisz po polsku i krótko. Realizuj bieżący krok użytkownika.
-- Widoczna wersja ma format `v05.xx`; obecna to `v05.02`.
+- Widoczna wersja ma format `v05.xx`; obecna to `v05.03`.
 - W oznaczeniu wersji pokazuj tylko numer. Nie dodawaj opisów jego znaczenia ani tematu.
 - Przy kolejnej ukończonej zmianie aplikacji zwiększaj tylko `xx`, raz na spójny zestaw zmian.
 - Prefiks `05` zmieniaj wyłącznie na wyraźny sygnał użytkownika.
-- W `package.json` zachowuj poprawny SemVer: `0.5.2` odpowiada widocznemu `v05.02`. Synchronizuj wersję główną i pakietu głównego w `package-lock.json`. Stopka formatuje ją automatycznie.
+- W `package.json` zachowuj poprawny SemVer: `0.5.3` odpowiada widocznemu `v05.03`. Synchronizuj wersję główną i pakietu głównego w `package-lock.json`. Stopka formatuje ją automatycznie.
 - Nie odczytuj ani nie wypisuj istniejących sekretów. Nie wykonuj samodzielnie płatnych wywołań modeli.
 
 ## Historia zmian

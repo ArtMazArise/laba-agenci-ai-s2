@@ -21,16 +21,27 @@ export function forProviders<T>(value: (provider: ProviderId) => T): Record<Prov
 
 export const PHONE_CHAT_LIMIT = 2;
 
-/** Zostawia najwyżej `limit` pierwszych zaznaczeń; pomija wyłączonych dostawców. */
-export function limitSelection(selection: ProviderFlags, enabled: ProviderFlags, limit: number = providers.length): ProviderFlags {
-  const chosen = providers.filter((provider) => selection[provider] && enabled[provider]).slice(0, limit);
-  return forProviders((provider) => chosen.includes(provider));
+/** Zostawia zaznaczenia tylko tych dostawców, którzy są dozwoleni. */
+export function onlyAllowed(selection: ProviderFlags, allowed: ProviderFlags): ProviderFlags {
+  return forProviders((provider) => selection[provider] && allowed[provider]);
+}
+
+/** Aktywne czaty: najwyżej `limit` ostatnio zaznaczonych. Kolejność listy to kolejność zaznaczania. */
+export function activeSelection(order: ProviderId[], enabled: ProviderFlags, limit: number): ProviderId[] {
+  return order.filter((provider) => enabled[provider]).slice(-limit);
+}
+
+/** Zaznaczenie ponad limit nie jest blokowane: zastępuje najdawniej zaznaczony czat. */
+export function toggleSelection(order: ProviderId[], provider: ProviderId, checked: boolean, enabled: ProviderFlags, limit: number): ProviderId[] {
+  const rest = activeSelection(order, enabled, limit).filter((item) => item !== provider);
+  return checked ? activeSelection([...rest, provider], enabled, limit) : rest;
 }
 
 /** Na start najwyżej dwa czaty: najpierw te, które mają klucz. Reszta czeka na zaznaczenie. */
-export function initialSelection(enabled: ProviderFlags, configured: ProviderFlags): ProviderFlags {
-  const ready = forProviders((provider) => enabled[provider] && configured[provider]);
-  return limitSelection(providers.some((provider) => ready[provider]) ? ready : enabled, enabled, PHONE_CHAT_LIMIT);
+export function initialSelection(enabled: ProviderFlags, configured: ProviderFlags, limit: number = providers.length): ProviderId[] {
+  const allowed = providers.filter((provider) => enabled[provider]);
+  const ready = allowed.filter((provider) => configured[provider]);
+  return (ready.length ? ready : allowed).slice(0, Math.min(PHONE_CHAT_LIMIT, limit));
 }
 
 /** Pojedynek toczą dokładnie dwa zaznaczone czaty. */

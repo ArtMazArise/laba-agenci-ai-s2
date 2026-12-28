@@ -1086,3 +1086,12 @@ test('wyszukiwarki GPT i Claude: osobne zapytanie z narzędziem dostawcy', async
     assert.equal(app.requests.at(-1).tools[0].type, type);
   }
 });
+
+test('Gemini 3+ i Helium dostają poziom myślenia low, starsze modele nie', async () => {
+  for (const [model, level] of [['gemini-helium', 'low'], ['gemini-3.5-flash-lite', 'low'], ['gemini-2.5-flash', undefined]]) {
+    const app = await setup({ env: { GEMINI_MODEL: model } });
+    await app.post({ provider: 'google', mode: 'chat', messages: user('Kim jesteś?') });
+    assert.equal(app.requests.length, 1);
+    assert.equal(app.requests[0].generationConfig?.thinkingConfig?.thinkingLevel, level);
+  }
+});

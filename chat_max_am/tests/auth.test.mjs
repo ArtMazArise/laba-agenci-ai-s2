@@ -37,6 +37,7 @@ async function setup(t, overrides = {}, sharedDirectory, blobState = { value: nu
     chat: "../app/api/chat/route.ts",
     image: "../app/api/image/route.ts",
     "@/lib/agent-tools": "../lib/agent-tools.ts",
+    "@/lib/provider-models": "../lib/provider-models.ts",
     "./calendar-image": "../lib/calendar-image.ts",
     "./calendar-events": "../lib/calendar-events.ts",
     "./calendar-weather": "../lib/calendar-weather.ts",
@@ -105,7 +106,7 @@ async function setup(t, overrides = {}, sharedDirectory, blobState = { value: nu
         compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
       }).outputText, { context, identifier: name });
     } else {
-      const exports = name === "ai" ? ["APICallError", "ToolChoiceViolationError", "convertToModelMessages", "streamText", "validateUIMessages", "generateText", "generateImage", "tool", "Output", "jsonSchema", "createUIMessageStream", "createUIMessageStreamResponse", "isStepCount", "wrapLanguageModel", "toUIMessageStream"]
+      const exports = name === "ai" ? ["APICallError", "ToolChoiceViolationError", "convertToModelMessages", "streamText", "validateUIMessages", "generateText", "generateImage", "tool", "Output", "jsonSchema", "defaultSettingsMiddleware", "createUIMessageStream", "createUIMessageStreamResponse", "isStepCount", "wrapLanguageModel", "toUIMessageStream"]
         : name === "@ai-sdk/google" ? ["createGoogleGenerativeAI"]
         : name === "@ai-sdk/openai" ? ["createOpenAI"]
         : name === "@ai-sdk/anthropic" ? ["createAnthropic"]

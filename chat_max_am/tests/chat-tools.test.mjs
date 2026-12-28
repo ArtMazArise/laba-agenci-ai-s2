@@ -664,18 +664,24 @@ test("cztery czaty: jedna wiadomość do wszystkich, wspólna kopia w stałej ko
   assert.equal(providers.length, 4);
 });
 
-test("wybór czatów: limit telefonu, start od dostawców z kluczem i pojedynek tylko dwóch", () => {
-  const { forProviders, limitSelection, initialSelection, duelPair, PHONE_CHAT_LIMIT } = providersModule.namespace;
+test("wybór czatów: limit bez blokad, start od dostawców z kluczem i pojedynek tylko dwóch", () => {
+  const { forProviders, onlyAllowed, activeSelection, toggleSelection, initialSelection, duelPair, PHONE_CHAT_LIMIT } = providersModule.namespace;
   const only = (...names) => forProviders((provider) => names.includes(provider));
-  const names = (flags) => Object.keys(flags).filter((provider) => flags[provider]).join();
   const all = forProviders(() => true);
-  assert.equal(names(limitSelection(all, all)), "openrouter,google,openai,anthropic");
-  assert.equal(names(limitSelection(all, all, PHONE_CHAT_LIMIT)), "openrouter,google");
-  assert.equal(names(limitSelection(all, only("google", "anthropic"))), "google,anthropic");
-  assert.equal(names(initialSelection(all, only("openrouter", "google"))), "openrouter,google");
-  assert.equal(names(initialSelection(all, only("anthropic"))), "anthropic");
-  assert.equal(names(initialSelection(all, all)), "openrouter,google");
-  assert.equal(names(initialSelection(all, only())), "openrouter,google");
+  const four = ["openrouter", "google", "openai", "anthropic"];
+  assert.equal(activeSelection(four, all, 4).join(), four.join());
+  assert.equal(activeSelection(four, all, PHONE_CHAT_LIMIT).join(), "openai,anthropic");
+  assert.equal(activeSelection(four, only("google"), 4).join(), "google");
+  // Trzecie zaznaczenie zastępuje najdawniejsze, a nie pierwsze na liście.
+  assert.equal(toggleSelection(["google", "openrouter"], "openai", true, all, 2).join(), "openrouter,openai");
+  assert.equal(toggleSelection(["google", "openrouter"], "google", false, all, 2).join(), "openrouter");
+  assert.equal(toggleSelection(["google"], "anthropic", true, all, 1).join(), "anthropic");
+  assert.equal(toggleSelection(["google"], "anthropic", true, only("google"), 4).join(), "google");
+  assert.equal(initialSelection(all, only("openrouter", "google", "openai")).join(), "openrouter,google");
+  assert.equal(initialSelection(all, only("anthropic")).join(), "anthropic");
+  assert.equal(initialSelection(all, only()).join(), "openrouter,google");
+  assert.equal(initialSelection(all, all, 1).join(), "openrouter");
+  assert.deepEqual({ ...onlyAllowed(all, only("google")) }, { ...only("google") });
   assert.equal(duelPair(only("openai", "anthropic")).join(), "openai,anthropic");
   for (const flags of [only(), only("openai"), only("openai", "google", "anthropic"), all]) assert.equal(duelPair(flags), null);
 });

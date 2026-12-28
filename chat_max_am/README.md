@@ -24,10 +24,11 @@ Pliki `.env` i `.env.local` są ignorowane przez `.gitignore`. Oba klucze są u�
 
 ## Czaty i pojedynek
 
-Pojedynek jest dostępny tylko przy dokładnie dwóch zaznaczonych czatach, w dowolnej parze. W układzie telefonu (szerokość do 850 px albo wybrany „Telefon”) można zaznaczyć najwyżej dwa. Na start zaznaczone są najwyżej dwa pierwsze czaty, które mają klucz.
+Pojedynek jest dostępny tylko przy dokładnie dwóch zaznaczonych czatach, w dowolnej parze. W układzie telefonu (szerokość do 850 px albo wybrany „Telefon”) aktywne są najwyżej dwa; kolejny zaznaczony zastępuje najdawniej zaznaczony. Na start zaznaczone są najwyżej dwa pierwsze czaty, które mają klucz.
 
-- Cała konfiguracja jest w `.env.local`; wzór to `.env.example`. `OPENROUTER_ENABLED=false` lub `GEMINI_ENABLED=false` wyłącza dostawcę w interfejsie i API. `true` go włącza. Po zmianie uruchom serwer ponownie. Do przeglądarki przekazywane są tylko booleany dostępności, bez kluczy.
-- Checkboxy „Aktywne czaty” na stronie pozwalają przełączyć się na od jednego do czterech dostępnych modeli bez edycji plików. Ukrycie okna nie usuwa historii; wybór obowiązuje do odświeżenia strony. Podczas odpowiedzi i pojedynku checkboxy są zablokowane. Dostawcy wyłączeni w konfiguracji nie mogą zostać włączeni checkboxem.
+- `config.json`: `CHAT_MAX_ACTIVE` (1–4) to największa liczba czatów naraz, a `OPENROUTER_ENABLED`, `GEMINI_ENABLED`, `OPENAI_ENABLED`, `ANTHROPIC_ENABLED` z wartością `false` wyłączają dostawcę w API i usuwają jego checkbox. Klucze pozostają w `.env.local`; wzór to `.env.example`. Po zmianie uruchom serwer ponownie. Do przeglądarki przekazywane są tylko booleany dostępności, bez kluczy.
+- Checkboxy „Aktywne czaty” na stronie pozwalają przełączyć się na od jednego do czterech dostępnych modeli bez edycji plików. Ukrycie okna nie usuwa historii; wybór obowiązuje do odświeżenia strony. Podczas odpowiedzi i pojedynku checkboxy są zablokowane. Przy nazwie widać „brak klucza” albo „brak środków”, jeśli ostatnia odpowiedź skończyła się takim błędem.
+- Nowa odpowiedź oznacza panel jako nieodczytany. Gdy panel jest poza ekranem, pasek „Nieodczytane: …” przewija do niego. Oznaczenie znika po najechaniu, kliknięciu lub fokusie, a na ekranie dotykowym także po chwili z panelem na widoku.
 - Własne pole pod każdym oknem wysyła wiadomość tylko do tego dostawcy.
 - Obok „Ślij” przy każdym czacie jest „Pojedynek!”. Wpisz temat w polu tego MAX-a, który ma zacząć, i kliknij jego „Pojedynek!”. Oba czaty muszą być aktywne i gotowe. Jego pełna odpowiedź trafi do drugiego MAX-a, dalej odpowiadają na zmianę. Każdy model zachowuje własną historię. Między wypowiedziami jest 1,5 sekundy przerwy.
 - Przyciski „Pauza / Kontynuuj” i „Stop” są pośrodku pod oknami czatów. „Stop” przerywa bieżący strumień i blokuje kolejne tury. Błąd, przerwany strumień lub brak odpowiedzi także kończą pojedynek. Tryb nie uruchamia się sam po otwarciu strony.

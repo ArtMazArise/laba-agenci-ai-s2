@@ -934,3 +934,23 @@ html[data-layout="mobile"] .provider-toggles { grid-template-columns: repeat(2, 
 html[data-layout="mobile"] .provider-toggles label { min-height: 44px; }
 /* Status krypty nie nachodzi na przyciski kopiowania w węższych panelach. */
 @container (min-width: 560px) { html[data-layout][data-theme] .chat-topbar { grid-template-columns: minmax(0, 1fr) auto auto; } }
+/* Na szerokim ekranie wszystkie zaznaczone czaty stoją obok siebie, bez przewijania do drugiego rzędu. */
+@media (min-width: 1100px) {
+  html:not([data-layout="mobile"]) :is(.chat-grid, .analysis-results)[data-count="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  html:not([data-layout="mobile"]) :is(.chat-grid, .analysis-results)[data-count="3"] > :last-child { grid-column: auto; }
+}
+@media (min-width: 1360px) {
+  html:not([data-layout="mobile"]) :is(.chat-grid, .analysis-results)[data-count="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+}
+/* Nieodczytane odpowiedzi: znacznik na panelu i pasek, gdy panel jest poza ekranem. */
+.chat-panel[data-unread] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.unread-badge { width: fit-content; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 10px; font-weight: 700; letter-spacing: .3px; }
+.unread-notice { position: fixed; z-index: 60; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 32px); min-height: 44px; padding: 10px 20px; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: 14px; font-weight: 700; box-shadow: 0 8px 28px #000a; }
+.unread-notice.unread-below { bottom: 20px; }
+.unread-notice.unread-above { top: 72px; }
+/* Wąski panel: tytuł i status w pierwszym wierszu, przyciski w drugim. */
+@container (max-width: 559px) {
+  html[data-layout][data-theme] .chat-topbar { grid-template-columns: minmax(0, 1fr) auto; }
+  html[data-layout][data-theme] .panel-header-actions { grid-column: 1 / -1; grid-row: 2; justify-self: end; }
+}
+.unread-badge { white-space: nowrap; }

@@ -14,6 +14,7 @@ const kinds = {
   CHAT_MAX_ATTEMPTS: "number",
   CHAT_DUEL_ROUNDS: "number",
   CHAT_MAX_STEPS: "number",
+  CHAT_MAX_ACTIVE: "number",
   CHAT_TEST_QUESTIONS_ENABLED: "boolean",
   CHAT_SHOW_USED_TOOLS: "boolean",
   AUTH_LEARNING_MODE: "boolean",
@@ -47,4 +48,10 @@ export function getSetting(key: SettingKey): string | undefined {
 export function getAgentStepLimit(): number {
   const value = Number(getSetting("CHAT_MAX_STEPS"));
   return Number.isInteger(value) && value >= 1 && value <= 100 ? value : 6;
+}
+
+/** Ile czatów może być zaznaczonych jednocześnie; domyślnie wszystkie cztery. */
+export function getActiveChatLimit(): number {
+  const value = Number(getSetting("CHAT_MAX_ACTIVE"));
+  return Number.isInteger(value) && value >= 1 ? Math.min(4, value) : 4;
 }

@@ -6,3 +6,6 @@ Poprawki po przeglądzie kodu. Wyniki narzędzi wymagające reakcji modelu (pogo
 
 v05.02
 Cztery czaty: doszły GPT i Claude (przełączniki w dwóch rzędach, czat, analiza, generator, Asystent podróży). Na telefonie najwyżej dwa aktywne czaty. Pojedynek tylko przy dokładnie dwóch zaznaczonych, w dowolnej parze. Nowe modele w config.json: GLM-5.4 przez OpenRouter, Gemini Helium, GPT-6.2 Sol, Claude Sonnet 5.6. Informacja o braku klucza lub środków. Motywy Święta i Sylwester. Nagłówek panelu nie nachodzi na przyciski, a czaszki nie pojawiają się na telefonie w innych motywach. Pole panelu jest teraz faktycznie blokowane podczas wspólnej wysyłki (w v05.01 blokowany był tylko przycisk).
+
+v05.03
+Trzy i cztery czaty stoją obok siebie na szerokim ekranie. Nowe odpowiedzi są oznaczone jako nieodczytane, a pasek wskazuje czaty poza ekranem; oznaczenie znika po najechaniu. Zaznaczanie bez blokad: czat ponad limit zastępuje najdawniej zaznaczony. W config.json: CHAT_MAX_ACTIVE oraz włączniki dostawców; wyłączony znika z listy. Przy przełączniku widać też „brak środków”. Gemini 3 i nowsze używają krótkiego myślenia, aby mieścić się w limicie czasu.

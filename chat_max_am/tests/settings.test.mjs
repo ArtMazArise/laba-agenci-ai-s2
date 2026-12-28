@@ -61,3 +61,10 @@ test("limit kroków: config, env i domyślne 6", async () => {
   }
   for (const value of [0, 101, 1.5, "2"]) await assert.rejects(setup({ CHAT_MAX_STEPS: value }));
 });
+
+test("CHAT_MAX_ACTIVE: config.json przed env, najwyżej cztery, błędna wartość daje cztery", async () => {
+  assert.equal((await setup({ CHAT_MAX_ACTIVE: 3 }, { CHAT_MAX_ACTIVE: "1" })).getActiveChatLimit(), 3);
+  assert.equal((await setup({}, { CHAT_MAX_ACTIVE: "1" })).getActiveChatLimit(), 1);
+  assert.equal((await setup({ CHAT_MAX_ACTIVE: 9 })).getActiveChatLimit(), 4);
+  for (const value of [undefined, "", "0", "x"]) assert.equal((await setup({}, { CHAT_MAX_ACTIVE: value })).getActiveChatLimit(), 4);
+});

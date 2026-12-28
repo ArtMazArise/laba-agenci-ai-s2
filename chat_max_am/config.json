@@ -1,4 +1,9 @@
 {
+  "CHAT_MAX_ACTIVE": 4,
+  "OPENROUTER_ENABLED": true,
+  "GEMINI_ENABLED": true,
+  "OPENAI_ENABLED": true,
+  "ANTHROPIC_ENABLED": true,
   "OPENROUTER_MODEL": "z-ai/glm-5.4",
   "GEMINI_MODEL": "gemini-helium",
   "OPENAI_MODEL": "gpt-6.2-sol",

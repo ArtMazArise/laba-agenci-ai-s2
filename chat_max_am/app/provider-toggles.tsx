@@ -1,6 +1,6 @@
 "use client";
 import { useSyncExternalStore } from "react";
-import { PHONE_CHAT_LIMIT, providerInfo, providers, type ProviderFlags, type ProviderId } from "@/lib/providers";
+import { providerInfo, providers, type ProviderFlags, type ProviderId } from "@/lib/providers";
 
 const phoneQuery = "(max-width: 850px)";
 // Ten sam warunek co w globals.css: wybrany układ „Telefon” albo „Auto” na wąskim ekranie.
@@ -19,23 +19,26 @@ export function usePhoneLayout() {
   return useSyncExternalStore(subscribe, isPhoneLayout, () => false);
 }
 
-export default function ProviderToggles({ legend, active, enabled, configured, disabled, limit, onToggle }: {
+export default function ProviderToggles({ legend, active, enabled, configured, issues = {}, disabled, limit, onToggle }: {
   legend: string;
   active: ProviderFlags;
   enabled: ProviderFlags;
   configured: ProviderFlags;
+  /** Krótki powód, dla którego ostatnia odpowiedź się nie udała, np. „brak środków”. */
+  issues?: Partial<Record<ProviderId, string>>;
   disabled: boolean;
-  /** Największa liczba zaznaczeń naraz. */
+  /** Największa liczba zaznaczeń naraz; kolejne zastępuje najdawniejsze. */
   limit: number;
   onToggle: (provider: ProviderId, checked: boolean) => void;
 }) {
-  const full = providers.filter((provider) => active[provider]).length >= limit;
+  // Dostawca wyłączony w konfiguracji znika z listy.
+  const available = providers.filter((provider) => enabled[provider]);
   return <fieldset className="provider-toggles" disabled={disabled}>
     <legend>{legend}</legend>
-    {providers.map((provider) => <label key={provider}>
-      <input type="checkbox" checked={active[provider]} disabled={!enabled[provider] || full && !active[provider]} onChange={(event) => onToggle(provider, event.target.checked)} />
-      <span>{providerInfo[provider].label}{!enabled[provider] ? <small>wyłączony w konfiguracji</small> : !configured[provider] && <small title={`Uzupełnij ${providerInfo[provider].keyEnv}`}>brak klucza</small>}</span>
+    {available.map((provider) => <label key={provider}>
+      <input type="checkbox" checked={active[provider]} onChange={(event) => onToggle(provider, event.target.checked)} />
+      <span>{providerInfo[provider].label}{!configured[provider] ? <small title={`Uzupełnij ${providerInfo[provider].keyEnv}`}>brak klucza</small> : issues[provider] && <small>{issues[provider]}</small>}</span>
     </label>)}
-    {limit === PHONE_CHAT_LIMIT && <small className="provider-limit">Na telefonie najwyżej dwa naraz.{full && " Odznacz jeden, aby wybrać inny."}</small>}
+    {limit < available.length && <small className="provider-limit">{limit === 1 ? "Jeden czat naraz. Nowy wybór zastępuje poprzedni." : `Najwyżej ${limit} naraz. Kolejny zastępuje najdawniej zaznaczony.`}</small>}
   </fieldset>;
 }

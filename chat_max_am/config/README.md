@@ -10,6 +10,7 @@ Obsługiwane pola:
 | --- | --- |
 | `OPENROUTER_MODEL`, `GEMINI_MODEL`, `OPENAI_MODEL`, `ANTHROPIC_MODEL` | tekst |
 | `OPENROUTER_ENABLED`, `GEMINI_ENABLED`, `OPENAI_ENABLED`, `ANTHROPIC_ENABLED` | boolean `true`/`false` |
+| `CHAT_MAX_ACTIVE` | liczba 1–4 (większa działa jak 4); ile czatów naraz, na telefonie i tak najwyżej 2 |
 | `CHAT_MAX_ATTEMPTS`, `CHAT_DUEL_ROUNDS` | liczba całkowita 1–100 |
 | `CHAT_TEST_QUESTIONS_ENABLED`, `AUTH_LEARNING_MODE` | boolean `true`/`false` |
 | `AUTH_STATE_DIR` | tekst; dla własnego serwera trwały katalog absolutny |
@@ -418,6 +419,7 @@ Testy ręczne: Dashboard → Lizbona i jutro; Porównaj → Lizbona i Rzym, wsp�
 Lista dostawców, etykiety i nazwy zmiennych są w `lib/providers.ts`, a tworzenie modelu w `lib/provider-models.ts`. Domyślne modele (28.12.2026): `z-ai/glm-5.4` przez OpenRouter, `gemini-helium`, `gpt-6.2-sol`, `claude-sonnet-5-6`. Zmiana modelu to edycja `config.json`; model musi obsługiwać narzędzia, JSON Schema i obrazy.
 
 - Claude: Opus/Sonnet 5.5 i 5.6 oraz Fable 5.1 i 5.2 [odrzucają wymuszone narzędzie](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#forcing-tool-use) błędem 400. Krok dostaje więc jedno narzędzie, `tool_choice=auto` i wyraźne polecenie. Pominięcie narzędzia nadal odrzuca odpowiedź.
+- Gemini 3 i nowsze: `thinkingLevel=low`. Helium domyślnie używa poziomu high, przez co proste pytanie potrafiło przekroczyć 20 s.
 - Pozostali: narzędzie jest wymuszane. Gdy model zgłosi brak obsługi `tool_choice`, następuje jedna próba w trybie `auto`.
 - GPT: żądania mają `store=false`, a narzędzia `strict=false`, aby pola opcjonalne pozostały opcjonalne.
 - Wyszukiwanie GPT i Claude to osobne zapytanie z wyszukiwarką dostawcy na tym samym modelu; jest dodatkowo płatne u dostawcy.
