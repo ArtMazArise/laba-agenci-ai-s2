@@ -24,3 +24,6 @@ Status czatu pasuje do motywu: krypta, dynia, kruk, choinka albo zegar; osobny n
 
 v05.08
 Układ pionowy ma szerokość pojedynczego czatu i stoi na środku, także w analizie wiadomości.
+
+v05.09
+Pytanie „Co o mnie wiesz?” na początku listy propozycji.
