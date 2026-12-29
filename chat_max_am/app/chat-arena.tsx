@@ -137,6 +137,18 @@ function CopyAll({ chats }: { chats: MaxChats }) {
   return <>{[false, true].map((withJson) => <CopyButton key={String(withJson)} label={withJson ? "Kopiuj całość z JSON" : "Kopiuj całość"} text={formatCombinedConversation(messages, withJson, times)} html={formatCombinedConversation(messages, withJson, times, true)} />)}</>;
 }
 
+// Status czatu w klimacie motywu. Widoczny wariant wybiera CSS, tak jak w powitaniu.
+const themeStatus = {
+  skeleton: { place: "KRYPTA", ready: "OTWARTA", locked: "ZAMKNIĘTA" },
+  halloween: { place: "DYNIA", ready: "ŚWIECI", locked: "ZGASZONA" },
+  gothic: { place: "KRUK", ready: "CZUWA", locked: "ŚPI" },
+  christmas: { place: "CHOINKA", ready: "ŚWIECI", locked: "ZGASZONA" },
+  newyear: { place: "ZEGAR", ready: "TYKA", locked: "STOI" },
+};
+function ThemeStatus({ word }: { word: "place" | "ready" | "locked" }) {
+  return <>{Object.entries(themeStatus).map(([theme, words]) => <span key={theme} className={`theme-intro theme-intro-${theme}`}>{words[word]}</span>)}</>;
+}
+
 function PanelHeading({ title, modelName, configured, chat, responseTime, unread = false, children }: {
   unread?: boolean;
   title: string;
@@ -149,7 +161,7 @@ function PanelHeading({ title, modelName, configured, chat, responseTime, unread
 }) {
   const state = chat.error || chat.status === "error" ? "BŁĄD"
     : chat.status === "submitted" ? "MYŚLI"
-    : chat.status === "streaming" ? "PRZETWARZA" : configured ? "OTWARTA" : "ZAMKNIĘTA";
+    : chat.status === "streaming" ? "PRZETWARZA" : null;
   return <div className="chat-topbar">
     <div className="panel-identity">
       <Skull className="panel-theme-icon panel-theme-skeleton" />
@@ -163,8 +175,8 @@ function PanelHeading({ title, modelName, configured, chat, responseTime, unread
         <span className="model-name" title="Model ustawiony w konfiguracji">{modelName || "model nieustawiony"}</span>
       </div>
     </div>
-    <div className="panel-state" role="status" data-state={chat.status}>
-      <span>KRYPTA</span><span>{state}</span>
+    <div className="panel-state" role="status" data-state={chat.status} title={state ? undefined : configured ? "Czat gotowy" : "Brak klucza API"}>
+      <span><ThemeStatus word="place" /></span><span>{state ?? <ThemeStatus word={configured ? "ready" : "locked"} />}</span>
     </div>
     <div className="panel-header-actions">{children}</div>
   </div>;
