@@ -1,16 +1,16 @@
 {
   "CHAT_MAX_ACTIVE": 4,
   "CHAT_MAX_ACTIVE_PHONE": 4,
-  "OPENSOURCE_ENABLED": true,
+  "GLM_ENABLED": true,
   "GEMINI_ENABLED": true,
   "GPT_ENABLED": true,
   "CLAUDE_ENABLED": true,
-  "OPENSOURCE_MODEL": "z-ai/glm-5.4",
-  "GEMINI_MODEL": "gemini-helium",
-  "GPT_MODEL": "gpt-6.2-sol",
-  "CLAUDE_MODEL": "claude-sonnet-5-6",
+  "GLM_MODEL": "z-ai/glm-5.4",
+  "GEMINI_MODEL": "google/gemini-helium",
+  "GPT_MODEL": "openai/gpt-6.2-sol",
+  "CLAUDE_MODEL": "anthropic/claude-sonnet-5.6",
   "CHAT_SHOW_USED_TOOLS": true,
-  "IMAGE_MODEL": "google/gemini-3.1-flash-image-preview",
+  "IMAGE_MODEL": "google/gemini-3.1-flash-image",
   "IMAGE_BRAND_STYLE": "Styl marki MAX: minimalistyczna, mroczna grafika o eleganckim, tajemniczym klimacie. Kwadratowy format 1:1, prosty układ, wyraźne kontury i wysoki kontrast. Stała paleta: niemal czarne tło #080b08 i limonkowy akcent #bdff59, maksymalnie dwa dominujące kolory. Motyw marki: stylizowana czaszka lub wampir, bez realistycznej makabry. Zachowaj główny temat i napisy wskazane przez użytkownika. Nie dodawaj niezamówionych sloganów. Paleta, klimat i format marki mają pierwszeństwo przed sprzecznymi wskazówkami stylu w opisie użytkownika.",
   "CHAT_MAX_STEPS": 6
 }

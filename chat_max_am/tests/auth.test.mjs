@@ -38,6 +38,8 @@ async function setup(t, overrides = {}, sharedDirectory, blobState = { value: nu
     image: "../app/api/image/route.ts",
     "@/lib/agent-tools": "../lib/agent-tools.ts",
     "@/lib/provider-models": "../lib/provider-models.ts",
+    "@/lib/providers": "../lib/providers.ts",
+    "./providers": "../lib/providers.ts",
     "./calendar-image": "../lib/calendar-image.ts",
     "./calendar-events": "../lib/calendar-events.ts",
     "./calendar-weather": "../lib/calendar-weather.ts",
@@ -108,8 +110,6 @@ async function setup(t, overrides = {}, sharedDirectory, blobState = { value: nu
     } else {
       const exports = name === "ai" ? ["APICallError", "ToolChoiceViolationError", "convertToModelMessages", "streamText", "validateUIMessages", "generateText", "generateImage", "tool", "Output", "jsonSchema", "defaultSettingsMiddleware", "createUIMessageStream", "createUIMessageStreamResponse", "isStepCount", "wrapLanguageModel", "toUIMessageStream"]
         : name === "@ai-sdk/google" ? ["createGoogleGenerativeAI"]
-        : name === "@ai-sdk/openai" ? ["createOpenAI"]
-        : name === "@ai-sdk/anthropic" ? ["createAnthropic"]
         : name === "@openrouter/ai-sdk-provider" ? ["createOpenRouter"] : null;
       if (!exports) throw Error(`Unexpected import: ${name}`);
       module = new vm.SyntheticModule(exports, function () {
@@ -205,7 +205,7 @@ test("wyłączony Gemini nie opowiada żartu", async (t) => {
   const app = await setup(t, { GEMINI_ENABLED: "false" });
   const body = await (await app.login("wrong")).json();
   assert.equal(body.jokes.length, 1);
-  assert.match(body.jokes[0].name, /OpenRouter/);
+  assert.match(body.jokes[0].name, /GLM/);
 });
 
 test("limit przeżywa nową instancję i nie opiera się na cookie ani pamięci procesu", async (t) => {
@@ -305,7 +305,7 @@ test("adres Next 0.0.0.0: Origin jest porównywany z Host przeglądarki", async 
 });
 
 test("błędne hasło generuje tylko jeden żart, bez hasła w prompcie", async (t) => {
-  const app = await setup(t, { OPENSOURCE_API_KEY: "mock-router-key", OPENSOURCE_MODEL: "mock-router-model", GEMINI_API_KEY: "mock-google-key", GEMINI_MODEL: "mock-google-model" });
+  const app = await setup(t, { OPENROUTER_API_KEY: "mock-router-key", GLM_MODEL: "mock-router-model", GOOGLE_GENERATIVE_AI_API_KEY: "mock-google-key", GEMINI_MODEL: "mock-google-model" });
   const response = await app.login("wrong-sensitive-password");
   const body = await response.json();
   assert.equal(body.jokes.length, 1);
@@ -357,7 +357,7 @@ test("Vercel: brak tokenu lub awaria Blob blokują dostęp", async (t) => {
 
 
 test("żart OpenRouter ma większy budżet; brak tekstu i HTTP 429 mają odrębne komunikaty", async (t) => {
-  const env = { OPENSOURCE_API_KEY: "mock-router-key", OPENSOURCE_MODEL: "mock-router-model", GEMINI_ENABLED: "false" };
+  const env = { OPENROUTER_API_KEY: "mock-router-key", GLM_MODEL: "mock-router-model", GEMINI_ENABLED: "false" };
   const app = await setup(t, env);
   assert.equal((await app.login("wrong")).status, 401);
   assert.equal(app.jokeCalls[0].maxOutputTokens, 1024);
@@ -373,12 +373,12 @@ test("żart OpenRouter ma większy budżet; brak tekstu i HTTP 429 mają odrębn
 
 
 test("interfejs dostaje wyłącznie pole krótkiego żartu, nigdy surową analizę modelu", async (t) => {
-  const env = { OPENSOURCE_API_KEY: "mock-router-key", OPENSOURCE_MODEL: "mock-router-model", GEMINI_ENABLED: "false" };
+  const env = { OPENROUTER_API_KEY: "mock-router-key", GLM_MODEL: "mock-router-model", GEMINI_ENABLED: "false" };
   const valid = await setup(t, env);
   const joke = await (await valid.login("wrong")).json();
   assert.equal(joke.jokes[0].text, "Żart z atrapy AI");
   assert.equal(valid.jokeCalls[0].providerOptions.openrouter.reasoning.exclude, true);
-  assert.equal(valid.jokeCalls[0].providerOptions.openrouter.reasoning.effort, "none");
+  assert.equal(valid.jokeCalls[0].providerOptions.openrouter.reasoning.effort, "low");
   for (const failure of ["analysis", "too-long"]) {
     const app = await setup(t, { ...env, TEST_JOKE_FAILURE: failure });
     const response = await (await app.login("wrong")).json();
@@ -390,7 +390,7 @@ test("interfejs dostaje wyłącznie pole krótkiego żartu, nigdy surową analiz
 
 
 test("jeden żart: losowy pierwszy MAX, potem drugi i znowu pierwszy", async (t) => {
-  const app = await setup(t, { OPENSOURCE_API_KEY: "mock-router-key", OPENSOURCE_MODEL: "mock-router-model", GEMINI_API_KEY: "mock-google-key", GEMINI_MODEL: "mock-google-model" });
+  const app = await setup(t, { OPENROUTER_API_KEY: "mock-router-key", GLM_MODEL: "mock-router-model", GOOGLE_GENERATIVE_AI_API_KEY: "mock-google-key", GEMINI_MODEL: "mock-google-model" });
   const first = await (await app.login("wrong")).json();
   assert.ok(["openrouter", "google"].includes(first.jokeProvider));
   const second = await (await app.login("wrong", undefined, first.jokeProvider)).json();
@@ -418,7 +418,7 @@ test("domyślnie pięć prób; env zmienia limit i komunikat końcowy", async (t
 });
 
 test("Gemini HTTP 503 pokazuje przejściową niedostępność bez ponowień", async (t) => {
-  const app = await setup(t, { OPENSOURCE_ENABLED: "false", GEMINI_API_KEY: "mock-google-key", GEMINI_MODEL: "mock-google-model", TEST_JOKE_FAILURE: "503" });
+  const app = await setup(t, { GLM_ENABLED: "false", GOOGLE_GENERATIVE_AI_API_KEY: "mock-google-key", GEMINI_MODEL: "mock-google-model", TEST_JOKE_FAILURE: "503" });
   const body = await (await app.login("wrong")).json();
   assert.equal(body.jokes[0].generated, false);
   assert.match(body.jokes[0].text, /chwilowo przeciążony lub niedostępny/);
@@ -428,8 +428,8 @@ test("Gemini HTTP 503 pokazuje przejściową niedostępność bez ponowień", as
 test("OpenRouter false: pierwsze losowanie i następne próby wywołują wyłącznie Gemini", async (t) => {
   for (const disabled of ["false", " FALSE "]) {
     const app = await setup(t, {
-      OPENSOURCE_ENABLED: disabled, OPENSOURCE_API_KEY: "mock-router-key", OPENSOURCE_MODEL: "mock-router-model",
-      GEMINI_API_KEY: "mock-google-key", GEMINI_MODEL: "mock-google-model",
+      GLM_ENABLED: disabled, OPENROUTER_API_KEY: "mock-router-key", GLM_MODEL: "mock-router-model",
+      GOOGLE_GENERATIVE_AI_API_KEY: "mock-google-key", GEMINI_MODEL: "mock-google-model",
     });
     for (const previous of [undefined, "google", "openrouter"]) {
       const response = await (await app.login("wrong", undefined, previous)).json();
@@ -462,7 +462,7 @@ test('narzędzie obrazów zachowuje prawdziwą ochronę pochodzenia i sesji: loc
     const make = (headers) => new Request(url, { method: 'POST', headers });
     const accepted = await app.imageTool(make({ cookie, host, origin, 'sec-fetch-site': 'same-origin' }));
     assert.equal(accepted.ok, false);
-    assert.match(accepted.error, /Brakuje OPENSOURCE_API_KEY/); // Przeszło sesję i CSRF; bez klucza nie ma modelu.
+    assert.match(accepted.error, /Brakuje OPENROUTER_API_KEY/); // Przeszło sesję i CSRF; bez klucza nie ma modelu.
     const foreign = await app.imageTool(make({ cookie, host, origin: 'https://evil.example' }));
     assert.match(foreign.error, /Żądanie musi pochodzić/);
     const missingOrigin = await app.imageTool(make({ cookie, host }));

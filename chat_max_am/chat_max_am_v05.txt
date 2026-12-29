@@ -15,3 +15,6 @@ Trzy ikony układu czatów na pasku: pionowo, w kwadracie i poziomo; wybór zapi
 
 v05.05
 Nazwy parametrów według czatów: OPENSOURCE_, GEMINI_, GPT_ i CLAUDE_ z końcówkami API_KEY, MODEL i ENABLED oraz IMAGE_MODEL. Stare nazwy (OPENROUTER_, GOOGLE_GENERATIVE_AI_, OPENAI_, ANTHROPIC_) nie są już czytane. Krótszy .env.example: tylko sekrety i ustawienia serwera.
+
+v05.06
+Wszystkie cztery czaty działają na jednym kluczu OPENROUTER_API_KEY. Wróciły nazwy OPENROUTER_API_KEY i GOOGLE_GENERATIVE_AI_API_KEY (drugi jest opcjonalny); GPT_API_KEY i CLAUDE_API_KEY usunięto. Czat „OpenRouter” nazywa się teraz GLM, a jego parametry to GLM_MODEL i GLM_ENABLED. Krótsze rozumowanie modeli. Nowy model obrazów, bo poprzedni zniknął z OpenRouter. Czat bez klucza ma status „Krypta zamknięta”. Ikona czaszki w karcie przeglądarki.

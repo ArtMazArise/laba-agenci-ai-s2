@@ -8,8 +8,8 @@ Obsługiwane pola:
 
 | Nazwa | Typ JSON |
 | --- | --- |
-| `OPENSOURCE_MODEL`, `GEMINI_MODEL`, `GPT_MODEL`, `CLAUDE_MODEL` | tekst |
-| `OPENSOURCE_ENABLED`, `GEMINI_ENABLED`, `GPT_ENABLED`, `CLAUDE_ENABLED` | boolean `true`/`false` |
+| `GLM_MODEL`, `GEMINI_MODEL`, `GPT_MODEL`, `CLAUDE_MODEL` | tekst |
+| `GLM_ENABLED`, `GEMINI_ENABLED`, `GPT_ENABLED`, `CLAUDE_ENABLED` | boolean `true`/`false` |
 | `CHAT_MAX_ACTIVE` | liczba 1–4 (większa działa jak 4); ile czatów naraz |
 | `CHAT_MAX_ACTIVE_PHONE` | liczba 1–4; ile czatów naraz na telefonie, nie więcej niż `CHAT_MAX_ACTIVE` |
 | `CHAT_MAX_ATTEMPTS`, `CHAT_DUEL_ROUNDS` | liczba całkowita 1–100 |
@@ -28,7 +28,7 @@ Lokalnie po edycji odśwież stronę; w razie potrzeby uruchom ponownie `npm run
 
 W zainstalowanym AI SDK 7 używamy `isStepCount(5)`, opcji `instructions` i istniejącego structured output. Strumień UI tworzy `toUIMessageStream({ stream: result.stream, sendSources: true })`. Implementację sprawdzono w `node_modules/ai/docs/03-ai-sdk-core/15-tools-and-tool-calling.mdx`, `09-troubleshooting/14-tool-calling-with-structured-outputs.mdx`, `04-ai-sdk-ui/02-chatbot.mdx` oraz typach providera.
 
-OpenRouter otrzymuje `openrouter.tools.webSearch({ maxResults: 3, engine: "native" })`. Bezpośrednie Gemini, używające osobnego klucza Google, otrzymuje `google.tools.googleSearch({})` pod nazwą `google_search`. Nie zmieniono modeli ani kluczy. Wyszukiwanie odbywa się tylko wtedy, gdy wywoła je model; treść stron nie może zmieniać instrukcji firmy. Dotychczasowy zakaz pytań o jedzenie nadal obowiązuje.
+OpenRouter otrzymuje `openrouter.tools.webSearch({ maxResults: 3, engine: "native" })`. Gemini połączone wprost z Google otrzymuje `google.tools.googleSearch({})` pod nazwą `google_search`. Nie zmieniono modeli ani kluczy. Wyszukiwanie odbywa się tylko wtedy, gdy wywoła je model; treść stron nie może zmieniać instrukcji firmy. Dotychczasowy zakaz pytań o jedzenie nadal obowiązuje.
 
 Źródła są przekazywane przez `toUIMessageStream({ sendSources: true })`. W structured output przesyłane są źródła i podgląd szkicu, a gotowy JSON dopiero po walidacji. Pod odpowiedzią widać tytuły, linki i „pobrano” z czasem odebrania źródła na serwerze, wyświetlanym w strefie Europe/Warsaw. To nie data publikacji artykułu. Linki są ograniczone do HTTP/HTTPS, duplikaty pomijane. Źródła nie są dopisywane do czteropolowego JSON i nie są wymyślane przy braku wyników.
 
@@ -152,9 +152,9 @@ Test ręczny: wklej niewielki obraz w pole wiadomości; sprawdź podgląd i usun
 
 Pod odpowiedzią i wygenerowanym obrazem widać „Model: ...”. Identyfikator analizy pochodzi z pola `model` odpowiedzi SSE OpenRouter albo `modelVersion` Google. Zainstalowany provider Google nie przekazuje tego ostatniego pola jako faktycznego modelId, dlatego lekka nakładka fetch odczytuje wyłącznie identyfikator z oryginalnych zdarzeń, bez zmieniania strumienia. Brak identyfikatora oznacza jawny komunikat „dostawca nie potwierdził identyfikatora”, a nie nazwę z konfiguracji. Nagłówek panelu nadal pokazuje model skonfigurowany. Wygenerowany obraz ma modelId z `generateImage().responses`, czyli pola model odpowiedzi OpenRouter.
 
-`POST /api/image` najpierw sprawdza sesję, a dopiero potem parsuje opis i wywołuje model. Przyjmuje wyłącznie `{ "prompt": "..." }`, od 1 do 500 znaków. Używa `generateImage` i `openrouter.imageModel`, n=1, maxRetries=0, klucza OPENSOURCE_API_KEY oraz publicznego IMAGE_MODEL z config.json (env, gdy nie ma wpisu). Domyślny model z instrukcji to `google/gemini-3.1-flash-image-preview`. Błąd dostępności, limit lub brak obrazu nie powodują automatycznej zmiany modelu ani pozornego wyniku. Generowanie uruchamia przycisk „Wygeneruj obraz” albo jawne polecenie zaczynające się od „Wygeneruj obraz:” wysłane przez „Wyślij”/„Ślij”. Takie polecenie omija zwykłe modele rozmowy i kieruje dokładnie jedno żądanie do /api/image. Zwykłe wiadomości nadal trafiają do /api/chat. Generowanie działa teraz w osobnym trybie Generator. Jedno kliknięcie Generuj robi jedno wywołanie i zapisuje wynik w galerii Generatora. Nie powiela go w dwóch czatach. Jawny prefiks Wygeneruj obraz: wysłany w czacie przełącza na Generator i uruchamia to samo pojedyncze wywołanie. Obraz trafia do historii jako osobny wynik; nie jest automatycznie ponownie wysyłany jako załącznik przy kolejnych pytaniach. Brak nowej bazy i trwałego zapisu wygenerowanych plików.
+`POST /api/image` najpierw sprawdza sesję, a dopiero potem parsuje opis i wywołuje model. Przyjmuje wyłącznie `{ "prompt": "..." }`, od 1 do 500 znaków. Używa `generateImage` i `openrouter.imageModel`, n=1, maxRetries=0, klucza OPENROUTER_API_KEY oraz publicznego IMAGE_MODEL z config.json (env, gdy nie ma wpisu). Domyślny model z instrukcji to `google/gemini-3.1-flash-image`. Błąd dostępności, limit lub brak obrazu nie powodują automatycznej zmiany modelu ani pozornego wyniku. Generowanie uruchamia przycisk „Wygeneruj obraz” albo jawne polecenie zaczynające się od „Wygeneruj obraz:” wysłane przez „Wyślij”/„Ślij”. Takie polecenie omija zwykłe modele rozmowy i kieruje dokładnie jedno żądanie do /api/image. Zwykłe wiadomości nadal trafiają do /api/chat. Generowanie działa teraz w osobnym trybie Generator. Jedno kliknięcie Generuj robi jedno wywołanie i zapisuje wynik w galerii Generatora. Nie powiela go w dwóch czatach. Jawny prefiks Wygeneruj obraz: wysłany w czacie przełącza na Generator i uruchamia to samo pojedyncze wywołanie. Obraz trafia do historii jako osobny wynik; nie jest automatycznie ponownie wysyłany jako załącznik przy kolejnych pytaniach. Brak nowej bazy i trwałego zapisu wygenerowanych plików.
 
-Oficjalne materiały: [Nano Banana 2](https://openrouter.ai/google/gemini-3.1-flash-image-preview), [generowanie obrazów OpenRouter](https://openrouter.ai/docs/guides/overview/multimodal/image-generation), [Google GenerateContentResponse — modelVersion](https://ai.google.dev/api/generate-content). Implementacja korzysta z API zainstalowanych ai 6 i providera OpenRouter 2.9.1, potwierdzonego w lokalnych docs i typach; nie aktualizowano zależności.
+Oficjalne materiały: [Nano Banana 2](https://openrouter.ai/google/gemini-3.1-flash-image), [generowanie obrazów OpenRouter](https://openrouter.ai/docs/guides/overview/multimodal/image-generation), [Google GenerateContentResponse — modelVersion](https://ai.google.dev/api/generate-content). Implementacja korzysta z API zainstalowanych ai 6 i providera OpenRouter 2.9.1, potwierdzonego w lokalnych docs i typach; nie aktualizowano zależności.
 
 Test ręczny A: dodaj zdjęcie, wybierz „Co widzisz na tym zdjęciu? Opisz w trzech punktach.” i wyślij. Sprawdź miniaturę, konkretną odpowiedź i identyfikator modelu pod nią. Test ręczny B: wybierz nowy opis logo z listy i kliknij „Wygeneruj obraz”. Sprawdź wynik i identyfikator pod obrazem. Nie testowano płatnego generowania ani Vision na prawdziwym modelu; testy lokalne używają prawdziwego SDK i providerów z atrapami HTTP oraz sprawdzają odmienny rzeczywisty model niż ustawiony w żądaniu, brak sesji i błędy.
 
@@ -174,7 +174,7 @@ Test ręczny: w Generatorze kliknij „Kopiuj obraz” przy istniejącej grafice
 
 „Zapisz obraz” pod grafiką proponuje nazwę `max-<opis>-<data i godzina Warszawy>.<png|jpg|webp>`. Rozszerzenie odpowiada typowi obrazu. Nazwa ma ograniczoną długość, usuwa znaki ścieżek i normalizuje polskie znaki. Jeśli przeglądarka udostępnia `showSaveFilePicker`, okno otrzymuje suggestedName, typ pliku i startIn=downloads. Użytkownik może zmienić nazwę i miejsce; aplikacja nie wymusza absolutnej ścieżki do katalogu domowego. Bez tego API używany jest zwykły download według ustawień przeglądarki. Anulowanie okna nie uruchamia dodatkowego pobierania. Obraz jest zapisywany bez ponownego generowania i bez zmiany jego bajtów. [Specyfikacja File System Access](https://wicg.github.io/file-system-access/).
 
-Pod obrazem są również przyciski „Opisz — OpenRouter” i „Opisz — Gemini”. Kliknięcie wysyła wybraną grafikę jako file do istniejącego /api/chat z pytaniem o opis w trzech punktach. Większy obraz jest przygotowywany tym samym mechanizmem optymalizacji co załączniki. Wynik Vision i faktyczny identyfikator modelu pojawiają się pod obrazem; błędy są jawne. Samo generowanie obrazu nie uruchamia automatycznie dodatkowej analizy. Opis jest przechowywany w pamięci galerii i trafia do kopii wyniku oraz kopii całości. „Polecenie” przy grafice to prompt generatora, a „Opis zdjęcia” to odpowiedź Vision — są pokazane osobno.
+Pod obrazem są również przyciski „Opisz — GLM” i „Opisz — Gemini”. Kliknięcie wysyła wybraną grafikę jako file do istniejącego /api/chat z pytaniem o opis w trzech punktach. Większy obraz jest przygotowywany tym samym mechanizmem optymalizacji co załączniki. Wynik Vision i faktyczny identyfikator modelu pojawiają się pod obrazem; błędy są jawne. Samo generowanie obrazu nie uruchamia automatycznie dodatkowej analizy. Opis jest przechowywany w pamięci galerii i trafia do kopii wyniku oraz kopii całości. „Polecenie” przy grafice to prompt generatora, a „Opis zdjęcia” to odpowiedź Vision — są pokazane osobno.
 
 Test ręczny: kliknij „Zapisz obraz” przy istniejącej grafice i sprawdź proponowaną nazwę, rozszerzenie oraz katalog. Następnie kliknij wybrany przycisk „Opisz” i sprawdź trzy punkty oraz model pod opisem. Testy lokalne sprawdzają nazwę i zapis na atrapach systemowego okna, bez rzeczywistego zapisu w Pobranych i bez wywoływania modeli.
 
@@ -227,9 +227,9 @@ Wyraźne zadanie wygenerowania grafiki dopisuje `generujObraz` do kolejki wymaga
 
 ### Wybór AI w Generatorze
 
-Generator ma checkboxy OpenRouter i Gemini, współdzielone z czatem. „Generuj” wysyła zadanie do `/api/agent` osobno dla każdego zaznaczonego AI. Każdy agent sam przygotowuje opis i zleca obraz przez `generujObraz`; oba używają tego samego `IMAGE_MODEL`, bez automatycznej zmiany modelu. Zero zaznaczeń blokuje przycisk. Zaznaczenia dotyczą nowych zadań, nie ukrywają wcześniejszych wyników.
+Generator ma checkboxy GLM, Gemini, GPT i Claude, współdzielone z czatem. „Generuj” wysyła zadanie do `/api/agent` osobno dla każdego zaznaczonego AI. Każdy agent sam przygotowuje opis i zleca obraz przez `generujObraz`; oba używają tego samego `IMAGE_MODEL`, bez automatycznej zmiany modelu. Zero zaznaczeń blokuje przycisk. Zaznaczenia dotyczą nowych zadań, nie ukrywają wcześniejszych wyników.
 
-Galeria przechowuje i pokazuje zlecającego (`MAX · OpenRouter` / `MAX · Gemini`) niezależnie od faktycznego modelu obrazu podanego przez API. Zlecający trafia też do kopii. Starszym wynikom bez tej informacji nie przypisujemy modelu ani agenta na podstawie domysłu. Obrazy utworzone w czacie nadal trafiają do tej samej galerii. Test ręczny: zaznacz tylko jedno AI i wygeneruj grafikę — powinien dojść jeden wynik z właściwym podpisem; po zaznaczeniu obu powstaną dwa niezależne wyniki.
+Galeria przechowuje i pokazuje zlecającego (`MAX · GLM` / `MAX · Gemini`) niezależnie od faktycznego modelu obrazu podanego przez API. Zlecający trafia też do kopii. Starszym wynikom bez tej informacji nie przypisujemy modelu ani agenta na podstawie domysłu. Obrazy utworzone w czacie nadal trafiają do tej samej galerii. Test ręczny: zaznacz tylko jedno AI i wygeneruj grafikę — powinien dojść jeden wynik z właściwym podpisem; po zaznaczeniu obu powstaną dwa niezależne wyniki.
 
 ### Polecenie i opis AI
 
@@ -415,15 +415,13 @@ Wybrany model podsumowuje wyłącznie karty, w jednym kroku, ze schematem recomm
 
 Testy ręczne: Dashboard → Lizbona i jutro; Porównaj → Lizbona i Rzym, wspólny dzień; Dashboard → Kraków, termin za 30 dni (prognoza niedostępna, pozostałe źródła powinny działać). Test limitu narzędzi ma propozycję 20 oddzielnych obliczeń. Pytania nie gwarantują timeoutu prawdziwej usługi: scenariusze 10 s/60 s oraz awarii pojedynczego źródła są deterministycznie sprawdzane na lokalnych atrapach w tests/agent-limits-dashboard.test.mjs. Nie wykonano płatnych testów modeli.
 
-## Czterej dostawcy (v05.02)
+## Cztery czaty na jednym kluczu (od v05.06)
 
-Lista dostawców, etykiety i nazwy zmiennych są w `lib/providers.ts`, a tworzenie modelu w `lib/provider-models.ts`. Domyślne modele (28.12.2026): `z-ai/glm-5.4` przez OpenRouter, `gemini-helium`, `gpt-6.2-sol`, `claude-sonnet-5-6`. Zmiana modelu to edycja `config.json`; model musi obsługiwać narzędzia, JSON Schema i obrazy.
+Wszystkie czaty (GLM, Gemini, GPT, Claude) i obrazy korzystają z `OPENROUTER_API_KEY`. Lista czatów i połączeń jest w `lib/providers.ts`, a tworzenie modelu w `lib/provider-models.ts`. Domyślne modele (29.12.2026): `z-ai/glm-5.4`, `google/gemini-helium`, `openai/gpt-6.2-sol`, `anthropic/claude-sonnet-5.6`. Zmiana modelu to edycja `config.json` na identyfikator z https://openrouter.ai/models; model musi obsługiwać narzędzia, JSON Schema, rozumowanie (`reasoning`) i obrazy.
 
+- Wyjątek: `GEMINI_MODEL` bez `google/` w nazwie (np. `gemini-helium`) łączy się wprost z Google na `GOOGLE_GENERATIVE_AI_API_KEY`.
+- Rozumowanie ma poziom `low`. GLM 5.4 domyślnie używa `max`, co nie mieści się w limitach czasu aplikacji.
 - Claude: Opus/Sonnet 5.5 i 5.6 oraz Fable 5.1 i 5.2 [odrzucają wymuszone narzędzie](https://platform.claude.com/docs/en/agents-and-tools/tool-use/define-tools#forcing-tool-use) błędem 400. Krok dostaje więc jedno narzędzie, `tool_choice=auto` i wyraźne polecenie. Pominięcie narzędzia nadal odrzuca odpowiedź.
-- Gemini 3 i nowsze: `thinkingLevel=low`. Helium domyślnie używa poziomu high, przez co proste pytanie potrafiło przekroczyć 20 s.
 - Pozostali: narzędzie jest wymuszane. Gdy model zgłosi brak obsługi `tool_choice`, następuje jedna próba w trybie `auto`.
-- GPT: żądania mają `store=false`, a narzędzia `strict=false`, aby pola opcjonalne pozostały opcjonalne.
-- Wyszukiwanie GPT i Claude to osobne zapytanie z wyszukiwarką dostawcy na tym samym modelu; jest dodatkowo płatne u dostawcy.
-- Obrazy nadal tworzy `IMAGE_MODEL` na kluczu OpenRouter, niezależnie od zlecającego AI.
-
-`@ai-sdk/openai` i `@ai-sdk/anthropic` są przypięte do wersji używających tej samej `@ai-sdk/provider-utils` co `ai`. Aktualizuj wszystkie pakiety AI SDK razem.
+- Wyszukiwanie to osobne zapytanie przez OpenRouter na tym samym modelu: wyszukiwarka dostawcy, a gdy jej nie ma, Exa. Jest dodatkowo płatne.
+- Obrazy tworzy `IMAGE_MODEL`, także gdy `GLM_ENABLED` ma wartość `false`.

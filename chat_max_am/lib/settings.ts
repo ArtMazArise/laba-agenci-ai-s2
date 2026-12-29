@@ -1,13 +1,13 @@
 import fileConfig from "../config.json";
 
 const kinds = {
-  OPENSOURCE_MODEL: "string",
+  GLM_MODEL: "string",
   IMAGE_MODEL: "string",
   IMAGE_BRAND_STYLE: "string",
   GEMINI_MODEL: "string",
   GPT_MODEL: "string",
   CLAUDE_MODEL: "string",
-  OPENSOURCE_ENABLED: "boolean",
+  GLM_ENABLED: "boolean",
   GEMINI_ENABLED: "boolean",
   GPT_ENABLED: "boolean",
   CLAUDE_ENABLED: "boolean",

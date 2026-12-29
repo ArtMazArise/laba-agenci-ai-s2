@@ -1,5 +1,5 @@
 import { getSetting, getActiveChatLimit, getAgentStepLimit } from "@/lib/settings";
-import { forProviders, providerInfo } from "@/lib/providers";
+import { connectionFor, connections, forProviders, providerInfo } from "@/lib/providers";
 import ChatArena from "./chat-arena";
 import LoginScreen from "./login-screen";
 import { cookies } from "next/headers";
@@ -22,5 +22,5 @@ export default async function Home() {
   // Nazwy modeli są publiczną konfiguracją. Klucze API pozostają na serwerze;
   // przeglądarka dostaje tylko informację, czy klucz jest ustawiony.
   return <ChatArena maxActive={getActiveChatLimit()} maxActivePhone={getActiveChatLimit("CHAT_MAX_ACTIVE_PHONE")} maxStepLimit={getAgentStepLimit()} appInfo={appInfo} modelNames={forProviders((provider) => getSetting(providerInfo[provider].modelSetting)?.trim())} testQuestions={await loadTestQuestions()} roundsPerBatch={getDuelBatchSize(getSetting("CHAT_DUEL_ROUNDS"))} enabled={forProviders((provider) => getSetting(providerInfo[provider].enabledSetting)?.trim().toLowerCase() !== "false")}
-    configured={forProviders((provider) => !!process.env[providerInfo[provider].keyEnv]?.trim())} />;
+    configured={forProviders((provider) => !!process.env[connections[connectionFor(provider, getSetting(providerInfo[provider].modelSetting))].keyEnv]?.trim())} />;
 }

@@ -16,7 +16,7 @@ async function setup({ allowed = true, key = 'test-key', status = 200, empty = f
     if (status !== 200) return new Response(JSON.stringify({ error: { message: 'PRIVATE_PROVIDER_DETAILS', code: status } }), { status, headers: { 'content-type': 'application/json' } });
     return Response.json({ model: actualModel, data: empty ? [] : [{ b64_json: png.url.split(',')[1] }] });
   };
-  const context = vm.createContext({ fetch: fakeFetch, performance, Response, TextDecoder, TransformStream, process: { env: { OPENSOURCE_API_KEY: key } } });
+  const context = vm.createContext({ fetch: fakeFetch, performance, Response, TextDecoder, TransformStream, process: { env: { OPENROUTER_API_KEY: key } } });
   const settings = await loadSettingsModule(context, config);
   const responseModel = await loadResponseModelModule(context);
   const auth = new vm.SyntheticModule(['requireSession'], function () { this.setExport('requireSession', async () => allowed ? null : new Response('Brak sesji', { status: 401 })); }, { context });
@@ -43,7 +43,7 @@ test('generateImage z prawdziwym providerem używa zadanego modelu, zwraca obraz
   assert.equal(response.status, 200);
   const result = await response.json();
   assert.equal(app.calls.length, 1);
-  assert.equal(app.calls[0].model, 'google/gemini-3.1-flash-image-preview');
+  assert.equal(app.calls[0].model, 'google/gemini-3.1-flash-image');
   assert.equal(app.calls[0].n, 1);
   assert.equal(typeof app.calls[0].prompt, 'string');
   assert.equal(result.modelId, 'google/actual-image-model-v2');
@@ -58,9 +58,8 @@ test('model obrazów z publicznego configu i brak konfiguracji/dostępu', async 
   const missing = await setup({ key: '' });
   assert.equal((await missing.post({ prompt: 'Grafika' })).status, 503);
   assert.equal(missing.calls.length, 0);
-  const disabled = await setup({ config: { OPENSOURCE_ENABLED: false } });
-  assert.equal((await disabled.post({ prompt: 'Grafika' })).status, 403);
-  assert.equal(disabled.calls.length, 0);
+  const chatOff = await setup({ config: { GLM_ENABLED: false } });
+  assert.equal((await chatOff.post({ prompt: 'Grafika' })).status, 200); // Wyłączony czat GLM nie wyłącza obrazów.
 });
 
 test('niedostępny model, limit, brak środków i brak obrazu mają polski błąd, bez retry i surowych danych', async () => {

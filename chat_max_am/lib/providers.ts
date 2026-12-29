@@ -3,11 +3,21 @@ export const providers = ["openrouter", "google", "openai", "anthropic"] as cons
 export type ProviderId = typeof providers[number];
 
 export const providerInfo = {
-  openrouter: { label: "OpenRouter", modelSetting: "OPENSOURCE_MODEL", enabledSetting: "OPENSOURCE_ENABLED", keyEnv: "OPENSOURCE_API_KEY", searchService: "openrouter-search" },
-  google: { label: "Gemini", modelSetting: "GEMINI_MODEL", enabledSetting: "GEMINI_ENABLED", keyEnv: "GEMINI_API_KEY", searchService: "google-search" },
-  openai: { label: "GPT", modelSetting: "GPT_MODEL", enabledSetting: "GPT_ENABLED", keyEnv: "GPT_API_KEY", searchService: "openai-search" },
-  anthropic: { label: "Claude", modelSetting: "CLAUDE_MODEL", enabledSetting: "CLAUDE_ENABLED", keyEnv: "CLAUDE_API_KEY", searchService: "anthropic-search" },
-} as const satisfies Record<ProviderId, { label: string; modelSetting: string; enabledSetting: string; keyEnv: string; searchService: string }>;
+  openrouter: { label: "GLM", modelSetting: "GLM_MODEL", enabledSetting: "GLM_ENABLED" },
+  google: { label: "Gemini", modelSetting: "GEMINI_MODEL", enabledSetting: "GEMINI_ENABLED" },
+  openai: { label: "GPT", modelSetting: "GPT_MODEL", enabledSetting: "GPT_ENABLED" },
+  anthropic: { label: "Claude", modelSetting: "CLAUDE_MODEL", enabledSetting: "CLAUDE_ENABLED" },
+} as const satisfies Record<ProviderId, { label: string; modelSetting: string; enabledSetting: string }>;
+
+export const connections = {
+  openrouter: { account: "OpenRouter", keyEnv: "OPENROUTER_API_KEY", searchService: "openrouter-search" },
+  google: { account: "Google", keyEnv: "GOOGLE_GENERATIVE_AI_API_KEY", searchService: "google-search" },
+} as const;
+
+/** Wszystkie czaty idą przez OpenRouter. Wyjątek: model Gemini bez „google/” w nazwie łączy się wprost z Google. */
+export function connectionFor(provider: ProviderId, model?: string): keyof typeof connections {
+  return provider === "google" && model?.trim() && !model.includes("/") ? "google" : "openrouter";
+}
 
 export type ProviderFlags = Record<ProviderId, boolean>;
 

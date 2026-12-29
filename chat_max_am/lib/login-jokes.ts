@@ -3,6 +3,7 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { APICallError, generateText } from "ai";
 import { randomInt } from "node:crypto";
+import { connectionFor, connections, providerInfo } from "./providers";
 
 function readJoke(text: string): string | null {
   try {
@@ -15,24 +16,26 @@ function readJoke(text: string): string | null {
 
 // Wyłącznie stały tekst. Hasło ani żadne dane z formularza nie trafiają do modeli.
 export async function generateLoginJokes(signal: AbortSignal, previousProvider?: "openrouter" | "google") {
-  const providers = [
-    { id: "openrouter", name: "MAX · OpenRouter", enabled: getSetting("OPENSOURCE_ENABLED"), key: process.env.OPENSOURCE_API_KEY, model: getSetting("OPENSOURCE_MODEL"), create: createOpenRouter, maxTokens: 1024, timeoutMs: 30000 },
-    { id: "google", name: "MAX · Gemini", enabled: getSetting("GEMINI_ENABLED"), key: process.env.GEMINI_API_KEY, model: getSetting("GEMINI_MODEL"), create: createGoogleGenerativeAI, maxTokens: 180, timeoutMs: 30000 },
-  ];
+  const providers = (["openrouter", "google"] as const).map((id) => {
+    const model = getSetting(providerInfo[id].modelSetting)?.trim();
+    const connection = connectionFor(id, model);
+    return { id, connection, name: `MAX · ${providerInfo[id].label}`, enabled: getSetting(providerInfo[id].enabledSetting), key: process.env[connections[connection].keyEnv], model,
+      create: connection === "google" ? createGoogleGenerativeAI : createOpenRouter, maxTokens: connection === "google" ? 180 : 1024, timeoutMs: 30000 };
+  });
   const active = providers.filter((provider) => provider.enabled?.trim().toLowerCase() !== "false");
   if (active.length === 0) return [];
   const selected = active.length === 1 ? active[0]
     : previousProvider ? active.find((provider) => provider.id !== previousProvider)!
     : active[randomInt(active.length)];
   return Promise.all([selected].map(async (provider) => {
-    if (!provider.key?.trim() || !provider.model?.trim()) return { provider: provider.id, name: provider.name, text: "Żart niedostępny: brak klucza lub modelu w konfiguracji.", generated: false };
+    if (!provider.key?.trim() || !provider.model) return { provider: provider.id, name: provider.name, text: "Żart niedostępny: brak klucza lub modelu w konfiguracji.", generated: false };
     const timeout = AbortSignal.timeout(provider.timeoutMs);
     try {
       const result = await generateText({
-        model: provider.create({ apiKey: provider.key.trim() })(provider.model.trim()),
+        model: provider.create({ apiKey: provider.key.trim() })(provider.model),
         instructions: 'Zwracaj wyłącznie obiekt JSON z jednym polem "joke" zawierającym gotowy żart. Bez Markdown, analizy, planu ani opisu rozumowania. Żart po polsku, maksymalnie 320 znaków.',
         prompt: 'Użytkownik pomylił hasło do warsztatowego chatbota MAX. Wymyśl łagodny, żartobliwie mroczny żart o szkieletach, czaszkach lub krypcie. Nie obrażaj użytkownika ani nie sugeruj hasła. Maksymalnie dwa zdania. Format odpowiedzi: {"joke":"gotowy żart"}.',
-        providerOptions: provider.name === "MAX · OpenRouter" ? { openrouter: { reasoning: { effort: "none", exclude: true } } } : undefined,
+        providerOptions: provider.connection === "openrouter" ? { openrouter: { reasoning: { effort: "low", exclude: true } } } : undefined,
         maxOutputTokens: provider.maxTokens,
         maxRetries: 0,
         abortSignal: AbortSignal.any([signal, timeout]),

@@ -72,7 +72,7 @@ async function setup({ text = JSON.stringify(valid), reason = "stop", providerEr
     }
     if (publicFetch) return publicFetch(url, init);
     throw Error("Unexpected public API call");
-  }, process: { env: { OPENSOURCE_API_KEY: "test-only-key", OPENSOURCE_MODEL: "test/model", GEMINI_API_KEY: "test-google", GEMINI_MODEL: "test-google-model" } } });
+  }, process: { env: { OPENROUTER_API_KEY: "test-only-key", GLM_MODEL: "test/model", GOOGLE_GENERATIVE_AI_API_KEY: "test-google", GEMINI_MODEL: "test-google-model" } } });
   const settings = await loadSettingsModule(context, publicConfig);
   const publicTools = await loadPublicToolsModule(context);
   const timing = await loadTimingModule(context);
@@ -84,8 +84,9 @@ async function setup({ text = JSON.stringify(valid), reason = "stop", providerEr
   const routerModule = new vm.SyntheticModule(["createOpenRouter"], function () { this.setExport("createOpenRouter", (options) => createOpenRouter(options)); }, { context });
   const googleModule = new vm.SyntheticModule(["createGoogleGenerativeAI"], function () { this.setExport("createGoogleGenerativeAI", (options) => googleWire ? createGoogleGenerativeAI(options) : Object.assign(() => google, { tools: createGoogleGenerativeAI({ apiKey: "fake-key" }).tools })); }, { context });
   const auth = new vm.SyntheticModule(["requireSession"], function () { this.setExport("requireSession", async () => null); }, { context });
+  const providersModule = new vm.SourceTextModule(compile(await readFile(new URL("../lib/providers.ts", import.meta.url), "utf8")), { context });
   const route = new vm.SourceTextModule(compile(routeSource), { context });
-  await route.link((name) => ({ "@/lib/response-model": responseModel, "@/lib/chat-images": images, "@/lib/chat-timing": timing, "@/lib/public-tools": publicTools, "@/lib/settings": settings, ai: aiModule, "@/lib/chat-result": schema, "@/lib/auth": auth, "@openrouter/ai-sdk-provider": routerModule, "@ai-sdk/google": googleModule })[name]);
+  await route.link((name) => ({ "@/lib/response-model": responseModel, "@/lib/chat-images": images, "@/lib/chat-timing": timing, "@/lib/public-tools": publicTools, "@/lib/settings": settings, "@/lib/providers": providersModule, ai: aiModule, "@/lib/chat-result": schema, "@/lib/auth": auth, "@openrouter/ai-sdk-provider": routerModule, "@ai-sdk/google": googleModule })[name]);
   await route.evaluate();
   return {
     requests, google, schema: schema.namespace,
@@ -218,7 +219,7 @@ test("nieobsługiwany tryb analizy podaje nazwę zmiennej modelu, bez podmiany m
       const { chunks, text } = await app.post(provider, undefined, "analysis");
       const error = chunks.find((c) => c.type === "error")?.errorText ?? "";
       assert.match(error, /nie obsługuje analizy z JSON Schema/);
-      assert.match(error, new RegExp(provider === "google" ? "GEMINI_MODEL" : "OPENSOURCE_MODEL"));
+      assert.match(error, new RegExp(provider === "google" ? "GEMINI_MODEL" : "GLM_MODEL"));
       assert.match(error, /nie został zmieniony automatycznie/);
       assert.equal(provider === "google" ? app.google.doStreamCalls.length : app.requests.length, 1);
       assert.doesNotMatch(text, /PRIVATE_PROVIDER_DETAILS|test-only-key/);
@@ -235,11 +236,11 @@ test("ostrzeżenie SDK o braku structured output nie staje się poprawnym wyniki
 });
 
 test("API używa modelu z config.json, a false w pliku blokuje obu dostawców mimo env", async () => {
-  const app = await setup({ publicConfig: { OPENSOURCE_MODEL: "file/model" } });
+  const app = await setup({ publicConfig: { GLM_MODEL: "file/model" } });
   const { chunks } = await app.post();
   assert.ok(chunks.some((chunk) => chunk.type === "data-chat-result"));
   assert.equal(app.requests[0].model, "file/model");
-  const disabled = await setup({ publicConfig: { OPENSOURCE_ENABLED: false, GEMINI_ENABLED: false } });
+  const disabled = await setup({ publicConfig: { GLM_ENABLED: false, GEMINI_ENABLED: false } });
   for (const provider of ["openrouter", "google"]) {
     // Tu odpowiedź nie jest SSE, bo konfiguracja blokuje wywołanie przed SDK.
     const result = await disabled.post(provider);

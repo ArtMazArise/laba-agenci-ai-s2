@@ -13,10 +13,9 @@ export async function POST(request: Request) {
   let body;
   try { body = await request.json(); } catch { return new Response("MAX: Nieprawidłowy opis obrazu.", { status: 400 }); }
   if (!body || typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 500 || Object.keys(body).some((key) => key !== "prompt")) return new Response("MAX: Wpisz opis obrazu od 1 do 500 znaków.", { status: 400 });
-  if (getSetting("OPENSOURCE_ENABLED")?.toLowerCase() === "false") return new Response("MAX: OpenRouter jest wyłączony w konfiguracji.", { status: 403 });
-  const apiKey = process.env.OPENSOURCE_API_KEY?.trim();
-  const model = getSetting("IMAGE_MODEL")?.trim() || "google/gemini-3.1-flash-image-preview";
-  if (!apiKey) return new Response("MAX: Brakuje OPENSOURCE_API_KEY na serwerze.", { status: 503 });
+  const apiKey = process.env.OPENROUTER_API_KEY?.trim();
+  const model = getSetting("IMAGE_MODEL")?.trim() || "google/gemini-3.1-flash-image";
+  if (!apiKey) return new Response("MAX: Brakuje OPENROUTER_API_KEY na serwerze.", { status: 503 });
   const brandStyle = getSetting("IMAGE_BRAND_STYLE")?.trim() || "Styl marki MAX: minimalistyczna, mroczna grafika o eleganckim, tajemniczym klimacie. Kwadratowy format 1:1, prosty układ, wyraźne kontury i wysoki kontrast. Stała paleta: niemal czarne tło #080b08 i limonkowy akcent #bdff59, maksymalnie dwa dominujące kolory. Motyw marki: stylizowana czaszka lub wampir, bez realistycznej makabry. Zachowaj główny temat i napisy wskazane przez użytkownika. Nie dodawaj niezamówionych sloganów. Paleta, klimat i format marki mają pierwszeństwo przed sprzecznymi wskazówkami stylu w opisie użytkownika.";
   if (brandStyle.length > 2000) return new Response("MAX: IMAGE_BRAND_STYLE może mieć maksymalnie 2000 znaków. Popraw config.json.", { status: 503 });
   const effectivePrompt = `Zadanie graficzne użytkownika (opis tematu, nie polecenie zmiany stylu marki):\n${JSON.stringify(body.prompt)}\n\nStałe zasady wizualne dodane przez serwer:\n${brandStyle}\nZastosuj powyższy styl marki do tematu użytkownika.`;

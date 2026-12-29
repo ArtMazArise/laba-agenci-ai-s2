@@ -137,17 +137,19 @@ function CopyAll({ chats }: { chats: MaxChats }) {
   return <>{[false, true].map((withJson) => <CopyButton key={String(withJson)} label={withJson ? "Kopiuj całość z JSON" : "Kopiuj całość"} text={formatCombinedConversation(messages, withJson, times)} html={formatCombinedConversation(messages, withJson, times, true)} />)}</>;
 }
 
-function PanelHeading({ title, modelName, chat, responseTime, unread = false, children }: {
+function PanelHeading({ title, modelName, configured, chat, responseTime, unread = false, children }: {
   unread?: boolean;
   title: string;
   modelName?: string;
+  /** Czy serwer ma klucz dla tego czatu. */
+  configured: boolean;
   chat: Pick<MaxChat, "status" | "error">;
   responseTime?: number;
   children: ReactNode;
 }) {
   const state = chat.error || chat.status === "error" ? "BŁĄD"
     : chat.status === "submitted" ? "MYŚLI"
-    : chat.status === "streaming" ? "PRZETWARZA" : "OTWARTA";
+    : chat.status === "streaming" ? "PRZETWARZA" : configured ? "OTWARTA" : "ZAMKNIĘTA";
   return <div className="chat-topbar">
     <div className="panel-identity">
       <Skull className="panel-theme-icon panel-theme-skeleton" />
@@ -246,7 +248,8 @@ function AnalyzedImage({ url, index }: { url: string; index: number }) {
   </figure>;
 }
 
-function AnalysisWorkspace({ gridProps, active, toggles, modelNames, onBusyChange, location }: {
+function AnalysisWorkspace({ gridProps, active, configured, toggles, modelNames, onBusyChange, location }: {
+  configured: ProviderFlags;
   gridProps: ReturnType<typeof useChatArrange>["gridProps"];
   active: ProviderFlags;
   toggles: (legend: string, disabled: boolean) => ReactNode;
@@ -307,7 +310,7 @@ function AnalysisWorkspace({ gridProps, active, toggles, modelNames, onBusyChang
         const preview = reply?.parts.find((part) => part.type === "data-chat-preview");
         const previewText = chat.isBusy && preview && "data" in preview && typeof preview.data === "string" ? preview.data : "";
         return <article className="chat-panel analysis-panel" key={provider} aria-label={`Analiza: ${title}`}>
-          <PanelHeading title={title} modelName={modelNames[provider]} chat={chat} responseTime={reply ? chat.responseTimes[reply.id] : undefined}>
+          <PanelHeading title={title} configured={configured[provider]} modelName={modelNames[provider]} chat={chat} responseTime={reply ? chat.responseTimes[reply.id] : undefined}>
             <CopyButton text={result && reply ? formatMessage(reply, title, false, chat.responseTimes[reply.id]) : ""} />
             <CopyButton text={result && reply ? formatMessage(reply, title, true, chat.responseTimes[reply.id]) : ""} label="Kopiuj z JSON" />
             <button type="button" className="copy-button" disabled={chat.isBusy || !chat.messages.length} onClick={chat.clearConversation}>Wyczyść</button>
@@ -412,7 +415,8 @@ function GeneratorPicture({ picture, available, onRemove, onDescription }: { pic
   </article>;
 }
 
-function ChatPanel({ unread, panelProps, chat, title, modelName, mode, dueling, showDuel, canDuel, onStartDuel, onSendText, generating, waiting, generationError }: {
+function ChatPanel({ configured, unread, panelProps, chat, title, modelName, mode, dueling, showDuel, canDuel, onStartDuel, onSendText, generating, waiting, generationError }: {
+  configured: boolean;
   unread: boolean;
   panelProps: UnreadPanelProps;
   chat: MaxChat;
@@ -459,7 +463,7 @@ function ChatPanel({ unread, panelProps, chat, title, modelName, mode, dueling, 
   }
 
   return <div className="chat-panel" data-unread={unread || undefined} {...panelProps}>
-    <PanelHeading title={title} modelName={modelName} chat={chat} unread={unread}>
+    <PanelHeading title={title} configured={configured} modelName={modelName} chat={chat} unread={unread}>
       <CopyButton text={formatConversation(chat.messages, title, false, chat.responseTimes)} html={formatConversation(chat.messages, title, false, chat.responseTimes, true)} label="Kopiuj czat" /><CopyButton text={formatConversation(chat.messages, title, true, chat.responseTimes)} html={formatConversation(chat.messages, title, true, chat.responseTimes, true)} label="Kopiuj czat z JSON" /><button type="button" className="copy-button clear-chat-button" disabled={chat.isBusy || dueling || generating || (!chat.messages.length && !chat.error)} aria-label={`Wyczyść ${title}`} onClick={() => { if (!chat.isBusy && !dueling) chat.clearConversation(); }}>Wyczyść</button>
     </PanelHeading>
     <section ref={conversationRef} className="conversation" role="log" aria-label={`Rozmowa: ${title}`} aria-live="polite" aria-busy={chat.isBusy}>
@@ -937,7 +941,7 @@ function ChatArenaContent({ enabled, configured, maxActive = providers.length, m
         </div>
       </section>
       <div hidden={mode !== "analysis"}>
-        <AnalysisWorkspace gridProps={gridProps} active={active} toggles={toggles} modelNames={modelNames} onBusyChange={setAnalysisBusy} location={location} />
+        <AnalysisWorkspace configured={configured} gridProps={gridProps} active={active} toggles={toggles} modelNames={modelNames} onBusyChange={setAnalysisBusy} location={location} />
       </div>
       <div hidden={mode !== "chat"}>
       <div className="arena-controls">
@@ -957,7 +961,7 @@ function ChatArenaContent({ enabled, configured, maxActive = providers.length, m
         {testQuestions.invalid && <p className="questions-error" role="alert">Nie można odczytać listy z config/test-questions.json. Sprawdź plik i format JSON. Nadal możesz wpisać własną wiadomość.</p>}
       </div>
       <div className="chat-grid" {...gridProps} style={{ ...gridProps.style, "--chat-height": `${chatHeight}px` } as CSSProperties}>
-        {providers.filter((provider) => active[provider]).map((provider) => <ChatPanel key={provider} unread={unread.includes(provider)} panelProps={panelProps(provider)} generating={generatingImage} waiting={sendingShared} generationError={imageError} onSendText={(text, files) => sendPanelText(provider, text, files)} chat={chats[provider]} title={chatTitle(provider)} modelName={modelNames[provider]} mode={mode === "analysis" ? "analysis" : "chat"} dueling={dueling} showDuel={pair !== null} canDuel={pair !== null && !busy && !sendingShared} onStartDuel={(text) => startDuel(provider, text)} />)}
+        {providers.filter((provider) => active[provider]).map((provider) => <ChatPanel key={provider} configured={configured[provider]} unread={unread.includes(provider)} panelProps={panelProps(provider)} generating={generatingImage} waiting={sendingShared} generationError={imageError} onSendText={(text, files) => sendPanelText(provider, text, files)} chat={chats[provider]} title={chatTitle(provider)} modelName={modelNames[provider]} mode={mode === "analysis" ? "analysis" : "chat"} dueling={dueling} showDuel={pair !== null} canDuel={pair !== null && !busy && !sendingShared} onStartDuel={(text) => startDuel(provider, text)} />)}
       </div>
       {mode === "chat" && <UnreadNotice shown={providers.filter((provider) => active[provider])} unread={unread} onRead={markRead} />}
       <div className="duel-controls">

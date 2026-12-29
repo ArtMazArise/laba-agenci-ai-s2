@@ -37,7 +37,7 @@ export default function ProviderToggles({ legend, active, enabled, configured, i
     <legend>{legend}</legend>
     {available.map((provider) => <label key={provider}>
       <input type="checkbox" checked={active[provider]} onChange={(event) => onToggle(provider, event.target.checked)} />
-      <span>{providerInfo[provider].label}{!configured[provider] ? <small title={`Uzupełnij ${providerInfo[provider].keyEnv}`}>brak klucza</small> : issues[provider] && <small>{issues[provider]}</small>}</span>
+      <span>{providerInfo[provider].label}{!configured[provider] ? <small title="Uzupełnij klucz API w konfiguracji serwera">brak klucza</small> : issues[provider] && <small>{issues[provider]}</small>}</span>
     </label>)}
     {limit < available.length && <small className="provider-limit">{limit === 1 ? "Jeden czat naraz. Nowy wybór zastępuje poprzedni." : `Najwyżej ${limit} naraz. Kolejny zastępuje najdawniej zaznaczony.`}</small>}
   </fieldset>;

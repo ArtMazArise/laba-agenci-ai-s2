@@ -33,16 +33,12 @@ Wymagane do ochrony dostępu:
 - `SESSION_SECRET`
 - `BLOB_READ_WRITE_TOKEN` — dodawany przy połączeniu prywatnego Blob Store
 
-Klucze czatów:
+Klucze modeli:
 
-- `OPENSOURCE_API_KEY` — OpenRouter, także obrazy
-- `GEMINI_API_KEY`
-- `GPT_API_KEY`
-- `CLAUDE_API_KEY`
+- `OPENROUTER_API_KEY` — wszystkie cztery czaty i obrazy
+- `GOOGLE_GENERATIVE_AI_API_KEY` — opcjonalny; tylko gdy `GEMINI_MODEL` nie ma `google/` w nazwie
 
-Klucz jest potrzebny tylko dla włączonego czatu. Modele (`*_MODEL`, `IMAGE_MODEL`) i włączniki (`*_ENABLED`) są w `config.json`, który ma pierwszeństwo; nie trzeba ich dodawać na Vercel.
-
-Nazwy sprzed v05.05 nie są już czytane: `OPENROUTER_API_KEY` → `OPENSOURCE_API_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY` → `GEMINI_API_KEY`. Dodaj nowe zmienne przed wdrożeniem, a stare usuń po sprawdzeniu.
+Modele (`*_MODEL`, `IMAGE_MODEL`) i włączniki (`*_ENABLED`) są w `config.json`, który ma pierwszeństwo; nie trzeba ich dodawać na Vercel.
 
 `AUTH_LEARNING_MODE` dotyczy lokalnego developmentu; na Vercel tryb nauki jest zawsze wyłączony. `NODE_ENV` i `VERCEL` ustawia platforma.
 

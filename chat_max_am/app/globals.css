@@ -948,7 +948,8 @@ html[data-layout] :is(.chat-grid, .analysis-results)[data-arrange="row"]:not([da
 .unread-notice.unread-above { top: 72px; }
 /* Wąski panel: tytuł i status w pierwszym wierszu, przyciski w drugim. */
 @container (max-width: 559px) {
-  html[data-layout][data-theme] .chat-topbar { grid-template-columns: minmax(0, 1fr) auto; }
+  /* min-height: auto, bo sztywne minimum pozwala niskiemu panelowi ścisnąć nagłówek poniżej jego treści. */
+  html[data-layout][data-theme] .chat-topbar { grid-template-columns: minmax(0, 1fr) auto; min-height: auto; }
   html[data-layout][data-theme] .panel-header-actions { grid-column: 1 / -1; grid-row: 2; justify-self: end; }
 }
 .unread-badge { white-space: nowrap; }

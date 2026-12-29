@@ -2,13 +2,13 @@ import { createAgentBudget, DEFAULT_TOOL_MS, isRecoverableResult, SLOW_TOOL_MS }
 import { parseUiSettingCommands, ustawLimitKrokow, ustawWysokoscCzatu } from "@/lib/ui-settings";
 import { toolFinding, limitReport } from "@/lib/agent-progress";
 import { createExtraTools, parseNoteCommand, formatNoteCommand, notatki } from "@/lib/extra-tools";
-import { createImageAgentTool, createGeminiSearchTool, createOpenRouterSearchTool, createOpenAISearchTool, createClaudeSearchTool, createCalendarAgentTool, calendarRequest } from "@/lib/agent-tools";
+import { createImageAgentTool, createGeminiSearchTool, createOpenRouterSearchTool, createCalendarAgentTool, calendarRequest } from "@/lib/agent-tools";
 import { captureModelFetch } from "@/lib/response-model";
 import { validateChatImages, imageByteLength } from "@/lib/chat-images";
 import { createChatTiming, type ChatRequestDiagnostics } from "@/lib/chat-timing";
 import { getSetting, getAgentStepLimit } from "@/lib/settings";
 import { createProviderModel } from "@/lib/provider-models";
-import { isProviderId, providerInfo, providers, type ProviderId } from "@/lib/providers";
+import { connectionFor, connections, isProviderId, providerInfo, type ProviderId } from "@/lib/providers";
 import { requireSession } from "@/lib/auth";
 import { chatResultJsonSchema, isChatResult, type ChatResult } from "@/lib/chat-result";
 import { createPublicTools, requestedPublicTools, parseWeatherLocation, currencyComparisonRequest, explicitWeatherCity } from "@/lib/public-tools";
@@ -34,9 +34,9 @@ import {
 export const runtime = "nodejs";
 export const maxDuration = 60;
 
-const createSearchTool = { openrouter: createOpenRouterSearchTool, google: createGeminiSearchTool, openai: createOpenAISearchTool, anthropic: createClaudeSearchTool };
+const createSearchTool = { openrouter: createOpenRouterSearchTool, google: createGeminiSearchTool };
 const duelPersona: Record<ProviderId, string> = {
-  openrouter: "Występujesz jako MAX OpenRouter, teatralny gospodarz krypty. ",
+  openrouter: "Występujesz jako MAX GLM, teatralny gospodarz krypty. ",
   google: "Występujesz jako MAX Gemini, mistrz suchego humoru. ",
   openai: "Występujesz jako MAX GPT, chłodny logik o zbyt dużej pewności siebie. ",
   anthropic: "Występujesz jako MAX Claude, uprzejmy filozof z ostrym piórem. ",
@@ -111,10 +111,11 @@ function calendarToolIssue(error: unknown): string {
 }
 
 function publicError(error: unknown, provider: ProviderId, analysis = false): string {
-  const { label: name, modelSetting: modelVariable, keyEnv } = providerInfo[provider];
+  const { label: name, modelSetting: modelVariable } = providerInfo[provider];
+  const { account, keyEnv } = connections[connectionFor(provider, getSetting(modelVariable))];
   const configurationError = `MAX: ${name}: model lub konfiguracja nie obsługuje analizy z JSON Schema lub natywnego wyszukiwania. Sprawdź obsługę structured output i ustaw ${modelVariable} w config.json (lub w env, gdy nie ma go w pliku) na zgodny model w swoim limicie. Model nie został zmieniony automatycznie.`;
   if (analysis && error && typeof error === "object" && "name" in error && error.name === "AI_UnsupportedFunctionalityError") return configurationError;
-  if (providerErrorHint(error) === "billing") return `MAX: Brak środków na koncie ${name}. Doładuj konto API u dostawcy lub sprawdź limit wydatków.`;
+  if (providerErrorHint(error) === "billing") return `MAX: Brak środków na koncie ${account}. Doładuj konto API u dostawcy lub sprawdź limit wydatków.`;
   const status = providerErrorStatus(error);
   if (status !== undefined) {
     if (analysis && [400, 404, 422, 501].includes(status)) return `${configurationError} (HTTP ${status})`;
@@ -126,7 +127,7 @@ function publicError(error: unknown, provider: ProviderId, analysis = false): st
       case 403:
         return `MAX: ${name} odrzucił dostęp. Sprawdź ${keyEnv} w .env.local (na Vercel: w zmiennych projektu).`;
       case 402:
-        return `MAX: Brak środków na koncie ${name}. Sprawdź saldo konta.`;
+        return `MAX: Brak środków na koncie ${account}. Sprawdź saldo konta.`;
       case 404:
         return `MAX: Model jest niedostępny. Sprawdź ${modelVariable} w config.json lub env.`;
       case 429:
@@ -177,8 +178,10 @@ export async function POST(request: Request) {
   }
   const duel = mode === "duel";
   const analysis = mode === "analysis";
-  const apiKey = process.env[info.keyEnv]?.trim();
   const model = getSetting(info.modelSetting)?.trim();
+  const connection = connectionFor(provider, model);
+  const { keyEnv, searchService } = connections[connection];
+  const apiKey = process.env[keyEnv]?.trim();
 
 
   let messages: UIMessage[];
@@ -258,7 +261,7 @@ export async function POST(request: Request) {
 
   if (!apiKey || !model) {
     return new Response(
-      `MAX: Brakuje konfiguracji. Uzupełnij ${info.keyEnv} i ${info.modelSetting} — klucz w .env.local, model w config.json lub env. Następnie uruchom serwer ponownie.`,
+      `MAX: Brakuje konfiguracji. Uzupełnij ${keyEnv} i ${info.modelSetting} — klucz w .env.local, model w config.json lub env. Następnie uruchom serwer ponownie.`,
       { status: 503 },
     );
   }
@@ -355,7 +358,7 @@ export async function POST(request: Request) {
           model: () => ({ configured: model, actual: actualModel }),
           availableTools: () => Object.keys(tools), stepLimit,
           environment: () => ({
-            ...Object.fromEntries(providers.map((id) => [providerInfo[id].keyEnv, !!process.env[providerInfo[id].keyEnv]?.trim()])),
+            ...Object.fromEntries(Object.values(connections).map(({ keyEnv: name }) => [name, !!process.env[name]?.trim()])),
             CHAT_PASSWORD: !!process.env.CHAT_PASSWORD?.trim(), SESSION_SECRET: !!process.env.SESSION_SECRET?.trim(),
             ...(process.env.VERCEL === "1" ? { BLOB_READ_WRITE_TOKEN: !!process.env.BLOB_READ_WRITE_TOKEN?.trim() } : {}),
           }),
@@ -363,7 +366,7 @@ export async function POST(request: Request) {
         ...Object.fromEntries(Object.entries(publicTools).filter(([name]) => name !== "aktualnyCzas" || requiredTools.includes(name) || !simpleRequestTime)),
         ...(!duel ? { generujObraz: imageAgentTool, generujKalendarz: createCalendarAgentTool({ userText: calendarContext, signal: budget.signal, request: taskRequest, onNetwork: noteNetwork }) } : {}),
         ...(!withSearch || simpleRequestTime ? {} : {
-          web_search: createSearchTool[provider](apiKey, model, budget.signal, noteNetwork, () => { if (modelSteps >= stepLimit) return false; modelSteps++; modelPhases.push({ step: modelSteps, kind: "search", status: "running" }); emitStepCount?.(); return true; }),
+          web_search: createSearchTool[connection](apiKey, model, budget.signal, noteNetwork, () => { if (modelSteps >= stepLimit) return false; modelSteps++; modelPhases.push({ step: modelSteps, kind: "search", status: "running" }); emitStepCount?.(); return true; }),
         }),
       };
       for (const [name, definition] of Object.entries(tools)) {
@@ -623,7 +626,7 @@ Data i godzina serwera w Europe/Warsaw: ${currentDateTime}. Na zwykłe pytanie o
                 if (part.type === "tool-result") {
                   usedTools.add(part.toolName);
                   writer.write({ type: "data-used-tools", id: "tools", data: [...usedTools] });
-                  if (part.toolName === "web_search" || part.toolName === "google_search") noteNetwork(info.searchService);
+                  if (part.toolName === "web_search" || part.toolName === "google_search") noteNetwork(searchService);
                   const output = part.output;
                   recordStep(`${attempt + 1}:${part.toolCallId}`, part.toolName, stepNumbers.get(`${attempt + 1}:${streamStep}`) ?? modelSteps, output && typeof output === "object" && "ok" in output && output.ok === false ? "error" : "done");
                   const finding = toolFinding(part.toolName, output);
@@ -666,7 +669,7 @@ Data i godzina serwera w Europe/Warsaw: ${currentDateTime}. Na zwykłe pytanie o
                   const tool = provider === "google" ? "google_search" : "web_search";
                   const step = stepNumbers.get(`${attempt + 1}:${streamStep}`) ?? modelSteps;
                   if (!trace.some((item) => item.step === step && ["web_search", "google_search"].includes(item.tool))) recordStep(`native:${attempt}:${streamStep}`, tool, step, "done");
-                  usedTools.add(tool); noteNetwork(info.searchService);
+                  usedTools.add(tool); noteNetwork(searchService);
                 }
                 if (attempt === 0 && provider === "google" && part.type === "finish-step") {
                   const metadata = part.providerMetadata?.google;

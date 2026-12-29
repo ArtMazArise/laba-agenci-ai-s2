@@ -21,7 +21,7 @@ const forbidden = (name) => {
 };
 function checkContent(name, content) {
   if (credentialPatterns.some((pattern) => pattern.test(content))) throw Error(`STOP: wykryto wzorzec sekretu w ${name}. Wartości nie wypisano.`);
-  if (name.endsWith(".env.example") && /^(?:CHAT_PASSWORD|SESSION_SECRET|OPENSOURCE_API_KEY|GEMINI_API_KEY|GPT_API_KEY|CLAUDE_API_KEY|BLOB_READ_WRITE_TOKEN)=.+$/m.test(content)) throw Error("STOP: pola sekretów w .env.example muszą być puste.");
+  if (name.endsWith(".env.example") && /^(?:CHAT_PASSWORD|SESSION_SECRET|OPENROUTER_API_KEY|GOOGLE_GENERATIVE_AI_API_KEY|BLOB_READ_WRITE_TOKEN)=.+$/m.test(content)) throw Error("STOP: pola sekretów w .env.example muszą być puste.");
 }
 
 // Sprawdzamy również indeks repo nadrzędnego, ale nic w nim nie zmieniamy.

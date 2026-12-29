@@ -32,9 +32,9 @@ test("czas odpowiedzi: milisekundy, sekundy i brak nieprawidłowego pomiaru", ()
 test("kopie czatu i całości umieszczają właściwy czas zaraz po autorze AI", () => {
   const question = { id: "u", role: "user", metadata: { sharedTurnId: "t" }, parts: [{ type: "text", text: "Pytanie" }] };
   const reply = { id: "a", role: "assistant", parts: [{ type: "text", text: "Odpowiedź" }] };
-  assert.match(formatConversation([question, reply], "MAX · OpenRouter", false, { a: 3400, u: 100 }), /MAX · OpenRouter\(3\.4s\): Odpowiedź/);
+  assert.match(formatConversation([question, reply], "MAX · GLM", false, { a: 3400, u: 100 }), /MAX · GLM\(3\.4s\): Odpowiedź/);
   const copy = formatCombinedConversation({ openrouter: [question, reply], google: [question, reply] }, false, { openrouter: { a: 3400 }, google: { a: 850 } });
-  assert.match(copy, /MAX · OpenRouter\(3\.4s\): Odpowiedź/);
+  assert.match(copy, /MAX · GLM\(3\.4s\): Odpowiedź/);
   assert.match(copy, /MAX · Gemini\(850ms\): Odpowiedź/);
   assert.equal(copy.match(/Ty: Pytanie/g).length, 1);
   assert.doesNotMatch(copy, /Ty\(/);
@@ -193,7 +193,7 @@ test("kopiuj całość z JSON zachowuje wspólne pytanie raz i kolejność obu m
   const combined = formatCombinedConversation({ openrouter: [question, reply], google: [question, gemini] }, true);
   assert.equal(combined.match(/Ty: Pomocy/g).length, 1);
   assert.equal(combined.match(/JSON:/g).length, 2);
-  assert.ok(combined.indexOf("MAX · OpenRouter") < combined.indexOf("MAX · Gemini"));
+  assert.ok(combined.indexOf("MAX · GLM") < combined.indexOf("MAX · Gemini"));
   assert.match(combined, /"needs_review": true/);
   const single = formatCombinedConversation({ openrouter: [question, reply] }, true);
   assert.equal(single.match(/JSON:/g).length, 1);
@@ -311,14 +311,14 @@ test("kopiuj całość: wspólne pytanie raz, potem OpenRouter i Gemini", () => 
   const router = [question("r1", "shared1", 1), answer("r2", "Router 1"), question("r3", "shared2", 2), answer("r4", "Router 2")];
   const gemini = [question("g1", "shared1", 1), answer("g2", "Gemini 1"), question("g3", "shared2", 2), answer("g4", "Gemini 2")];
   const result = formatCombinedConversation({ openrouter: router, google: gemini }).split(`\n${"-".repeat(63)}\n`);
-  assert.deepEqual(result, ["Ty: Kim jesteś?", "MAX · OpenRouter: Router 1", "MAX · Gemini: Gemini 1", "Ty: Kim jesteś?", "MAX · OpenRouter: Router 2", "MAX · Gemini: Gemini 2"]);
+  assert.deepEqual(result, ["Ty: Kim jesteś?", "MAX · GLM: Router 1", "MAX · Gemini: Gemini 1", "Ty: Kim jesteś?", "MAX · GLM: Router 2", "MAX · Gemini: Gemini 2"]);
 });
 
 test("kopiuj całość: brak odpowiedzi nie tworzy pustego wpisu; pojedyncze pytania pozostają osobno", () => {
   const question = (id, time) => ({ id, role: "user", metadata: { sentAt: time }, parts: [{ type: "text", text: "Test" }] });
   const answer = (id, text) => ({ id, role: "assistant", parts: [{ type: "text", text }] });
   const result = formatCombinedConversation({ openrouter: [question("r1", 2), answer("r2", "Router")], google: [question("g1", 1), answer("g2", "Gemini"), question("g3", 3)] });
-  assert.deepEqual(result.split(`\n${"-".repeat(63)}\n`), ["Ty: Test", "MAX · Gemini: Gemini", "Ty: Test", "MAX · OpenRouter: Router", "Ty: Test"]);
+  assert.deepEqual(result.split(`\n${"-".repeat(63)}\n`), ["Ty: Test", "MAX · Gemini: Gemini", "Ty: Test", "MAX · GLM: Router", "Ty: Test"]);
 });
 
 test("wspólne pytanie z odpowiedzią tylko Gemini pomija OpenRouter", () => {
@@ -505,7 +505,7 @@ test('opis Vision pod wygenerowanym obrazem jest dołączany do kopii z rzeczywi
 });
 
 test('kopia grafiki rozróżnia zlecającego agenta od faktycznego modelu obrazu', () => {
-  for (const [requestedBy, name] of [['openrouter', 'OpenRouter'], ['google', 'Gemini']]) {
+  for (const [requestedBy, name] of [['openrouter', 'GLM'], ['google', 'Gemini']]) {
     const picture = { role: 'assistant', parts: [{ type: 'text', text: 'Opis: plakat' }, { type: 'data-generated-image', data: { requestedBy } }, { type: 'data-response-model', data: { modelId: 'actual/shared-image-model' } }] };
     const copy = formatMessage(picture, 'Generator');
     assert.ok(copy.includes(`Zlecił: MAX · ${name}`));
@@ -660,7 +660,7 @@ test("cztery czaty: jedna wiadomość do wszystkich, wspólna kopia w stałej ko
   assert.equal(calls.join(), "openrouter,google,openai,anthropic");
   const question = { id: "u", role: "user", metadata: { sharedTurnId: "t", sentAt: 1 }, parts: [{ type: "text", text: "Test" }] };
   const copy = formatCombinedConversation(forProviders((provider) => [question, { id: provider, role: "assistant", parts: [{ type: "text", text: provider }] }]));
-  assert.equal(copy.split(`\n${"-".repeat(63)}\n`).join("|"), "Ty: Test|MAX · OpenRouter: openrouter|MAX · Gemini: google|MAX · GPT: openai|MAX · Claude: anthropic");
+  assert.equal(copy.split(`\n${"-".repeat(63)}\n`).join("|"), "Ty: Test|MAX · GLM: openrouter|MAX · Gemini: google|MAX · GPT: openai|MAX · Claude: anthropic");
   assert.equal(providers.length, 4);
 });
 

@@ -4,7 +4,7 @@ import { dashboardCard, dashboardKinds, dashboardTitles, validDashboardInput, va
 import type { DashboardSummaryRequest } from "@/lib/dashboard-types";
 import { generateText, Output, jsonSchema } from "ai";
 import { createProviderModel } from "@/lib/provider-models";
-import { providerInfo, type ProviderId } from "@/lib/providers";
+import { connectionFor, connections, providerInfo, type ProviderId } from "@/lib/providers";
 import { captureModelFetch } from "@/lib/response-model";
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -40,8 +40,8 @@ export async function POST(request: Request) {
     async function summarize(provider: ProviderId) {
     let modelCalls = 0;
     const providerEnabled = getSetting(providerInfo[provider].enabledSetting)?.trim().toLowerCase() !== "false";
-    const key = process.env[providerInfo[provider].keyEnv]?.trim();
-    const modelId = getSetting(providerInfo[provider].modelSetting);
+    const modelId = getSetting(providerInfo[provider].modelSetting)?.trim();
+    const key = process.env[connections[connectionFor(provider, modelId)].keyEnv]?.trim();
     let actualModel: string | null = null;
     const payload = { date: input.date, cities: input.cities, kinds, missing, cards: cards.map((card) => ({ city: card.city, kind: card.kind, status: card.status, text: card.text, sources: card.sources })) };
     const summaryRequest: DashboardSummaryRequest = { endpoint: "/api/dashboard", action: summaryRetry ? "retry-summary" : "summary", provider, model: modelId ?? null, attempted: false, input: payload };
