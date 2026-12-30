@@ -375,9 +375,9 @@ export async function retryLastChatRequest(chat: {
   status: string;
   error?: Error;
   messages: UIMessage[];
-  regenerate: (options: { body: { mode: ChatRequestMode; maxSteps?: number; location?: { latitude: number; longitude: number } } }) => Promise<void>;
-}, mode: ChatRequestMode, location?: { latitude: number; longitude: number }, maxSteps?: number) {
+  regenerate: (options: { body: { mode: ChatRequestMode; maxSteps?: number; conversationId?: number; location?: { latitude: number; longitude: number } } }) => Promise<void>;
+}, mode: ChatRequestMode, location?: { latitude: number; longitude: number }, maxSteps?: number, conversationId?: number) {
   if (chat.status !== "error" || !chat.error || !chat.messages.some((message) => message.role === "user")) return;
   // regenerate zastępuje nieudaną odpowiedź bez dodawania ponownie pytania.
-  await chat.regenerate({ body: { mode, ...(location ? { location } : {}), ...(maxSteps !== undefined ? { maxSteps } : {}) } });
+  await chat.regenerate({ body: { mode, ...(location ? { location } : {}), ...(maxSteps !== undefined ? { maxSteps } : {}), ...(conversationId !== undefined ? { conversationId } : {}) } });
 }

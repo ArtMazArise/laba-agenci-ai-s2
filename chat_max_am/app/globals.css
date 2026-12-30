@@ -967,3 +967,22 @@ html[data-layout] :is(.chat-grid, .analysis-results):is([data-arrange="column"],
 }
 /* Samo „Ślij” (bez pojedynku) wypełnia swoją kolumnę. */
 .panel-composer > .chat-actions > button:only-child { flex: 1; }
+
+/* Pamięć: historia rozmów i profil. */
+.memory-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.memory-links a { padding: 6px 12px; border: 1px solid var(--line-accent); border-radius: 8px; background: var(--surface); color: var(--accent-text); font-size: 13px; text-decoration: none; }
+.memory-links a:hover { background: var(--surface-hover); }
+.arena.memory-page { width: min(880px, calc(100% - 32px)); position: relative; }
+.memory-list { list-style: none; display: grid; gap: 10px; margin: 0; padding: 0; }
+.memory-list li { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.memory-list li > a { flex: 1; min-width: 0; color: var(--text); text-decoration: none; overflow-wrap: anywhere; }
+.memory-list li > a:hover strong { color: var(--accent-hover); }
+.memory-list small { display: block; margin-top: 5px; color: var(--muted); }
+.memory-empty, .chat-greeting { color: var(--muted); line-height: 1.7; }
+.memory-empty a { color: var(--accent); }
+.chat-greeting { margin: 0; }
+.profile-form { flex-direction: column; border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
+.profile-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.profile-row > span, .profile-row > input:first-child { flex: 0 1 200px; }
+.profile-row > input { flex: 1 1 170px; min-width: 0; }
+.profile-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }

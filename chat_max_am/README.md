@@ -109,3 +109,9 @@ Podczas generowania widać strumieniowy podgląd szkicu z informacją o sprawdza
 Test ręczny: po zalogowaniu wyślij do obu modeli „Nie mogę się zalogować.”. Sprawdź kategorię `support`, boolean `needs_review`, szkic po polsku oraz cztery pola po rozwinięciu „JSON”. Sprawdź też kolejną wiadomość w tej samej rozmowie. Automatyczne testy `structured-chat.test.mjs` używają prawdziwego AI SDK, providera OpenRouter z lokalną atrapą HTTP i atrapy modelu Gemini; sprawdzają schemat, odmowę, ucięcie, błędy i historię bez połączeń z modelami.
 
 Widok analizy pokazuje czytelne pola bez rozwijanego JSON i przycisków kopiowania JSON. Zwykłe kopie nadal zawierają informację „Do sprawdzenia” i needs_review. Structured output i walidacja czterech pól pozostają po stronie serwera; zwykły czat zachowuje swoje opcje JSON.
+
+## Pamięć w Supabase
+
+Tabele: `conversations` (title), `messages` (conversation_id → conversations.id z Cascade, role, content, chat) i `user_profiles` (name, preferences jsonb). RLS włączony, bez polityk. Z bazą łączy się tylko serwer przez `lib/supabase.ts`, zmiennymi `SUPABASE_URL` i `SUPABASE_SECRET_KEY` (klucz `sb_secret_…`, nie publishable). Kolumna `chat` rozróżnia cztery czaty jednej rozmowy. Analiza wiadomości i Generator nie są zapisywane, a obraz zostawia dopisek „[obraz]”.
+
+Kod 42501 w logu serwera: wklejono inny klucz niż secret albo rola `service_role` nie ma uprawnień do tabel; log podaje, który to przypadek.

@@ -13,6 +13,7 @@ export function toolFinding(name: string, value: unknown): string | undefined {
     case "pogodaOpenMeteo": return Array.isArray(v.forecast) ? `${text(v.location)}: ${v.forecast.slice(0, 4).map((day: any) => `${text(day.date)}: ${number(day.temperatureMinC)}–${number(day.temperatureMaxC)}°C, opady ${number(day.precipitationMm)} mm`).join("; ")}. Prognoza, nie gwarancja.` : undefined;
     case "aktualnyCzas": return `${text(v.date)} ${text(v.time)} (${text(v.timezone)}), zegar serwera w chwili wykonania narzędzia.`;
     case "notatki": return `Liczba notatek: ${number(v.count)}. Operacja: ${text(v.action)}.`;
+    case "zapiszProfil": return `Zapamiętano: ${[v.saved?.name, ...Object.values(v.saved?.preferences ?? {})].map((item) => text(item)).filter(Boolean).join(", ")}.`;
     case "wikipedia": return `${text(v.title)}: ${text(v.summary)}`;
     case "firmaNIP_MF": return `${text(v.name)}: status VAT ${text(v.statusVAT)}, data sprawdzenia ${text(v.checkedDate)}.`;
     case "swiatloSunriseSunset": return `${text(v.city)}, ${text(v.date)}: wschód ${v.sunrise === null ? "brak zdarzenia" : text(v.sunrise)}, zachód ${v.sunset === null ? "brak zdarzenia" : text(v.sunset)} (${text(v.timezone)}).`;

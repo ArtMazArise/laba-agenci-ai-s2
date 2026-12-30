@@ -18,7 +18,7 @@ import { loadResponseModelModule } from './response-model-helper.mjs';
 const valid = { category: 'unknown', priority: 'normal', draft: 'Gotowe.', needs_review: false };
 const user = (text) => [{ id: 'u', role: 'user', parts: [{ type: 'text', text }] }];
 const compile = (s) => ts.transpileModule(s, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-async function setup({ env = {}, allowed = true, steps = [], result = valid, finish = 'stop', status = 200, imageStatus = 200, signed = false, errorMessage = 'PRIVATE', stall = false, stallBody = false, timeoutScale, googleModel = 'test-google', config = {}, nbpStatus = 200 } = {}) {
+async function setup({ env = {}, allowed = true, steps = [], result = valid, finish = 'stop', status = 200, imageStatus = 200, signed = false, errorMessage = 'PRIVATE', stall = false, stallBody = false, timeoutScale, googleModel = 'test-google', config = {}, memory, nbpStatus = 200 } = {}) {
   const requests = [], images = [], timeouts = [], sourceRequests = [];
   let step = 0;
   const fakeFetch = async (url, init) => {
@@ -64,7 +64,7 @@ async function setup({ env = {}, allowed = true, steps = [], result = valid, fin
     const chunks = [{ model: 'actual/router-model', choices: [{ index: 0, delta, finish_reason: null }] }, { model: 'actual/router-model', choices: [{ index: 0, delta: signed === 'late' && action ? { reasoning_details: [{ type: 'reasoning.encrypted', data: 'synthetic-signature', id: `call-${step}`, format: 'google-gemini-v1', index: 0 }] } : {}, finish_reason: action ? 'tool_calls' : finish }] }];
     return new Response(chunks.map((x) => `data: ${JSON.stringify(x)}\n\n`).join('') + 'data: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } });
   };
-  const context = vm.createContext({ fetch: fakeFetch, Buffer, Request, Response, Headers, URL, URLSearchParams, AbortSignal, AbortController, TextDecoder, TransformStream, atob, performance, process: { env: { OPENROUTER_API_KEY: 'test-key', GLM_MODEL: 'test-model', GOOGLE_GENERATIVE_AI_API_KEY: 'test-key', GEMINI_MODEL: googleModel, GPT_MODEL: 'openai/gpt-6.2-sol', CLAUDE_MODEL: 'anthropic/claude-sonnet-5.6', ...env } } });
+  const context = vm.createContext({ fetch: fakeFetch, Buffer, Request, Response, Headers, URL, URLSearchParams, AbortSignal, AbortController, TextDecoder, TextEncoder, TransformStream, atob, performance, process: { env: { OPENROUTER_API_KEY: 'test-key', GLM_MODEL: 'test-model', GOOGLE_GENERATIVE_AI_API_KEY: 'test-key', GEMINI_MODEL: googleModel, GPT_MODEL: 'openai/gpt-6.2-sol', CLAUDE_MODEL: 'anthropic/claude-sonnet-5.6', ...env } } });
   const settings = await loadSettingsModule(context, config);
   const publicTools = await loadPublicToolsModule(context);
   const timing = await loadTimingModule(context);
@@ -74,14 +74,20 @@ async function setup({ env = {}, allowed = true, steps = [], result = valid, fin
   const router = new vm.SyntheticModule(['createOpenRouter'], function () { this.setExport('createOpenRouter', (opts) => createOpenRouter({ ...opts, fetch: opts.fetch ?? fakeFetch })); }, { context });
   const google = new vm.SyntheticModule(['createGoogleGenerativeAI'], function () { this.setExport('createGoogleGenerativeAI', (opts) => createGoogleGenerativeAI({ ...opts, fetch: opts.fetch ?? fakeFetch })); }, { context });
   const auth = new vm.SyntheticModule(['requireSession'], function () { this.setExport('requireSession', async () => allowed ? null : new Response('Brak sesji', { status: 401 })); }, { context });
+  const memoryValues = { isMemoryEnabled: () => !!memory, isConversationId: (value) => Number.isSafeInteger(value) && value > 0,
+    loadProfile: async () => { if (memory.broken) throw Error('offline'); return structuredClone(memory.profile); },
+    saveFacts: async (facts) => { if (memory.broken) throw Error('offline'); memory.facts.push(facts); return facts; },
+    saveTurn: async (...turn) => { if (memory.broken) throw Error('offline'); memory.turns.push(turn); } };
+  const memoryModule = new vm.SyntheticModule(Object.keys(memoryValues), function () { for (const [key, value] of Object.entries(memoryValues)) this.setExport(key, value); }, { context });
   const zlib = new vm.SyntheticModule(["deflateSync"], function () { this.setExport("deflateSync", deflateSync); }, { context });
   const reactModule = new vm.SyntheticModule(['createElement'], function () { this.setExport('createElement', createElement); }, { context });
   const ogModule = new vm.SyntheticModule(['ImageResponse'], function () { this.setExport('ImageResponse', ImageResponse); }, { context });
-  const modules = { react: reactModule, 'next/og': ogModule, "node:zlib": zlib, ai: aiModule, '@/lib/settings': settings, '@/lib/auth': auth, '@/lib/public-tools': publicTools, '@/lib/chat-timing': timing, '@/lib/chat-images': imagesModule, '@/lib/response-model': responseModel, '@openrouter/ai-sdk-provider': router, '@ai-sdk/google': google };
-  for (const [name, file] of [['@/lib/providers', '../lib/providers.ts'], ['@/lib/provider-models', '../lib/provider-models.ts'], ['./geocoding', '../lib/geocoding.ts'], ['@/lib/agent-budget', '../lib/agent-budget.ts'], ['@/lib/ui-settings', '../lib/ui-settings.ts'], ['@/lib/agent-progress', '../lib/agent-progress.ts'], ['@/lib/extra-tools', '../lib/extra-tools.ts'], ['@/lib/chat-result', '../lib/chat-result.ts'], ['@/app/api/image/route', '../app/api/image/route.ts'], ['./calendar-image', '../lib/calendar-image.ts'], ['./calendar-events', '../lib/calendar-events.ts'], ['./calendar-weather', '../lib/calendar-weather.ts'], ['./calendar-poster', '../lib/calendar-poster.ts'], ['@/lib/agent-tools', '../lib/agent-tools.ts'], ['agent', '../app/api/agent/route.ts']]) {
+  const modules = { react: reactModule, 'next/og': ogModule, "node:zlib": zlib, ai: aiModule, '@/lib/settings': settings, '@/lib/auth': auth, '@/lib/public-tools': publicTools, '@/lib/chat-timing': timing, '@/lib/chat-images': imagesModule, '@/lib/response-model': responseModel, '@openrouter/ai-sdk-provider': router, '@ai-sdk/google': google, '@/lib/memory': memoryModule };
+  for (const [name, file] of [['@/lib/providers', '../lib/providers.ts'], ['@/lib/provider-models', '../lib/provider-models.ts'], ['./geocoding', '../lib/geocoding.ts'], ['@/lib/agent-budget', '../lib/agent-budget.ts'], ['@/lib/ui-settings', '../lib/ui-settings.ts'], ['@/lib/agent-progress', '../lib/agent-progress.ts'], ['@/lib/extra-tools', '../lib/extra-tools.ts'], ['@/lib/chat-result', '../lib/chat-result.ts'], ['@/app/api/image/route', '../app/api/image/route.ts'], ['./calendar-image', '../lib/calendar-image.ts'], ['./calendar-events', '../lib/calendar-events.ts'], ['./calendar-weather', '../lib/calendar-weather.ts'], ['./calendar-poster', '../lib/calendar-poster.ts'], ['@/lib/agent-tools', '../lib/agent-tools.ts'], ['@/lib/profile', '../lib/profile.ts'], ['@/lib/memory-stream', '../lib/memory-stream.ts'], ['@/lib/profile-tool', '../lib/profile-tool.ts'], ['agent', '../app/api/agent/route.ts']]) {
     const module = new vm.SourceTextModule(compile(await readFile(new URL(file, import.meta.url), 'utf8')), { context });
     await module.link((id) => { assert.ok(modules[id], `Unexpected import: ${id}`); return modules[id]; });
     modules[name] = module;
+    if (name === '@/lib/profile') { modules['./profile'] = module; modules['./memory'] = memoryModule; }
   }
   await modules.agent.evaluate();
   return { requests, images, timeouts, sourceRequests, fetch: fakeFetch, tools: modules['@/lib/agent-tools'].namespace, async post(body = { mode: 'chat', messages: user('Przygotuj grafikę.') }, cookie = 'test-cookie') {
@@ -1052,4 +1058,47 @@ test('Gemini 3+ i Helium dostają poziom myślenia low, starsze modele nie', asy
     assert.equal(app.requests.length, 1);
     assert.equal(app.requests[0].generationConfig?.thinkingConfig?.thinkingLevel, level);
   }
+});
+
+const memoryState = (profile = { name: '', preferences: {} }) => ({ profile, facts: [], turns: [], broken: false });
+const factsInput = { imie: 'Ada', miasto: 'Toruń', ulubione_jedzenie: 'pierogi', styl_odpowiedzi: '', inne: [] };
+
+test('pamięć: przedstawienie się wymusza zapiszProfil, a rozmowa zapisuje się raz', async () => {
+  for (const provider of ['openrouter', 'google', 'openai', 'anthropic']) {
+    const memory = memoryState();
+    const app = await setup({ memory, steps: [{ name: 'zapiszProfil', input: factsInput }] });
+    const out = await app.post({ provider, mode: 'chat', conversationId: 7, messages: user('Mam na imię Ada, mieszkam w Toruniu, moje ulubione jedzenie to pierogi.') });
+    assert.ok(!out.chunks.some((c) => c.type === 'error'), out.text);
+    assert.deepEqual(JSON.parse(JSON.stringify(memory.facts)), [{ name: 'Ada', preferences: { miasto: 'Toruń', ulubione_jedzenie: 'pierogi' } }]);
+    assert.deepEqual(memory.turns, [[7, provider, 'Mam na imię Ada, mieszkam w Toruniu, moje ulubione jedzenie to pierogi.', 'Gotowe.']]);
+    assert.equal(out.chunks.at(-1).type, 'finish');
+  }
+});
+
+test('pamięć: profil trafia do instrukcji czatu i prostej rozmowy, ale nie do analizy', async () => {
+  for (const [mode, text, expected] of [['chat', 'Co o mnie wiesz?', true], ['chat', 'Hej', true], ['analyze', 'Co o mnie wiesz?', false]]) {
+    const memory = memoryState({ name: 'Ada', preferences: { miasto: 'Toruń' } });
+    const app = await setup({ memory });
+    await app.post({ mode, conversationId: 7, messages: user(text) });
+    assert.equal(JSON.stringify(app.requests[0]).includes('Toruń'), expected, `${mode}: ${text}`);
+    assert.equal(memory.turns.length, expected ? 1 : 0);
+  }
+});
+
+test('pamięć: awaria bazy nie blokuje odpowiedzi, błąd modelu nic nie zapisuje', async () => {
+  const broken = { ...memoryState(), broken: true };
+  const out = await (await setup({ memory: broken })).post({ mode: 'chat', conversationId: 7, messages: user('Co o mnie wiesz?') });
+  assert.ok(out.chunks.some((c) => c.type === 'data-chat-result'));
+  assert.ok(out.chunks.some((c) => c.type === 'data-memory-error'));
+  const memory = memoryState();
+  await (await setup({ memory, status: 503 })).post({ mode: 'chat', conversationId: 7, messages: user('Co o mnie wiesz?') });
+  assert.equal(memory.turns.length, 0);
+  assert.equal((await (await setup({ memory })).post({ mode: 'chat', conversationId: '7', messages: user('Hej') })).response.status, 400);
+});
+
+test('pamięć: brak sesji to 401 przed bazą i modelem', async () => {
+  const memory = memoryState();
+  const app = await setup({ memory, allowed: false });
+  assert.equal((await app.post({ mode: 'chat', conversationId: 7, messages: user('Hej') })).response.status, 401);
+  assert.equal(memory.turns.length + app.requests.length, 0);
 });

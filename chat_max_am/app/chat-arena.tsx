@@ -6,6 +6,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Cli
 
 import { createDuelPause, runDuel } from "@/lib/duel";
 import type { WeatherLocation } from "@/lib/public-tools";
+import type { SavedConversation } from "@/lib/memory";
 import type { ChatRequestMode } from "@/lib/chat-result";
 import ImageAttachments, { useImageAttachments, prepareImagePart } from "./image-attachments";
 import LogoutButton from "./logout-button";
@@ -48,7 +49,10 @@ function pasteMessage(event: ClipboardEvent<HTMLInputElement | HTMLTextAreaEleme
   requestAnimationFrame(() => input.setSelectionRange(start + text.length, start + text.length));
 }
 
-function useMaxChat(provider: Provider, mode: "chat" | "analysis", id: string, location?: WeatherLocation, onCompleted?: (message: UIMessage) => void) {
+/** Pamięć rozmów w bazie; brak oznacza czat bez zapisu (analiza, generator, brak konfiguracji). */
+type ChatMemory = { saved?: SavedConversation["chats"]; ensure: (title: string) => Promise<number | undefined> };
+
+function useMaxChat(provider: Provider, mode: "chat" | "analysis", id: string, location?: WeatherLocation, onCompleted?: (message: UIMessage) => void, memory?: ChatMemory) {
   const uiSettings = useContext(StepLimitContext);
   const { limit: maxSteps } = uiSettings;
   const startedAt = useRef<number | null>(null);
@@ -57,8 +61,10 @@ function useMaxChat(provider: Provider, mode: "chat" | "analysis", id: string, l
   const lastMode = useRef<ChatRequestMode>("chat");
   const lastLocation = useRef<WeatherLocation | undefined>(undefined);
   const retrying = useRef(false);
+  const lastConversation = useRef<number | undefined>(undefined);
   const chat = useChat({
     id,
+    ...(memory?.saved?.[provider] ? { messages: memory.saved[provider] } : {}),
     transport: transports[provider],
     onFinish: ({ message, isAbort, isError, isDisconnect }) => {
       if (!isAbort && !isError && !isDisconnect && startedAt.current !== null) {
@@ -93,23 +99,25 @@ function useMaxChat(provider: Provider, mode: "chat" | "analysis", id: string, l
     async sendText(text: string, sharedTurnId?: string, sentAt = Date.now(), files: FileUIPart[] = [], originalImagePrompt?: string, exactImagePrompt = false) {
       lastMode.current = mode;
       lastLocation.current = location;
+      const conversationId = lastConversation.current = await memory?.ensure(text || "[obraz]");
       startedAt.current = performance.now();
-      await chat.sendMessage({ text, files, metadata: { sentAt, ...(originalImagePrompt !== undefined ? { originalImagePrompt, exactImagePrompt } : {}), ...(sharedTurnId ? { sharedTurnId } : {}) } }, { body: { maxSteps, mode: mode === "analysis" ? "analyze" : mode, ...(location ? { location } : {}) } });
+      await chat.sendMessage({ text, files, metadata: { sentAt, ...(originalImagePrompt !== undefined ? { originalImagePrompt, exactImagePrompt } : {}), ...(sharedTurnId ? { sharedTurnId } : {}) } }, { body: { maxSteps, mode: mode === "analysis" ? "analyze" : mode, ...(conversationId ? { conversationId } : {}), ...(location ? { location } : {}) } });
     },
     async retryLastRequest() {
       if (retrying.current || chat.status !== "error" || !chat.error) return;
       retrying.current = true;
       lastReply.current = null;
       startedAt.current = performance.now();
-      try { await retryLastChatRequest(chat, lastMode.current, lastLocation.current, maxSteps); }
+      try { await retryLastChatRequest(chat, lastMode.current, lastLocation.current, maxSteps, lastConversation.current); }
       finally { retrying.current = false; }
     },
     async reply(text: string) {
       lastMode.current = "duel";
       lastLocation.current = location;
+      const conversationId = lastConversation.current = await memory?.ensure(text);
       startedAt.current = performance.now();
       lastReply.current = null;
-      await chat.sendMessage({ text, metadata: { sentAt: Date.now() } }, { body: { maxSteps, mode: "duel", ...(location ? { location } : {}) } });
+      await chat.sendMessage({ text, metadata: { sentAt: Date.now() } }, { body: { maxSteps, mode: "duel", ...(conversationId ? { conversationId } : {}), ...(location ? { location } : {}) } });
       return lastReply.current;
     },
   };
@@ -120,11 +128,11 @@ type MaxChats = Record<Provider, MaxChat>;
 type ModelNames = Partial<Record<Provider, string>>;
 
 /** Komplet czatów; hooki zawsze w tej samej liczbie i kolejności, niezależnie od zaznaczeń. */
-function useMaxChats(mode: "chat" | "analysis", prefix: string, location?: WeatherLocation, onCompleted?: (provider: Provider, message: UIMessage) => void): MaxChats {
-  const openrouter = useMaxChat("openrouter", mode, `${prefix}openrouter`, location, (message) => onCompleted?.("openrouter", message));
-  const google = useMaxChat("google", mode, `${prefix}google`, location, (message) => onCompleted?.("google", message));
-  const openai = useMaxChat("openai", mode, `${prefix}openai`, location, (message) => onCompleted?.("openai", message));
-  const anthropic = useMaxChat("anthropic", mode, `${prefix}anthropic`, location, (message) => onCompleted?.("anthropic", message));
+function useMaxChats(mode: "chat" | "analysis", prefix: string, location?: WeatherLocation, onCompleted?: (provider: Provider, message: UIMessage) => void, memory?: ChatMemory): MaxChats {
+  const openrouter = useMaxChat("openrouter", mode, `${prefix}openrouter`, location, (message) => onCompleted?.("openrouter", message), memory);
+  const google = useMaxChat("google", mode, `${prefix}google`, location, (message) => onCompleted?.("google", message), memory);
+  const openai = useMaxChat("openai", mode, `${prefix}openai`, location, (message) => onCompleted?.("openai", message), memory);
+  const anthropic = useMaxChat("anthropic", mode, `${prefix}anthropic`, location, (message) => onCompleted?.("anthropic", message), memory);
   useEffect(() => () => { for (const chat of [openrouter, google, openai, anthropic]) void chat.stop(); }, [openrouter.stop, google.stop, openai.stop, anthropic.stop]);
   return { openrouter, google, openai, anthropic };
 }
@@ -183,7 +191,7 @@ function PanelHeading({ title, modelName, configured, chat, responseTime, unread
 }
 
 function ToolBadges({ message }: { message: UIMessage }) {
-  const labels: Record<string, string> = { ustawLimitKrokow: "⚙ ustawLimitKrokow", ustawWysokoscCzatu: "↕ ustawWysokoscCzatu", firmaNIP_MF: "🏢 firmaNIP_MF", swiatloSunriseSunset: "🌅 swiatloSunriseSunset", powietrzeOpenMeteo: "🌬 powietrzeOpenMeteo", swietaNagerDate: "📅 swietaNagerDate", wikipedia: "📖 wikipedia", kalkulator: "🧮 kalkulator", notatki: "📝 notatki", diagnostyka: "⚙ diagnostyka", web_search: "🔎 wyszukiwanie", google_search: "🔎 wyszukiwanie", generujObraz: "🎨 generujObraz", generujKalendarz: "🗓 generujKalendarz", pogodaKalendarzaOpenMeteo: "🌦 pogodaKalendarzaOpenMeteo", pogodaOpenMeteo: "🌦 pogodaOpenMeteo", kursWalutyNBP: "💱 kursWalutyNBP", aktualnyCzas: "🕒 aktualnyCzas", dniWolnePL: "📅 dniWolnePL", przeliczStrefyCzasowe: "🌍 przeliczStrefyCzasowe" };
+  const labels: Record<string, string> = { ustawLimitKrokow: "⚙ ustawLimitKrokow", zapiszProfil: "🧠 zapiszProfil", ustawWysokoscCzatu: "↕ ustawWysokoscCzatu", firmaNIP_MF: "🏢 firmaNIP_MF", swiatloSunriseSunset: "🌅 swiatloSunriseSunset", powietrzeOpenMeteo: "🌬 powietrzeOpenMeteo", swietaNagerDate: "📅 swietaNagerDate", wikipedia: "📖 wikipedia", kalkulator: "🧮 kalkulator", notatki: "📝 notatki", diagnostyka: "⚙ diagnostyka", web_search: "🔎 wyszukiwanie", google_search: "🔎 wyszukiwanie", generujObraz: "🎨 generujObraz", generujKalendarz: "🗓 generujKalendarz", pogodaKalendarzaOpenMeteo: "🌦 pogodaKalendarzaOpenMeteo", pogodaOpenMeteo: "🌦 pogodaOpenMeteo", kursWalutyNBP: "💱 kursWalutyNBP", aktualnyCzas: "🕒 aktualnyCzas", dniWolnePL: "📅 dniWolnePL", przeliczStrefyCzasowe: "🌍 przeliczStrefyCzasowe" };
   return <div className="tool-badges">{messageNetworkUsage(message).map((name) => <small className="tool-badge" key={`network:${name}`} title="Zewnętrzna usługa wywołana w tym zadaniu">🌐 {name}</small>)}{messageUsedTools(message).map((name) => <small className="tool-badge" key={name}>{labels[name] ?? name}</small>)}</div>;
 }
 
@@ -427,7 +435,8 @@ function GeneratorPicture({ picture, available, onRemove, onDescription }: { pic
   </article>;
 }
 
-function ChatPanel({ configured, unread, panelProps, chat, title, modelName, mode, dueling, showDuel, canDuel, onStartDuel, onSendText, generating, waiting, generationError }: {
+function ChatPanel({ greeting, configured, unread, panelProps, chat, title, modelName, mode, dueling, showDuel, canDuel, onStartDuel, onSendText, generating, waiting, generationError }: {
+  greeting?: string;
   configured: boolean;
   unread: boolean;
   panelProps: UnreadPanelProps;
@@ -479,6 +488,7 @@ function ChatPanel({ configured, unread, panelProps, chat, title, modelName, mod
       <CopyButton text={formatConversation(chat.messages, title, false, chat.responseTimes)} html={formatConversation(chat.messages, title, false, chat.responseTimes, true)} label="Kopiuj czat" /><CopyButton text={formatConversation(chat.messages, title, true, chat.responseTimes)} html={formatConversation(chat.messages, title, true, chat.responseTimes, true)} label="Kopiuj czat z JSON" /><button type="button" className="copy-button clear-chat-button" disabled={chat.isBusy || dueling || generating || (!chat.messages.length && !chat.error)} aria-label={`Wyczyść ${title}`} onClick={() => { if (!chat.isBusy && !dueling) chat.clearConversation(); }}>Wyczyść</button>
     </PanelHeading>
     <section ref={conversationRef} className="conversation" role="log" aria-label={`Rozmowa: ${title}`} aria-live="polite" aria-busy={chat.isBusy}>
+      {greeting && !chat.messages.length && !chat.isBusy && <p className="chat-greeting">{greeting}</p>}
       {chat.messages.map((item) => {
         const result = messageResult(item);
         const images = messageImageUrls(item);
@@ -492,6 +502,7 @@ function ChatPanel({ configured, unread, panelProps, chat, title, modelName, mod
           {isAnalysis && <small className="message-metadata">Szkic odpowiedzi</small>}
           {item.role === "user" && images.map((url, index) => <AnalyzedImage key={index} url={url} index={index} />)}
           <span>{presentation.text || previewText}</span>
+          {item.parts.some((part) => part.type === "data-memory-error") && <small className="message-metadata">Nie zapisano w historii: baza jest niedostępna.</small>}
           {!chat.isBusy && !result && preview && <small className="message-metadata">Odpowiedź nie została zatwierdzona.</small>}
           {!result && previewText && <small className="message-metadata">Odpowiedź w trakcie sprawdzania…</small>}
           {item.role === "assistant" && images.map((url, index) => <figure className="message-image-wrap" key={index}><ChatImagePreview url={url} /><CopyButton text="" imageUrl={url} imageOnly label="Kopiuj obraz" /><SaveImageButton imageUrl={url} description={clientMessageText(item)} />{(() => { const part = item.parts.find((part) => part.type === "data-generated-image" && part.data && typeof part.data === "object" && "imageUrl" in part.data && part.data.imageUrl === url); const data = part && "data" in part ? part.data as Record<string, unknown> : undefined; return data && <figcaption className="message-metadata">{data.renderer === "calendar-hybrid" ? `Ilustracja AI: ${typeof data.modelId === "string" ? data.modelId : "dostawca nie podał modelu"}. Daty i podpisy: kod aplikacji.` : data.renderer === "calendar-code" ? "Wykonanie: kod aplikacji — poprawna siatka dni. Wyróżniono weekendy; święta nie są oznaczone." : `Model obrazu: ${typeof data.modelId === "string" ? data.modelId : "dostawca nie podał"}`}</figcaption>; })()}</figure>)}
@@ -579,7 +590,7 @@ function QuestionPicker({ questions, value, onChange, disabled, inputRef, onPast
   </div>;
 }
 
-type ChatArenaProps = { maxActive?: number; maxActivePhone?: number; enabled: ProviderFlags; configured: ProviderFlags; modelNames?: ModelNames; roundsPerBatch?: number; appInfo: AppInfo; testQuestions?: { questions: string[]; invalid: boolean } };
+type ChatArenaProps = { memory?: { name: string; conversation: SavedConversation | null; problem: boolean }; maxActive?: number; maxActivePhone?: number; enabled: ProviderFlags; configured: ProviderFlags; modelNames?: ModelNames; roundsPerBatch?: number; appInfo: AppInfo; testQuestions?: { questions: string[]; invalid: boolean } };
 
 export default function ChatArena({ maxStepLimit = 6, ...props }: ChatArenaProps & { maxStepLimit?: number }) {
   const [selectedLimit, setSelectedLimit] = useState(maxStepLimit);
@@ -589,7 +600,7 @@ export default function ChatArena({ maxStepLimit = 6, ...props }: ChatArenaProps
   return <StepLimitContext.Provider value={{ limit, maximum, height, setHeight, setLimit: (value) => { if (Number.isInteger(value) && value >= 1 && value <= maximum) setSelectedLimit(value); } }}><ChatArenaContent {...props} /></StepLimitContext.Provider>;
 }
 
-function ChatArenaContent({ enabled, configured, maxActive = providers.length, maxActivePhone = maxActive, modelNames = {}, roundsPerBatch = 5, appInfo, testQuestions = { questions: [], invalid: false } }: ChatArenaProps) {
+function ChatArenaContent({ memory, enabled, configured, maxActive = providers.length, maxActivePhone = maxActive, modelNames = {}, roundsPerBatch = 5, appInfo, testQuestions = { questions: [], invalid: false } }: ChatArenaProps) {
   const stepControl = useContext(StepLimitContext);
   const [mode, setMode] = useState<"chat" | "analysis" | "generator" | "dashboard">("chat");
   const [generatingImage, setGeneratingImage] = useState(false);
@@ -605,7 +616,26 @@ function ChatArenaContent({ enabled, configured, maxActive = providers.length, m
   const [locationError, setLocationError] = useState("");
   const [pendingWeather, setPendingWeather] = useState<{ question: string; targets: ProviderFlags } | null>(null);
   const [customWeatherCity, setCustomWeatherCity] = useState("");
-  const chats = useMaxChats("chat", "", location);
+  const conversationId = useRef(memory?.conversation?.id);
+  const creating = useRef<Promise<number | undefined> | null>(null);
+  const [userName, setUserName] = useState(memory?.name ?? "");
+  const [memoryProblem, setMemoryProblem] = useState(memory?.problem ?? false);
+  /** Kilka czatów wysyła naraz, ale rozmowa w bazie powstaje jedna. */
+  function ensureConversation(title: string): Promise<number | undefined> {
+    if (conversationId.current) return Promise.resolve(conversationId.current);
+    return creating.current ??= (async () => {
+      try {
+        const response = await authenticatedFetch("/api/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "create", title: title.slice(0, 200) }) });
+        const id = response.ok ? (await response.json() as { id: number }).id : undefined;
+        setMemoryProblem(!id);
+        conversationId.current = id;
+        if (id) window.history.replaceState(null, "", `/?rozmowa=${id}`);
+        return id;
+      } catch { setMemoryProblem(true); return undefined; }
+      finally { creating.current = null; }
+    })();
+  }
+  const chats = useMaxChats("chat", "", location, undefined, memory ? { saved: memory.conversation?.chats, ensure: ensureConversation } : undefined);
   const generators = useMaxChats("chat", "generator-", location);
   const { unread, markRead, panelProps } = useUnreadChats(chats);
   useEffect(() => {
@@ -655,7 +685,10 @@ function ChatArenaContent({ enabled, configured, maxActive = providers.length, m
   const [sendingShared, setSendingShared] = useState(false);
   const sharedSending = useRef(false);
   const sharedInput = useRef<HTMLTextAreaElement>(null);
-  const [selection, setSelection] = useState(() => initialSelection(enabled, configured, maxActive));
+  const [selection, setSelection] = useState(() => {
+    const restored = providers.filter((provider) => enabled[provider] && memory?.conversation?.chats[provider]);
+    return restored.length ? restored.slice(0, maxActive) : initialSelection(enabled, configured, maxActive);
+  });
   // Limit telefonu działa też po obrocie ekranu; wybór z szerokiego ekranu wraca po powrocie.
   const phone = usePhoneLayout();
   const chatLimit = phone ? Math.min(maxActivePhone, maxActive) : maxActive;
@@ -682,6 +715,13 @@ function ChatArenaContent({ enabled, configured, maxActive = providers.length, m
   function clearAllConversations() {
     if (busy || duelController.current || sharedSending.current) return;
     for (const provider of providers) chats[provider].clearConversation();
+    if (memory) {
+      // Stara rozmowa zostaje w bazie; następna wiadomość utworzy nową.
+      conversationId.current = undefined;
+      window.history.replaceState(null, "", "/?nowa=1");
+      void authenticatedFetch("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "read" }) })
+        .then((response) => response.ok ? response.json() : null).then((data: { profile?: { name: string } } | null) => { if (data?.profile) setUserName(data.profile.name); }).catch(() => {});
+    }
     setPendingWeather(null);
     setCustomWeatherCity("");
     sharedAttachments.clear();
@@ -858,6 +898,7 @@ function ChatArenaContent({ enabled, configured, maxActive = providers.length, m
       <header>
         <div className="arena-header-row">
           <p className="eyebrow"><span /> PO DRUGIEJ STRONIE EKRANU</p>
+          {memory && <nav className="memory-links" aria-label="Pamięć"><a href="/history">Historia</a><a href="/profile">Profil</a></nav>}
         </div>
         <h1>Jestem <span>MAX</span>, od AM</h1>
         <p className="subtitle"><span className="theme-intro theme-intro-skeleton">Twoja krypta.</span><span className="theme-intro theme-intro-halloween">Dyniowy zakątek.</span><span className="theme-intro theme-intro-gothic">Gotycki salon.</span><span className="theme-intro theme-intro-christmas">Zaśnieżona krypta.</span><span className="theme-intro theme-intro-newyear">Krypta o północy.</span>{" "}Rozmawiaj z wybranymi MAX-ami albo wystaw dwóch do pojedynku.</p>
@@ -967,13 +1008,14 @@ function ChatArenaContent({ enabled, configured, maxActive = providers.length, m
         </form>
         <div className="copy-clear-controls">
           <CopyAll chats={chats} />
-          <button type="button" className="copy-button clear-chat-button" disabled={busy || dueling || sendingShared || (!anyChat(chats, hasContent) && !turns && !duelError)} onClick={clearAllConversations}>Wyczyść całość</button>
+          <button type="button" className="copy-button clear-chat-button" disabled={busy || dueling || sendingShared || (!anyChat(chats, hasContent) && !turns && !duelError)} onClick={clearAllConversations} title={memory ? "Poprzednia rozmowa zostaje w Historii" : undefined}>{memory ? "Nowa rozmowa" : "Wyczyść całość"}</button>
         </div>
         {imageError && <p className="questions-error" role="alert">{imageError}</p>}
+        {memoryProblem && <p className="questions-error" role="alert">Baza rozmów jest niedostępna. Możesz pisać, ale ta rozmowa może nie zostać zapisana.</p>}
         {testQuestions.invalid && <p className="questions-error" role="alert">Nie można odczytać listy z config/test-questions.json. Sprawdź plik i format JSON. Nadal możesz wpisać własną wiadomość.</p>}
       </div>
       <div className="chat-grid" {...gridProps} style={{ ...gridProps.style, "--chat-height": `${chatHeight}px` } as CSSProperties}>
-        {providers.filter((provider) => active[provider]).map((provider) => <ChatPanel key={provider} configured={configured[provider]} unread={unread.includes(provider)} panelProps={panelProps(provider)} generating={generatingImage} waiting={sendingShared} generationError={imageError} onSendText={(text, files) => sendPanelText(provider, text, files)} chat={chats[provider]} title={chatTitle(provider)} modelName={modelNames[provider]} mode={mode === "analysis" ? "analysis" : "chat"} dueling={dueling} showDuel={pair !== null} canDuel={pair !== null && !busy && !sendingShared} onStartDuel={(text) => startDuel(provider, text)} />)}
+        {providers.filter((provider) => active[provider]).map((provider) => <ChatPanel key={provider} greeting={memory ? userName ? `Cześć, ${userName}! W czym dziś pomóc?` : "Cześć! Jestem MAX. Jak mam się do Ciebie zwracać?" : undefined} configured={configured[provider]} unread={unread.includes(provider)} panelProps={panelProps(provider)} generating={generatingImage} waiting={sendingShared} generationError={imageError} onSendText={(text, files) => sendPanelText(provider, text, files)} chat={chats[provider]} title={chatTitle(provider)} modelName={modelNames[provider]} mode={mode === "analysis" ? "analysis" : "chat"} dueling={dueling} showDuel={pair !== null} canDuel={pair !== null && !busy && !sendingShared} onStartDuel={(text) => startDuel(provider, text)} />)}
       </div>
       {mode === "chat" && <UnreadNotice shown={providers.filter((provider) => active[provider])} unread={unread} onRead={markRead} />}
       <div className="duel-controls">
