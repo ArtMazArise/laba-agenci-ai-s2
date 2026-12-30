@@ -10,3 +10,6 @@ v09.02
 
 v09.03
 - Dodatkowe, jednorazowe uruchomienie harmonogramu 30 grudnia 2026, żeby sprawdzić Vercel Cron bez czekania do rana.
+
+v09.04
+- Nowe godziny jednorazowego uruchomienia harmonogramu, bo poprzednie nie dało wpisu.
