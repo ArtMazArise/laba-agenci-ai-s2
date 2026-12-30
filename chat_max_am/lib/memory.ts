@@ -5,7 +5,7 @@ import { emptyProfile, includesFacts, mergeProfile, normalizeProfile, type Profi
 
 export const isMemoryEnabled = isDatabaseConfigured;
 export type SavedConversation = { id: number; chats: Partial<Record<ProviderId, UIMessage[]>> };
-export type ConversationSummary = { id: number; title: string; createdAt: string; messages: number };
+export type ConversationSummary = { id: number; title: string; createdAt: string; messages: number; chats: ProviderId[] };
 export const isConversationId = (value: unknown): value is number => Number.isSafeInteger(value) && (value as number) > 0;
 
 /** Do logu trafia tylko kod błędu bazy, bez treści rozmowy i bez kluczy. */
@@ -62,14 +62,18 @@ export async function loadConversation(id: number): Promise<SavedConversation | 
 }
 
 export async function listConversations(): Promise<ConversationSummary[]> {
-  const { data, error } = await database().from("conversations").select("id, created_at, title, messages(count)").order("id", { ascending: false }).limit(200);
+  const { data, error } = await database().from("conversations").select("id, created_at, title, messages(chat)").order("id", { ascending: false }).limit(200);
   check(error, "odczyt historii");
-  return (data ?? []).map((row) => ({ id: Number(row.id), title: row.title || "Rozmowa", createdAt: row.created_at, messages: Number((row.messages as unknown as { count: number }[])?.[0]?.count ?? 0) })).filter((row) => row.messages > 0);
+  return (data ?? []).map((row) => ({
+    id: Number(row.id), title: row.title || "Rozmowa", createdAt: row.created_at, messages: row.messages.length,
+    chats: providers.filter((provider) => row.messages.some((message) => message.chat === provider)),
+  })).filter((row) => row.messages > 0);
 }
 
 export async function deleteConversation(id: number) {
-  const { error } = await database().from("conversations").delete().eq("id", id);
-  check(error, "usunięcie rozmowy");
+  // Najpierw wiadomości: usuwanie działa też wtedy, gdy relacja nie ma ustawionego Cascade.
+  check((await database().from("messages").delete().eq("conversation_id", id)).error, "usunięcie wiadomości");
+  check((await database().from("conversations").delete().eq("id", id)).error, "usunięcie rozmowy");
 }
 
 async function readRow() {

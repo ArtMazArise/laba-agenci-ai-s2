@@ -1,4 +1,5 @@
 import { isMemoryEnabled, listConversations, type ConversationSummary } from "@/lib/memory";
+import { providerInfo } from "@/lib/providers";
 import { requirePageSession } from "@/lib/page-session";
 import DeleteConversation from "./delete-conversation";
 
@@ -15,7 +16,7 @@ export default async function HistoryPage() {
     {problem && <p role="alert" className="questions-error">{problem}</p>}
     {!problem && !items.length && <p className="memory-empty">Pusto tu jak w krypcie o świcie. <a href="/?nowa=1">Zacznij pierwszą rozmowę</a>.</p>}
     <ul className="memory-list">{items.map((item) => <li key={item.id}>
-      <a href={`/?rozmowa=${item.id}`}><strong>{item.title}</strong><small>{date.format(new Date(item.createdAt))} · wiadomości: {item.messages}</small></a>
+      <a href={`/?rozmowa=${item.id}`}><strong>{item.title}</strong><small>{date.format(new Date(item.createdAt))}{item.chats.length > 0 && ` · ${item.chats.map((chat) => providerInfo[chat].label).join(", ")}`} · wiadomości: {item.messages}</small></a>
       <DeleteConversation id={item.id} title={item.title} />
     </li>)}</ul>
   </main>;

@@ -30,3 +30,6 @@ Pytanie „Co o mnie wiesz?” na początku listy propozycji.
 
 v05.10
 Trwała pamięć w Supabase (tylko serwer, lib/supabase.ts). Rozmowy zapisują się raz, po zakończeniu odpowiedzi, osobno dla każdego czatu; po F5 wraca ostatnia. Przycisk „Nowa rozmowa”, strona /history z usuwaniem. Narzędzie zapiszProfil i jeden wiersz profilu dołączany do instrukcji; powitanie po imieniu, strona /profile z edycją. Zapamiętanie ulubionego jedzenia jest wyjątkiem od zakazu tematu jedzenia. Bez SUPABASE_URL i SUPABASE_SECRET_KEY czat działa jak dawniej, bez pamięci. Dopisek w logu serwera wyjaśnia błąd 42501.
+
+v05.11
+Historia pokazuje nazwy czatów przy każdej rozmowie. Po F5 wracają ostatnio wybrane czaty, tryb, wysokość i limit kroków (pamięć przeglądarki). Usuwanie rozmowy działa także bez Cascade w relacji.

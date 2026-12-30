@@ -7,6 +7,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Cli
 import { createDuelPause, runDuel } from "@/lib/duel";
 import type { WeatherLocation } from "@/lib/public-tools";
 import type { SavedConversation } from "@/lib/memory";
+import { keepsSelection, parseSavedView, savedViewKey, type SavedView, type ViewMode } from "@/lib/saved-view";
 import type { ChatRequestMode } from "@/lib/chat-result";
 import ImageAttachments, { useImageAttachments, prepareImagePart } from "./image-attachments";
 import LogoutButton from "./logout-button";
@@ -602,7 +603,7 @@ export default function ChatArena({ maxStepLimit = 6, ...props }: ChatArenaProps
 
 function ChatArenaContent({ memory, enabled, configured, maxActive = providers.length, maxActivePhone = maxActive, modelNames = {}, roundsPerBatch = 5, appInfo, testQuestions = { questions: [], invalid: false } }: ChatArenaProps) {
   const stepControl = useContext(StepLimitContext);
-  const [mode, setMode] = useState<"chat" | "analysis" | "generator" | "dashboard">("chat");
+  const [mode, setMode] = useState<ViewMode>("chat");
   const [generatingImage, setGeneratingImage] = useState(false);
   const [imageError, setImageError] = useState("");
   const [generatorPrompt, setGeneratorPrompt] = useState("");
@@ -617,6 +618,7 @@ function ChatArenaContent({ memory, enabled, configured, maxActive = providers.l
   const [pendingWeather, setPendingWeather] = useState<{ question: string; targets: ProviderFlags } | null>(null);
   const [customWeatherCity, setCustomWeatherCity] = useState("");
   const conversationId = useRef(memory?.conversation?.id);
+  const [savedConversation, setSavedConversation] = useState<number | null>(memory?.conversation?.id ?? null);
   const creating = useRef<Promise<number | undefined> | null>(null);
   const [userName, setUserName] = useState(memory?.name ?? "");
   const [memoryProblem, setMemoryProblem] = useState(memory?.problem ?? false);
@@ -629,6 +631,7 @@ function ChatArenaContent({ memory, enabled, configured, maxActive = providers.l
         const id = response.ok ? (await response.json() as { id: number }).id : undefined;
         setMemoryProblem(!id);
         conversationId.current = id;
+        setSavedConversation(id ?? null);
         if (id) window.history.replaceState(null, "", `/?rozmowa=${id}`);
         return id;
       } catch { setMemoryProblem(true); return undefined; }
@@ -689,6 +692,26 @@ function ChatArenaContent({ memory, enabled, configured, maxActive = providers.l
     const restored = providers.filter((provider) => enabled[provider] && memory?.conversation?.chats[provider]);
     return restored.length ? restored.slice(0, maxActive) : initialSelection(enabled, configured, maxActive);
   });
+  // Ostatni wybór z tej przeglądarki. Odczyt po pierwszym renderze, bo serwer go nie zna.
+  const [viewReady, setViewReady] = useState(false);
+  useEffect(() => {
+    try {
+      const saved = parseSavedView(localStorage.getItem(savedViewKey));
+      if (saved) {
+        if (keepsSelection(saved, memory?.conversation?.id)) setSelection(saved.chats);
+        setMode(saved.mode);
+        stepControl.setHeight(saved.height);
+        if (saved.steps) stepControl.setLimit(Math.min(saved.steps, stepControl.maximum));
+      }
+    } catch { /* Bez pamięci przeglądarki działają ustawienia domyślne. */ }
+    setViewReady(true);
+  }, []);
+  useEffect(() => {
+    if (!viewReady) return;
+    // Pełny limit kroków zapisujemy jako brak wyboru, żeby zmiana w config.json nadal działała.
+    const view: SavedView = { chats: selection, conversation: savedConversation, mode, height: stepControl.height, steps: stepControl.limit === stepControl.maximum ? null : stepControl.limit };
+    try { localStorage.setItem(savedViewKey, JSON.stringify(view)); } catch { /* Wybór działa do odświeżenia strony. */ }
+  }, [viewReady, selection, savedConversation, mode, stepControl.height, stepControl.limit]);
   // Limit telefonu działa też po obrocie ekranu; wybór z szerokiego ekranu wraca po powrocie.
   const phone = usePhoneLayout();
   const chatLimit = phone ? Math.min(maxActivePhone, maxActive) : maxActive;
@@ -718,6 +741,7 @@ function ChatArenaContent({ memory, enabled, configured, maxActive = providers.l
     if (memory) {
       // Stara rozmowa zostaje w bazie; następna wiadomość utworzy nową.
       conversationId.current = undefined;
+      setSavedConversation(null);
       window.history.replaceState(null, "", "/?nowa=1");
       void authenticatedFetch("/api/profile", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "read" }) })
         .then((response) => response.ok ? response.json() : null).then((data: { profile?: { name: string } } | null) => { if (data?.profile) setUserName(data.profile.name); }).catch(() => {});
