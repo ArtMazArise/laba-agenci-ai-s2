@@ -33,3 +33,6 @@ Trwała pamięć w Supabase (tylko serwer, lib/supabase.ts). Rozmowy zapisują s
 
 v05.11
 Historia pokazuje nazwy czatów przy każdej rozmowie. Po F5 wracają ostatnio wybrane czaty, tryb, wysokość i limit kroków (pamięć przeglądarki). Usuwanie rozmowy działa także bez Cascade w relacji.
+
+v05.12
+Trzy preferencje zmieniające odpowiedzi: branża, poziom wiedzy o AI, długość odpowiedzi. Agent dopytuje o brakujące, zapisuje je przez zapiszProfil, a strona Profil pokazuje je zawsze. Tytuł nowej rozmowy nadaje model po pierwszej odpowiedzi (jedno krótkie wywołanie na rozmowę).

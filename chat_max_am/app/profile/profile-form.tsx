@@ -1,12 +1,12 @@
 "use client";
 import { useRef, useState, type FormEvent } from "react";
-import type { Profile } from "@/lib/profile";
+import { guidedPreferences, type Profile } from "@/lib/profile";
 
 type Row = { id: number; key: string; value: string };
 
 export default function ProfileForm({ initial }: { initial: Profile }) {
   const nextId = useRef(1000);
-  const toRows = (profile: Profile): Row[] => Object.entries(profile.preferences).map(([key, value], id) => ({ id, key, value }));
+  const toRows = (profile: Profile): Row[] => Object.entries({ ...Object.fromEntries(Object.keys(guidedPreferences).map((key) => [key, ""])), ...profile.preferences }).map(([key, value], id) => ({ id, key, value }));
   const [name, setName] = useState(initial.name);
   const [rows, setRows] = useState(() => toRows(initial));
   const [busy, setBusy] = useState(false);
@@ -32,7 +32,7 @@ export default function ProfileForm({ initial }: { initial: Profile }) {
     <label className="profile-row"><span>Imię</span><input value={name} maxLength={80} disabled={busy} onChange={(event) => setName(event.target.value)} placeholder="Jak się do Ciebie zwracać?" /></label>
     {rows.map((row) => <div className="profile-row" key={row.id}>
       <input aria-label="Nazwa" value={row.key} maxLength={60} disabled={busy} onChange={(event) => change(row.id, { key: event.target.value })} placeholder="np. miasto" />
-      <input aria-label={`Wartość: ${row.key}`} value={row.value} maxLength={300} disabled={busy} onChange={(event) => change(row.id, { value: event.target.value })} />
+      <input aria-label={`Wartość: ${row.key}`} value={row.value} placeholder={guidedPreferences[row.key as keyof typeof guidedPreferences]} maxLength={300} disabled={busy} onChange={(event) => change(row.id, { value: event.target.value })} />
       <button type="button" className="copy-button" disabled={busy} aria-label={`Usuń: ${row.key}`} onClick={() => setRows((old) => old.filter((item) => item.id !== row.id))}>Usuń</button>
     </div>)}
     <div className="profile-actions">

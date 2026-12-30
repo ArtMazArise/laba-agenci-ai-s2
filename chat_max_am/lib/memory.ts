@@ -1,6 +1,7 @@
 import type { UIMessage } from "ai";
 import { providers, type ProviderId } from "./providers";
 import { database, isDatabaseConfigured } from "./supabase";
+import { titleFromQuestion } from "./title";
 import { emptyProfile, includesFacts, mergeProfile, normalizeProfile, type Profile } from "./profile";
 
 export const isMemoryEnabled = isDatabaseConfigured;
@@ -20,9 +21,27 @@ function check(error: { code?: string; message?: string } | null, action: string
 }
 
 export async function createConversation(title: string): Promise<number> {
-  const { data, error } = await database().from("conversations").insert({ title: title.replace(/\s+/g, " ").trim().slice(0, 80) || "Rozmowa" }).select("id").single();
+  const { data, error } = await database().from("conversations").insert({ title: titleFromQuestion(title) }).select("id").single();
   check(error, "utworzenie rozmowy");
   return Number(data!.id);
+}
+
+/** Pierwsze pytanie i odpowiedź, jeśli rozmowa ma jeszcze tytuł z pytania. Dzięki temu model nadaje tytuł tylko raz. */
+export async function untitledTurn(id: number): Promise<{ chat: ProviderId; question: string; answer: string; title: string } | null> {
+  const [conversation, messages] = await Promise.all([
+    database().from("conversations").select("title").eq("id", id).maybeSingle(),
+    database().from("messages").select("role, content, chat").eq("conversation_id", id).order("id").limit(2),
+  ]);
+  check(conversation.error, "odczyt tytułu");
+  check(messages.error, "odczyt pierwszej odpowiedzi");
+  const [question, answer] = messages.data ?? [], title = conversation.data?.title;
+  const chat = providers.find((provider) => provider === answer?.chat);
+  if (!chat || question.role !== "user" || answer.role !== "assistant" || title !== titleFromQuestion(question.content.slice(0, 200))) return null;
+  return { chat, question: question.content, answer: answer.content, title };
+}
+export async function renameConversation(id: number, from: string, title: string) {
+  const { error } = await database().from("conversations").update({ title }).eq("id", id).eq("title", from);
+  check(error, "zapis tytułu");
 }
 
 /** Pytanie i odpowiedź w jednym zapisie: obie wiadomości albo żadna. */

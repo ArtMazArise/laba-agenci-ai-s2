@@ -1,6 +1,6 @@
 # MAX od AM
 
-Chatbot Next.js App Router z TypeScript: do czterech okien naraz (GLM, Gemini, GPT, Claude), strumieniowanie i oddzielna historia każdej rozmowy. Historia jest w pamięci przeglądarki i znika po odświeżeniu strony.
+Chatbot Next.js App Router z TypeScript: do czterech okien naraz (GLM, Gemini, GPT, Claude), strumieniowanie i oddzielna historia każdej rozmowy. Z Supabase rozmowy wracają po odświeżeniu strony; bez niej historia znika.
 
 ## Uruchomienie
 
@@ -113,5 +113,7 @@ Widok analizy pokazuje czytelne pola bez rozwijanego JSON i przycisków kopiowan
 ## Pamięć w Supabase
 
 Tabele: `conversations` (title), `messages` (conversation_id → conversations.id z Cascade, role, content, chat) i `user_profiles` (name, preferences jsonb). RLS włączony, bez polityk. Z bazą łączy się tylko serwer przez `lib/supabase.ts`, zmiennymi `SUPABASE_URL` i `SUPABASE_SECRET_KEY` (klucz `sb_secret_…`, nie publishable). Kolumna `chat` rozróżnia cztery czaty jednej rozmowy. Analiza wiadomości i Generator nie są zapisywane, a obraz zostawia dopisek „[obraz]”.
+
+Po pierwszej odpowiedzi model nadaje rozmowie tytuł (3–5 słów): jedno krótkie, płatne wywołanie na nową rozmowę. Branża, poziom wiedzy o AI i długość odpowiedzi zmieniają odpowiedzi MAX-a; o brakujące agent dopytuje. Fakty są w `preferences`, np. `{"miasto":"Toruń","branża":"gastronomia","poziom_wiedzy_o_ai":"początkujący","długość_odpowiedzi":"krótko"}`.
 
 Kod 42501 w logu serwera: wklejono inny klucz niż secret albo rola `service_role` nie ma uprawnień do tabel; log podaje, który to przypadek.

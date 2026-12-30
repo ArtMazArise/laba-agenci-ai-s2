@@ -51,7 +51,7 @@ function pasteMessage(event: ClipboardEvent<HTMLInputElement | HTMLTextAreaEleme
 }
 
 /** Pamięć rozmów w bazie; brak oznacza czat bez zapisu (analiza, generator, brak konfiguracji). */
-type ChatMemory = { saved?: SavedConversation["chats"]; ensure: (title: string) => Promise<number | undefined> };
+type ChatMemory = { saved?: SavedConversation["chats"]; ensure: (title: string) => Promise<number | undefined>; answered: () => void };
 
 function useMaxChat(provider: Provider, mode: "chat" | "analysis", id: string, location?: WeatherLocation, onCompleted?: (message: UIMessage) => void, memory?: ChatMemory) {
   const uiSettings = useContext(StepLimitContext);
@@ -78,6 +78,7 @@ function useMaxChat(provider: Provider, mode: "chat" | "analysis", id: string, l
           if (setting.tool === "ustawWysokoscCzatu") uiSettings.setHeight(setting.value);
         }
         onCompleted?.(message);
+        if (!messageIsLocal(message)) memory?.answered();
       }
       startedAt.current = null;
       lastReply.current = isAbort || isError || isDisconnect ? null : message.parts
@@ -619,6 +620,7 @@ function ChatArenaContent({ memory, enabled, configured, maxActive = providers.l
   const [customWeatherCity, setCustomWeatherCity] = useState("");
   const conversationId = useRef(memory?.conversation?.id);
   const [savedConversation, setSavedConversation] = useState<number | null>(memory?.conversation?.id ?? null);
+  const untitled = useRef<number | undefined>(undefined);
   const creating = useRef<Promise<number | undefined> | null>(null);
   const [userName, setUserName] = useState(memory?.name ?? "");
   const [memoryProblem, setMemoryProblem] = useState(memory?.problem ?? false);
@@ -630,7 +632,7 @@ function ChatArenaContent({ memory, enabled, configured, maxActive = providers.l
         const response = await authenticatedFetch("/api/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "create", title: title.slice(0, 200) }) });
         const id = response.ok ? (await response.json() as { id: number }).id : undefined;
         setMemoryProblem(!id);
-        conversationId.current = id;
+        conversationId.current = untitled.current = id;
         setSavedConversation(id ?? null);
         if (id) window.history.replaceState(null, "", `/?rozmowa=${id}`);
         return id;
@@ -638,7 +640,14 @@ function ChatArenaContent({ memory, enabled, configured, maxActive = providers.l
       finally { creating.current = null; }
     })();
   }
-  const chats = useMaxChats("chat", "", location, undefined, memory ? { saved: memory.conversation?.chats, ensure: ensureConversation } : undefined);
+  /** Po pierwszej odpowiedzi modelu serwer nadaje rozmowie krótki tytuł, raz na rozmowę. */
+  function titleConversation() {
+    const id = untitled.current;
+    if (!id) return;
+    untitled.current = undefined;
+    void authenticatedFetch("/api/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "title", id }) }).catch(() => { /* Zostaje tytuł z pytania. */ });
+  }
+  const chats = useMaxChats("chat", "", location, undefined, memory ? { saved: memory.conversation?.chats, ensure: ensureConversation, answered: titleConversation } : undefined);
   const generators = useMaxChats("chat", "generator-", location);
   const { unread, markRead, panelProps } = useUnreadChats(chats);
   useEffect(() => {

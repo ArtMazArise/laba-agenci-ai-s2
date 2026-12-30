@@ -1061,7 +1061,7 @@ test('Gemini 3+ i Helium dostają poziom myślenia low, starsze modele nie', asy
 });
 
 const memoryState = (profile = { name: '', preferences: {} }) => ({ profile, facts: [], turns: [], broken: false });
-const factsInput = { imie: 'Ada', miasto: 'Toruń', ulubione_jedzenie: 'pierogi', styl_odpowiedzi: '', inne: [] };
+const factsInput = { imie: 'Ada', miasto: 'Toruń', ulubione_jedzenie: 'pierogi', styl_odpowiedzi: '', branza: '', poziom_ai: '', dlugosc_odpowiedzi: '', inne: [] };
 
 test('pamięć: przedstawienie się wymusza zapiszProfil, a rozmowa zapisuje się raz', async () => {
   for (const provider of ['openrouter', 'google', 'openai', 'anthropic']) {
