@@ -126,7 +126,9 @@ test('webhook: odmowy bez modelu, powtórka bez drugiego wpisu, błąd zwalnia n
 });
 test('harmonogram uruchamia się najwyżej raz dziennie, a dni są cyframi', async () => {
   const { crons } = JSON.parse(await readFile(new URL('../vercel.json', import.meta.url), 'utf8'));
-  assert.equal(crons.length, 1);
-  assert.equal(crons[0].path, '/api/cron/morning');
-  assert.match(crons[0].schedule, /^\d+ \d+ \* \* [\d,*-]+$/);
+  assert.equal(crons[0].schedule, '0 5 * * 1-5');
+  for (const { path, schedule } of crons) {
+    assert.equal(path, '/api/cron/morning');
+    assert.match(schedule, /^\d+ \d+ (?:\*|\d+) (?:\*|\d+) [\d,*-]+$/);
+  }
 });

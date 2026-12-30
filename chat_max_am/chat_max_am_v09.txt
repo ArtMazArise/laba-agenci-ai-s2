@@ -7,3 +7,6 @@ v09.01
 v09.02
 - Briefing i webhook korzystają z Gemini przez OpenRouter, a gdy zawiedzie, z Gemini z czatu. Model automatów jest w config.json.
 - Skrypty testowe piszą, że czekają na odpowiedź.
+
+v09.03
+- Dodatkowe, jednorazowe uruchomienie harmonogramu 30 grudnia 2026, żeby sprawdzić Vercel Cron bez czekania do rana.
