@@ -22,6 +22,7 @@ test("przełączniki: wyłączony dostawca znika, nic nie jest blokowane, widać
   const render = (props) => renderToStaticMarkup(React.createElement(component.namespace.default, { legend: "Aktywne czaty", disabled: false, onToggle() {}, active: flags("openrouter", "google"), configured: flags("openrouter", "google", "openai"), ...props }));
   const phone = render({ enabled: flags("openrouter", "google", "openai", "anthropic"), limit: 2, issues: { openai: "brak środków" } });
   assert.equal(phone.match(/type="checkbox"/g).length, 4);
+  assert.equal(phone.match(/autoComplete="off"/gi).length, 4);
   assert.ok(!phone.includes("disabled"));
   assert.match(phone, /GPT<small>brak środków/);
   assert.match(phone, /Claude<small[^>]*>brak klucza/);
