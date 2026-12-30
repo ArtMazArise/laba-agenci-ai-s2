@@ -3,7 +3,7 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { embedMany } from "ai";
 import { getSetting } from "./settings";
 import { database, isDatabaseConfigured } from "./supabase";
-import { MIN_SIMILARITY, splitDocument, type Fragment, type KnowledgeDocument, type SplitMode } from "./knowledge-text";
+import { MIN_SIMILARITY, splitDocument, textForEmbedding, type Fragment, type KnowledgeDocument, type SplitMode } from "./knowledge-text";
 
 /** Długość wektora modelu openai/text-embedding-3-small. Musi być taka sama jak vector(1536) w bazie. */
 const EMBEDDING_LENGTH = 1536;
@@ -64,10 +64,10 @@ export async function importDocument(title: string, content: string, mode: Split
   try {
     enter("split");
     const parts = splitDocument(content, mode);
-    const missing = await database().from("chunks").select("id, content").is("embedding", null).limit(100);
+    const missing = await database().from("chunks").select("id, content, documents(title)").is("embedding", null).limit(100);
     check(missing.error, "odczyt fragmentów bez embeddingu");
     enter("embed");
-    const vectors = await embedTexts([...parts, ...(missing.data ?? []).map((row) => row.content)], 30_000);
+    const vectors = await embedTexts([...parts.map((part) => textForEmbedding(title, part)), ...(missing.data ?? []).map((row) => textForEmbedding((row.documents as unknown as { title: string } | null)?.title ?? "", row.content))], 30_000);
     enter("save");
     const old = await idsByTitle(title);
     const document = await database().from("documents").insert({ title }).select("id").single();

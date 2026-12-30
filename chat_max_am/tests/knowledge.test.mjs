@@ -7,7 +7,7 @@ import { readFile } from 'node:fs/promises';
 const module = new vm.SourceTextModule(ts.transpileModule(await readFile(new URL('../lib/knowledge-text.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText, { context: vm.createContext({}) });
 await module.link(() => assert.fail('Bez importów'));
 await module.evaluate();
-const { splitDocument, citedFragments, cleanDocumentTitle } = module.namespace;
+const { splitDocument, citedFragments, cleanDocumentTitle, textForEmbedding } = module.namespace;
 
 test('jeden akapit to jeden fragment, także z Windows i spacjami w pustej linii', () => {
   assert.deepEqual([...splitDocument('A\r\n\r\nB\nB2\n  \n\nC\n')], ['A', 'B\nB2', 'C']);
@@ -33,3 +33,4 @@ test('źródła tylko z linii „Źródło”', () => {
   assert.equal(citedFragments('Tak.\n📎 Źródła: Cennik, FAQ', items).length, 2);
   assert.equal(cleanDocumentTitle('  Cennik \n 2026 '), 'Cennik 2026');
 });
+test('embedding zna tytuł dokumentu', () => assert.equal(textForEmbedding('FAQ', 'Treść'), 'FAQ\nTreść'));

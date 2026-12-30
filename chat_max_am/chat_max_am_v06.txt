@@ -1,2 +1,5 @@
 v06.01
 Baza wiedzy (RAG) na Supabase pgvector. Strona /upload: podział na akapity albo stałe kawałki, embeddingi, postęp, lista dokumentów, zastępowanie i usuwanie. Narzędzie searchKnowledge: odpowiedzi o firmie tylko z dokumentów, z linią „📎 Źródło”, a pod nimi fragmenty z podobieństwem; bez odpowiedzi w dokumentach agent odmawia. Główny napis na każdej stronie prowadzi do czatu.
+
+v06.02
+Trafniejsze wyszukiwanie w bazie wiedzy: embedding fragmentu liczony z tytułu i treści, bo akapity bez nazwy firmy nie trafiały do wyników. Pytanie o kilka spraw naraz agent wyszukuje osobno. Po tej zmianie dokumenty dodane wcześniej trzeba wgrać ponownie.
