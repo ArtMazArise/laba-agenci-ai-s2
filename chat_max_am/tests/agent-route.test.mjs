@@ -18,7 +18,7 @@ import { loadResponseModelModule } from './response-model-helper.mjs';
 const valid = { category: 'unknown', priority: 'normal', draft: 'Gotowe.', needs_review: false };
 const user = (text) => [{ id: 'u', role: 'user', parts: [{ type: 'text', text }] }];
 const compile = (s) => ts.transpileModule(s, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
-async function setup({ env = {}, allowed = true, steps = [], result = valid, finish = 'stop', status = 200, imageStatus = 200, signed = false, errorMessage = 'PRIVATE', stall = false, stallBody = false, timeoutScale, googleModel = 'test-google', config = {}, memory, nbpStatus = 200 } = {}) {
+async function setup({ env = {}, allowed = true, steps = [], result = valid, finish = 'stop', status = 200, imageStatus = 200, signed = false, errorMessage = 'PRIVATE', stall = false, stallBody = false, timeoutScale, googleModel = 'test-google', config = {}, memory, knowledge, nbpStatus = 200 } = {}) {
   const requests = [], images = [], timeouts = [], sourceRequests = [];
   let step = 0;
   const fakeFetch = async (url, init) => {
@@ -79,11 +79,14 @@ async function setup({ env = {}, allowed = true, steps = [], result = valid, fin
     saveFacts: async (facts) => { if (memory.broken) throw Error('offline'); memory.facts.push(facts); return facts; },
     saveTurn: async (...turn) => { if (memory.broken) throw Error('offline'); memory.turns.push(turn); } };
   const memoryModule = new vm.SyntheticModule(Object.keys(memoryValues), function () { for (const [key, value] of Object.entries(memoryValues)) this.setExport(key, value); }, { context });
+  const knowledgeValues = { isKnowledgeEnabled: () => !!knowledge, documentTitles: async () => { if (knowledge.broken) throw Error('offline'); return knowledge.titles; },
+    searchKnowledge: async (question) => { knowledge.asked.push(question); return knowledge.fragments; } };
+  const knowledgeModule = new vm.SyntheticModule(Object.keys(knowledgeValues), function () { for (const [key, value] of Object.entries(knowledgeValues)) this.setExport(key, value); }, { context });
   const zlib = new vm.SyntheticModule(["deflateSync"], function () { this.setExport("deflateSync", deflateSync); }, { context });
   const reactModule = new vm.SyntheticModule(['createElement'], function () { this.setExport('createElement', createElement); }, { context });
   const ogModule = new vm.SyntheticModule(['ImageResponse'], function () { this.setExport('ImageResponse', ImageResponse); }, { context });
-  const modules = { react: reactModule, 'next/og': ogModule, "node:zlib": zlib, ai: aiModule, '@/lib/settings': settings, '@/lib/auth': auth, '@/lib/public-tools': publicTools, '@/lib/chat-timing': timing, '@/lib/chat-images': imagesModule, '@/lib/response-model': responseModel, '@openrouter/ai-sdk-provider': router, '@ai-sdk/google': google, '@/lib/memory': memoryModule };
-  for (const [name, file] of [['@/lib/providers', '../lib/providers.ts'], ['@/lib/provider-models', '../lib/provider-models.ts'], ['./geocoding', '../lib/geocoding.ts'], ['@/lib/agent-budget', '../lib/agent-budget.ts'], ['@/lib/ui-settings', '../lib/ui-settings.ts'], ['@/lib/agent-progress', '../lib/agent-progress.ts'], ['@/lib/extra-tools', '../lib/extra-tools.ts'], ['@/lib/chat-result', '../lib/chat-result.ts'], ['@/app/api/image/route', '../app/api/image/route.ts'], ['./calendar-image', '../lib/calendar-image.ts'], ['./calendar-events', '../lib/calendar-events.ts'], ['./calendar-weather', '../lib/calendar-weather.ts'], ['./calendar-poster', '../lib/calendar-poster.ts'], ['@/lib/agent-tools', '../lib/agent-tools.ts'], ['@/lib/profile', '../lib/profile.ts'], ['@/lib/memory-stream', '../lib/memory-stream.ts'], ['@/lib/profile-tool', '../lib/profile-tool.ts'], ['agent', '../app/api/agent/route.ts']]) {
+  const modules = { '@/lib/knowledge': knowledgeModule, './knowledge': knowledgeModule, react: reactModule, 'next/og': ogModule, "node:zlib": zlib, ai: aiModule, '@/lib/settings': settings, '@/lib/auth': auth, '@/lib/public-tools': publicTools, '@/lib/chat-timing': timing, '@/lib/chat-images': imagesModule, '@/lib/response-model': responseModel, '@openrouter/ai-sdk-provider': router, '@ai-sdk/google': google, '@/lib/memory': memoryModule };
+  for (const [name, file] of [['@/lib/providers', '../lib/providers.ts'], ['@/lib/provider-models', '../lib/provider-models.ts'], ['./geocoding', '../lib/geocoding.ts'], ['@/lib/agent-budget', '../lib/agent-budget.ts'], ['@/lib/ui-settings', '../lib/ui-settings.ts'], ['@/lib/agent-progress', '../lib/agent-progress.ts'], ['@/lib/extra-tools', '../lib/extra-tools.ts'], ['@/lib/chat-result', '../lib/chat-result.ts'], ['@/app/api/image/route', '../app/api/image/route.ts'], ['./calendar-image', '../lib/calendar-image.ts'], ['./calendar-events', '../lib/calendar-events.ts'], ['./calendar-weather', '../lib/calendar-weather.ts'], ['./calendar-poster', '../lib/calendar-poster.ts'], ['@/lib/agent-tools', '../lib/agent-tools.ts'], ['@/lib/profile', '../lib/profile.ts'], ['@/lib/memory-stream', '../lib/memory-stream.ts'], ['@/lib/profile-tool', '../lib/profile-tool.ts'], ['@/lib/knowledge-text', '../lib/knowledge-text.ts'], ['@/lib/knowledge-tool', '../lib/knowledge-tool.ts'], ['agent', '../app/api/agent/route.ts']]) {
     const module = new vm.SourceTextModule(compile(await readFile(new URL(file, import.meta.url), 'utf8')), { context });
     await module.link((id) => { assert.ok(modules[id], `Unexpected import: ${id}`); return modules[id]; });
     modules[name] = module;
@@ -1101,4 +1104,32 @@ test('pamięć: brak sesji to 401 przed bazą i modelem', async () => {
   const app = await setup({ memory, allowed: false });
   assert.equal((await app.post({ mode: 'chat', conversationId: 7, messages: user('Hej') })).response.status, 401);
   assert.equal(memory.turns.length + app.requests.length, 0);
+});
+
+const knowledgeState = () => ({ titles: ['Cennik 2026', 'FAQ'], asked: [], fragments: [{ title: 'Cennik 2026', content: 'Pakiet Start kosztuje 490 zł netto.', similarity: 0.61 }, { title: 'FAQ', content: 'Pakiet Start można testować 14 dni.', similarity: 0.4 }] });
+const answer = (draft) => ({ category: 'sales', priority: 'normal', draft, needs_review: false });
+
+test('baza wiedzy: agent dostaje fragmenty, a pod odpowiedzią są tylko cytowane źródła', async () => {
+  for (const provider of ['openrouter', 'google', 'openai', 'anthropic']) {
+    const knowledge = knowledgeState();
+    const app = await setup({ knowledge, steps: [{ name: 'searchKnowledge', input: { question: 'Ile kosztuje pakiet Start?' } }], result: answer('490 zł netto.\n📎 Źródło: Cennik 2026') });
+    const out = await app.post({ provider, mode: 'chat', messages: user('Ile kosztuje pakiet Start?') });
+    assert.ok(!out.chunks.some((c) => c.type === 'error'), out.text);
+    assert.deepEqual(knowledge.asked, ['Ile kosztuje pakiet Start?']);
+    assert.ok(JSON.stringify(app.requests.at(-1)).includes('490 zł netto'));
+    assert.deepEqual(out.chunks.find((c) => c.type === 'data-knowledge-sources').data, [knowledge.fragments[0]]);
+  }
+});
+test('baza wiedzy: odmowa nie pokazuje źródeł', async () => {
+  const app = await setup({ knowledge: knowledgeState(), steps: [{ name: 'searchKnowledge', input: { question: 'Telefon?' } }], result: answer('Nie mam tej informacji w bazie wiedzy.') });
+  const out = await app.post({ mode: 'chat', messages: user('Jaki jest numer telefonu?') });
+  assert.ok(!out.chunks.some((c) => c.type === 'data-knowledge-sources'));
+});
+test('baza wiedzy: pusta lub niedostępna nie blokuje czatu i nie daje narzędzia', async () => {
+  for (const knowledge of [{ ...knowledgeState(), titles: [] }, { ...knowledgeState(), broken: true }]) {
+    const app = await setup({ knowledge });
+    const out = await app.post({ mode: 'chat', messages: user('Ile kosztuje konsultacja?') });
+    assert.ok(out.chunks.some((c) => c.type === 'data-chat-result'));
+    assert.ok(!JSON.stringify(app.requests[0]).includes('searchKnowledge'));
+  }
 });

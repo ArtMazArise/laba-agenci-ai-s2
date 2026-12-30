@@ -8,6 +8,7 @@ import { createDuelPause, runDuel } from "@/lib/duel";
 import type { WeatherLocation } from "@/lib/public-tools";
 import type { SavedConversation } from "@/lib/memory";
 import { keepsSelection, parseSavedView, savedViewKey, type SavedView, type ViewMode } from "@/lib/saved-view";
+import type { Fragment } from "@/lib/knowledge-text";
 import type { ChatRequestMode } from "@/lib/chat-result";
 import ImageAttachments, { useImageAttachments, prepareImagePart } from "./image-attachments";
 import LogoutButton from "./logout-button";
@@ -193,7 +194,7 @@ function PanelHeading({ title, modelName, configured, chat, responseTime, unread
 }
 
 function ToolBadges({ message }: { message: UIMessage }) {
-  const labels: Record<string, string> = { ustawLimitKrokow: "⚙ ustawLimitKrokow", zapiszProfil: "🧠 zapiszProfil", ustawWysokoscCzatu: "↕ ustawWysokoscCzatu", firmaNIP_MF: "🏢 firmaNIP_MF", swiatloSunriseSunset: "🌅 swiatloSunriseSunset", powietrzeOpenMeteo: "🌬 powietrzeOpenMeteo", swietaNagerDate: "📅 swietaNagerDate", wikipedia: "📖 wikipedia", kalkulator: "🧮 kalkulator", notatki: "📝 notatki", diagnostyka: "⚙ diagnostyka", web_search: "🔎 wyszukiwanie", google_search: "🔎 wyszukiwanie", generujObraz: "🎨 generujObraz", generujKalendarz: "🗓 generujKalendarz", pogodaKalendarzaOpenMeteo: "🌦 pogodaKalendarzaOpenMeteo", pogodaOpenMeteo: "🌦 pogodaOpenMeteo", kursWalutyNBP: "💱 kursWalutyNBP", aktualnyCzas: "🕒 aktualnyCzas", dniWolnePL: "📅 dniWolnePL", przeliczStrefyCzasowe: "🌍 przeliczStrefyCzasowe" };
+  const labels: Record<string, string> = { ustawLimitKrokow: "⚙ ustawLimitKrokow", zapiszProfil: "🧠 zapiszProfil", searchKnowledge: "📚 baza wiedzy", ustawWysokoscCzatu: "↕ ustawWysokoscCzatu", firmaNIP_MF: "🏢 firmaNIP_MF", swiatloSunriseSunset: "🌅 swiatloSunriseSunset", powietrzeOpenMeteo: "🌬 powietrzeOpenMeteo", swietaNagerDate: "📅 swietaNagerDate", wikipedia: "📖 wikipedia", kalkulator: "🧮 kalkulator", notatki: "📝 notatki", diagnostyka: "⚙ diagnostyka", web_search: "🔎 wyszukiwanie", google_search: "🔎 wyszukiwanie", generujObraz: "🎨 generujObraz", generujKalendarz: "🗓 generujKalendarz", pogodaKalendarzaOpenMeteo: "🌦 pogodaKalendarzaOpenMeteo", pogodaOpenMeteo: "🌦 pogodaOpenMeteo", kursWalutyNBP: "💱 kursWalutyNBP", aktualnyCzas: "🕒 aktualnyCzas", dniWolnePL: "📅 dniWolnePL", przeliczStrefyCzasowe: "🌍 przeliczStrefyCzasowe" };
   return <div className="tool-badges">{messageNetworkUsage(message).map((name) => <small className="tool-badge" key={`network:${name}`} title="Zewnętrzna usługa wywołana w tym zadaniu">🌐 {name}</small>)}{messageUsedTools(message).map((name) => <small className="tool-badge" key={name}>{labels[name] ?? name}</small>)}</div>;
 }
 
@@ -212,7 +213,21 @@ function UsedTools({ message }: { message: UIMessage }) {
   return <>{tools.length > 0 && <small className="message-metadata">użyto: {tools.join(", ")}</small>}{count && <small className="message-metadata" title="Kroki wykonane przez model AI / limit">Kroki modelu: {count.used} / {count.limit}</small>}{budget && <small className="message-metadata">Narzędzia: {budget.toolCalls} / {budget.toolLimit} · czas: {(budget.elapsedMs / 1000).toFixed(2)} s</small>}{network.length > 0 && <small className="message-metadata">Internet / zewnętrzne API: {network.join(", ")}</small>}</>;
 }
 
+function KnowledgeSources({ message }: { message: UIMessage }) {
+  const part = message.parts.find((item) => item.type === "data-knowledge-sources");
+  const fragments = part && "data" in part && Array.isArray(part.data) ? part.data as Fragment[] : [];
+  if (!fragments.length) return null;
+  return <div className="message-sources"><h4>📎 Źródła z bazy wiedzy</h4><ul>{fragments.map((item, index) => <li key={index}>
+    <strong>{item.title}</strong> · podobieństwo {Math.round(item.similarity * 100)}%
+    <details><summary>Pokaż fragment</summary><blockquote>{item.content}</blockquote></details>
+  </li>)}</ul></div>;
+}
+
 function Sources({ message }: { message: UIMessage }) {
+  return <><KnowledgeSources message={message} /><WebSources message={message} /></>;
+}
+
+function WebSources({ message }: { message: UIMessage }) {
   const fallback = messageHasSearchFallback(message);
   const sources = messageSources(message);
   if (!sources.length && !fallback) return null;
@@ -931,9 +946,9 @@ function ChatArenaContent({ memory, enabled, configured, maxActive = providers.l
       <header>
         <div className="arena-header-row">
           <p className="eyebrow"><span /> PO DRUGIEJ STRONIE EKRANU</p>
-          {memory && <nav className="memory-links" aria-label="Pamięć"><a href="/history">Historia</a><a href="/profile">Profil</a></nav>}
+          {memory && <nav className="memory-links" aria-label="Pamięć"><a href="/history">Historia</a><a href="/profile">Profil</a><a href="/upload">Baza wiedzy</a></nav>}
         </div>
-        <h1>Jestem <span>MAX</span>, od AM</h1>
+        <h1><a className="home-link" href="/" title="Strona główna: czat">Jestem <span>MAX</span>, od AM</a></h1>
         <p className="subtitle"><span className="theme-intro theme-intro-skeleton">Twoja krypta.</span><span className="theme-intro theme-intro-halloween">Dyniowy zakątek.</span><span className="theme-intro theme-intro-gothic">Gotycki salon.</span><span className="theme-intro theme-intro-christmas">Zaśnieżona krypta.</span><span className="theme-intro theme-intro-newyear">Krypta o północy.</span>{" "}Rozmawiaj z wybranymi MAX-ami albo wystaw dwóch do pojedynku.</p>
       </header>
       <div className="chat-height-controls top-chat-controls">

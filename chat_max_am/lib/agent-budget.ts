@@ -1,7 +1,7 @@
 export type BudgetIssue = { code: "TOOL_LIMIT" | "TOOL_ERROR" | "TOOL_TIMEOUT" | "TASK_TIMEOUT"; message: string };
 export const DEFAULT_TOOL_MS = 10_000;
 // Narzędzia z zagnieżdżonym, płatnym wywołaniem modelu potrzebują więcej czasu niż zwykłe API.
-export const SLOW_TOOL_MS: Readonly<Record<string, number>> = { generujObraz: 45_000, generujKalendarz: 50_000, web_search: 25_000 };
+export const SLOW_TOOL_MS: Readonly<Record<string, number>> = { generujObraz: 45_000, generujKalendarz: 50_000, web_search: 25_000, searchKnowledge: 20_000 };
 // Wynik ok:false z recoverable=true to odpowiedź dla modelu (np. brak miasta), a nie awaria źródła.
 export const isRecoverableResult = (output: unknown) => !!output && typeof output === "object" && "recoverable" in output && output.recoverable === true;
 export function createAgentBudget(requestSignal: AbortSignal, options: { totalMs?: number; toolMs?: number; toolTimeouts?: Readonly<Record<string, number>>; maxTools?: number; onUpdate?: () => void } = {}) {

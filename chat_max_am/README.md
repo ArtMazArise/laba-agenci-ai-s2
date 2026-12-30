@@ -117,3 +117,36 @@ Tabele: `conversations` (title), `messages` (conversation_id → conversations.i
 Po pierwszej odpowiedzi model nadaje rozmowie tytuł (3–5 słów): jedno krótkie, płatne wywołanie na nową rozmowę. Branża, poziom wiedzy o AI i długość odpowiedzi zmieniają odpowiedzi MAX-a; o brakujące agent dopytuje. Fakty są w `preferences`, np. `{"miasto":"Toruń","branża":"gastronomia","poziom_wiedzy_o_ai":"początkujący","długość_odpowiedzi":"krótko"}`.
 
 Kod 42501 w logu serwera: wklejono inny klucz niż secret albo rola `service_role` nie ma uprawnień do tabel; log podaje, który to przypadek.
+
+## Baza wiedzy (RAG)
+
+Strona `/upload` dzieli dokument na fragmenty, tworzy embeddingi (`OPENROUTER_EMBEDDING_MODEL` w `config.json`, 1536 liczb) i zapisuje je w Supabase. Przy pytaniach o firmę agent wywołuje `searchKnowledge`, odpowiada tylko z 3 najbliższych fragmentów i podaje źródło. Próg podobieństwa to `MIN_SIMILARITY` w `lib/knowledge-text.ts`. Po zmianie modelu embeddingów trzeba dodać dokumenty od nowa. Przykładowe teksty są w `baza-wiedzy/`.
+
+Jednorazowo w Supabase → SQL Editor:
+
+```sql
+create extension if not exists vector with schema extensions;
+create table documents (
+  id bigint generated always as identity primary key,
+  title text not null,
+  created_at timestamptz not null default now()
+);
+create table chunks (
+  id bigint generated always as identity primary key,
+  document_id bigint not null references documents (id) on delete cascade,
+  chunk_index int not null,
+  content text not null,
+  embedding extensions.vector(1536)
+);
+alter table documents enable row level security;
+alter table chunks enable row level security;
+grant all on table documents, chunks to service_role;
+create or replace function match_chunks (query_embedding extensions.vector(1536), match_count int default 3)
+returns table (id bigint, document_id bigint, title text, content text, similarity float)
+language sql stable set search_path = public, extensions as $$
+  select c.id, c.document_id, d.title, c.content, 1 - (c.embedding <=> query_embedding) as similarity
+  from chunks c join documents d on d.id = c.document_id
+  order by c.embedding <=> query_embedding limit match_count;
+$$;
+grant execute on function match_chunks to service_role;
+```

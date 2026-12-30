@@ -1,3 +1,4 @@
+import PageHeader from "../page-header";
 import { isMemoryEnabled, listConversations, type ConversationSummary } from "@/lib/memory";
 import { providerInfo } from "@/lib/providers";
 import { requirePageSession } from "@/lib/page-session";
@@ -12,7 +13,7 @@ export default async function HistoryPage() {
   if (!problem) try { items = await listConversations(); } catch { problem = "Nie udało się odczytać historii. Spróbuj odświeżyć stronę."; }
   // Zwykłe odnośniki: czat ma się wczytać od nowa z wybraną rozmową.
   return <main className="arena memory-page">
-    <header><h1>Historia <span>rozmów</span></h1><nav className="memory-links"><a href="/">← Czat</a><a href="/?nowa=1">Nowa rozmowa</a><a href="/profile">Profil</a></nav></header>
+    <PageHeader current="/history">Historia <span>rozmów</span></PageHeader>
     {problem && <p role="alert" className="questions-error">{problem}</p>}
     {!problem && !items.length && <p className="memory-empty">Pusto tu jak w krypcie o świcie. <a href="/?nowa=1">Zacznij pierwszą rozmowę</a>.</p>}
     <ul className="memory-list">{items.map((item) => <li key={item.id}>

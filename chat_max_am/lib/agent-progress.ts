@@ -14,6 +14,7 @@ export function toolFinding(name: string, value: unknown): string | undefined {
     case "aktualnyCzas": return `${text(v.date)} ${text(v.time)} (${text(v.timezone)}), zegar serwera w chwili wykonania narzędzia.`;
     case "notatki": return `Liczba notatek: ${number(v.count)}. Operacja: ${text(v.action)}.`;
     case "zapiszProfil": return `Zapamiętano: ${[v.saved?.name, ...Object.values(v.saved?.preferences ?? {})].map((item) => text(item)).filter(Boolean).join(", ")}.`;
+    case "searchKnowledge": return Array.isArray(v.fragments) && v.fragments.length ? v.fragments.map((item: any) => `${text(item.title)}: ${text(item.content, 300)}`).join(" ") : "Baza wiedzy: brak pasujących fragmentów.";
     case "wikipedia": return `${text(v.title)}: ${text(v.summary)}`;
     case "firmaNIP_MF": return `${text(v.name)}: status VAT ${text(v.statusVAT)}, data sprawdzenia ${text(v.checkedDate)}.`;
     case "swiatloSunriseSunset": return `${text(v.city)}, ${text(v.date)}: wschód ${v.sunrise === null ? "brak zdarzenia" : text(v.sunrise)}, zachód ${v.sunset === null ? "brak zdarzenia" : text(v.sunset)} (${text(v.timezone)}).`;

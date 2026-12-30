@@ -3,6 +3,7 @@ import fileConfig from "../config.json";
 const kinds = {
   GLM_MODEL: "string",
   IMAGE_MODEL: "string",
+  OPENROUTER_EMBEDDING_MODEL: "string",
   IMAGE_BRAND_STYLE: "string",
   GEMINI_MODEL: "string",
   GPT_MODEL: "string",

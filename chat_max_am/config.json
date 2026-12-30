@@ -10,6 +10,7 @@
   "GPT_MODEL": "openai/gpt-6.2-sol",
   "CLAUDE_MODEL": "anthropic/claude-sonnet-5.6",
   "CHAT_SHOW_USED_TOOLS": true,
+  "OPENROUTER_EMBEDDING_MODEL": "openai/text-embedding-3-small",
   "IMAGE_MODEL": "google/gemini-3.1-flash-image",
   "IMAGE_BRAND_STYLE": "Styl marki MAX: minimalistyczna, mroczna grafika o eleganckim, tajemniczym klimacie. Kwadratowy format 1:1, prosty układ, wyraźne kontury i wysoki kontrast. Stała paleta: niemal czarne tło #080b08 i limonkowy akcent #bdff59, maksymalnie dwa dominujące kolory. Motyw marki: stylizowana czaszka lub wampir, bez realistycznej makabry. Zachowaj główny temat i napisy wskazane przez użytkownika. Nie dodawaj niezamówionych sloganów. Paleta, klimat i format marki mają pierwszeństwo przed sprzecznymi wskazówkami stylu w opisie użytkownika.",
   "CHAT_MAX_STEPS": 6
