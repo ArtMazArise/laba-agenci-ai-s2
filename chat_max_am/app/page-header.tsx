@@ -3,8 +3,8 @@ import type { User } from "@/lib/auth";
 import { isAdmin } from "@/lib/security";
 import AccountBar from "./account-bar";
 
-const pages = [["/history", "Historia"], ["/profile", "Profil"], ["/upload", "Baza wiedzy"], ["/email-triage", "Triage"], ["/misje", "Misje"], ["/briefings", "Briefingi"], ["/admin/security", "Bezpieczeństwo"]] as const;
-const adminOnly: readonly string[] = ["/upload", "/admin/security"];
+const pages = [["/history", "Historia"], ["/profile", "Profil"], ["/upload", "Baza wiedzy"], ["/email-triage", "Triage"], ["/misje", "Misje"], ["/briefings", "Briefingi"], ["/admin/dashboard", "Panel"]] as const;
+const adminOnly: readonly string[] = ["/upload", "/admin/dashboard"];
 
 /** Wspólny nagłówek podstron. Główny napis prowadzi do czatu. */
 export default function PageHeader({ user, current, children }: { user: User; current: typeof pages[number][0]; children: ReactNode }) {

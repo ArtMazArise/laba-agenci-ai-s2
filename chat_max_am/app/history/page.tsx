@@ -4,6 +4,7 @@ import { providerInfo } from "@/lib/providers";
 import { requirePageUser } from "@/lib/page-session";
 import DeleteConversation from "./delete-conversation";
 
+export const metadata = { title: "Historia" };
 export const dynamic = "force-dynamic";
 const date = new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", dateStyle: "medium", timeStyle: "short" });
 

@@ -2,9 +2,10 @@ import { getSetting, getActiveChatLimit, getAgentStepLimit } from "@/lib/setting
 import { connectionFor, connections, forProviders, providerInfo } from "@/lib/providers";
 import { isConversationId, isMemoryEnabled, latestConversationId, loadConversation, loadProfile, ownsConversation, type Owner } from "@/lib/memory";
 import { isAdmin } from "@/lib/security";
+import Landing from "./landing";
 import ChatArena from "./chat-arena";
 import { notFound } from "next/navigation";
-import { requirePageUser } from "@/lib/page-session";
+import { pageUser } from "@/lib/page-session";
 import { getDuelBatchSize } from "@/lib/duel";
 import { getAppInfo } from "@/lib/app-info";
 import { loadTestQuestions } from "@/lib/test-questions";
@@ -27,7 +28,8 @@ async function loadMemory(owner: Owner, params: { rozmowa?: string | string[]; n
 }
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ rozmowa?: string | string[]; nowa?: string | string[] }> }) {
-  const user = await requirePageUser();
+  const user = await pageUser();
+  if (!user) return <Landing />;
   const appInfo = await getAppInfo();
   // Nazwy modeli są publiczną konfiguracją. Klucze API pozostają na serwerze;
   // przeglądarka dostaje tylko informację, czy klucz jest ustawiony.

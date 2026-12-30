@@ -84,7 +84,21 @@ Kod 42703 lub 42501 w logu serwera: nie uruchomiono `baza-konta.sql`. Publikacja
 - **Wyjście** (`lib/output-filter.ts`): serwer zbiera całą odpowiedź i zatrzymuje ją, gdy zawiera znacznik testowy, długi fragment instrukcji albo obietnicę rabatu spoza dokumentów. Dlatego odpowiedź pojawia się w całości, a nie słowo po słowie.
 - **Limity** (`lib/security.ts`): 50 wywołań na godzinę i dzienna liczba tokenów na osobę, liczona od północy czasu polskiego. Wspólny licznik mają czat, analiza, misje, triage, obrazy, dokumenty, tytuły rozmów i dashboard. Jeden czat to jedno wywołanie: pytanie do czterech modeli liczy się cztery razy. Harmonogram i webhook nie mają tych limitów. Na czas odpowiedzi rezerwowane jest 5000 tokenów, potem wchodzi dokładna liczba. Obrazy bez podanego zużycia liczą się tylko do limitu godzinowego.
 - **Konta administratorów** załóż, zanim wpiszesz je do `ADMIN_EMAILS`: przy wyłączonym „Confirm email” ktoś inny mógłby zarejestrować wolny adres.
-- **Panel** (`/admin/security`): alerty, zużycie i 50 ostatnich zdarzeń. Widzi go tylko administrator, tak jak bazę wiedzy.
+- **Panel** (`/admin/dashboard`, `/admin/users`, `/admin/security`): tylko dla administratora, sprawdza to serwer na każdej stronie i przy każdej zmianie.
+  - Użycie z 7 lub 30 dni. Koszt to szacunek: tokeny × ceny z `lib/model-prices.ts`. Rozmowy wymagają uprawnienia z `baza-panel.sql`.
+  - Użytkownicy: blokada działa od następnego pytania i zostawia ślad w `security_events`. Konta administratorów nie da się zablokować.
+  - Bezpieczeństwo: alerty, zużycie i 50 ostatnich zdarzeń.
+- **Strony publiczne**: `/` bez logowania pokazuje stronę powitalną, `/rolka` 15-sekundowy film 9:16 (klawisz R odtwarza od nowa). Teksty: `lib/product.ts`, opis: `PRODUKT.md`.
+
+Sprawdzenie liczb panelu w Supabase (SQL Editor), okres 7 dni:
+
+```sql
+with okres as (select ((now() at time zone 'Europe/Warsaw')::date - 6)::timestamp at time zone 'Europe/Warsaw' as od)
+select (select count(distinct user_id) from api_usage, okres where created_at >= od) as uzytkownicy,
+       (select count(*) from conversations, okres where created_at >= od) as rozmowy,
+       (select sum(input_tokens) from api_usage, okres where created_at >= od) as wejscie,
+       (select sum(output_tokens) from api_usage, okres where created_at >= od) as wyjscie;
+```
 - **Notatki** są w tabeli `notes`, osobne dla każdego konta.
 - Lista zwrotów łapie proste próby. Niczego nie gwarantuje; wynik przeglądu jest w `AUDYT_BEZPIECZENSTWA.md`.
 

@@ -1,6 +1,6 @@
 {
   "name": "max-chatbot",
-  "version": "0.10.1",
+  "version": "0.11.1",
   "private": true,
   "dependencies": {
     "@ai-sdk/google": "^4.0.122",
@@ -12,6 +12,8 @@
     "next": "^16.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "react-is": "^19.3.1",
+    "recharts": "^3.11.3",
     "zod": "^4.6.7"
   },
   "devDependencies": {

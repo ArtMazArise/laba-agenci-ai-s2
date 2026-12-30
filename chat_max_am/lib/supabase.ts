@@ -44,7 +44,8 @@ export type Database = ReturnType<typeof userDatabase>;
 /**
  * Jedyne połączenie z kluczem secret, który omija RLS. Służy tabeli briefings (lib/briefings.ts), bo harmonogram
  * nie ma zalogowanej osoby, oraz api_usage i security_events (lib/security.ts), żeby nikt nie skasował swojego licznika.
- * Rozmów, notatek, profili i bazy wiedzy tędy nie czytamy.
+ * Panel administratora (lib/admin-panel.ts) czyta nim listę kont oraz właściciela i datę rozmów.
+ * Treści rozmów, notatek, profili i bazy wiedzy tędy nie czytamy.
  * Gdy brakuje zmiennej, zwraca jej nazwę.
  */
 export function serviceDatabase() {

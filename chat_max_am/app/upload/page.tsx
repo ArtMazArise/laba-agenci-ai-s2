@@ -6,6 +6,7 @@ import { isAdmin, logEvent } from "@/lib/security";
 import DeleteDocument from "./delete-document";
 import UploadForm from "./upload-form";
 
+export const metadata = { title: "Baza wiedzy" };
 export const dynamic = "force-dynamic";
 const date = new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", dateStyle: "medium", timeStyle: "short" });
 

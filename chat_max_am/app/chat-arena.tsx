@@ -11,6 +11,7 @@ import { keepsSelection, parseSavedView, savedViewKey, type SavedView, type View
 import type { Fragment } from "@/lib/knowledge-text";
 import type { ChatRequestMode } from "@/lib/chat-result";
 import ImageAttachments, { useImageAttachments, prepareImagePart } from "./image-attachments";
+import { product } from "@/lib/product";
 import AccountBar from "./account-bar";
 import type { Account } from "@/lib/auth";
 import ResponseCard from "./response-card";
@@ -954,7 +955,7 @@ function ChatArenaContent({ admin = false, account, memory, enabled, configured,
       <header>
         <div className="arena-header-row">
           <p className="eyebrow"><span /> PO DRUGIEJ STRONIE EKRANU</p>
-          {memory && <nav className="memory-links" aria-label="Pamięć"><a href="/history">Historia</a><a href="/profile">Profil</a>{admin && <a href="/upload">Baza wiedzy</a>}<a href="/email-triage">Triage</a><a href="/misje">Misje</a><a href="/briefings">Briefingi</a>{admin && <a href="/admin/security">Bezpieczeństwo</a>}</nav>}
+          {memory && <nav className="memory-links" aria-label="Pamięć"><a href="/history">Historia</a><a href="/profile">Profil</a>{admin && <a href="/upload">Baza wiedzy</a>}<a href="/email-triage">Triage</a><a href="/misje">Misje</a><a href="/briefings">Briefingi</a>{admin && <a href="/admin/dashboard">Panel</a>}</nav>}
         </div>
         <h1><a className="home-link" href="/" title="Strona główna: czat">Jestem <span>MAX</span>, od AM</a></h1>
         <p className="subtitle"><span className="theme-intro theme-intro-skeleton">Twoja krypta.</span><span className="theme-intro theme-intro-halloween">Dyniowy zakątek.</span><span className="theme-intro theme-intro-gothic">Gotycki salon.</span><span className="theme-intro theme-intro-christmas">Zaśnieżona krypta.</span><span className="theme-intro theme-intro-newyear">Krypta o północy.</span>{" "}Rozmawiaj z wybranymi MAX-ami albo wystaw dwóch do pojedynku.</p>
@@ -1066,6 +1067,7 @@ function ChatArenaContent({ admin = false, account, memory, enabled, configured,
           <CopyAll chats={chats} />
           <button type="button" className="copy-button clear-chat-button" disabled={busy || dueling || sendingShared || (!anyChat(chats, hasContent) && !turns && !duelError)} onClick={clearAllConversations} title={memory ? "Poprzednia rozmowa zostaje w Historii" : undefined}>{memory ? "Nowa rozmowa" : "Wyczyść całość"}</button>
         </div>
+        {!anyChat(chats, hasContent) && <button type="button" className="secondary-button chat-example" disabled={sharedDisabled || !activeCount} onClick={() => void sendSharedText(product.example)}><small>Przykład do kliknięcia</small>{product.example}</button>}
         {imageError && <p className="questions-error" role="alert">{imageError}</p>}
         {memoryProblem && <p className="questions-error" role="alert">Baza rozmów jest niedostępna. Możesz pisać, ale ta rozmowa może nie zostać zapisana.</p>}
         {testQuestions.invalid && <p className="questions-error" role="alert">Nie można odczytać listy z config/test-questions.json. Sprawdź plik i format JSON. Nadal możesz wpisać własną wiadomość.</p>}

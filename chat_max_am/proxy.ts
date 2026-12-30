@@ -1,6 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { isDatabaseConfigured, sessionClient } from "@/lib/supabase";
 
+const publicFile = /^\/(?:rolka|manifest\.webmanifest|apple-icon[\w-]*(?:\.png)?|opengraph-image[\w-]*|icon-(?:192|512)\.png)$/;
+
 /** Odświeża sesję i odsyła niezalogowanych do /login. Endpointy same sprawdzają sesję i odpowiadają 401. */
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -19,6 +21,8 @@ export async function proxy(request: NextRequest) {
   } catch { /* Bez potwierdzonej sesji nie ma dostępu. */ }
 
   const { pathname, search, searchParams } = request.nextUrl;
+  // Publiczne są tylko strona powitalna, rolka i pliki opisujące aplikację. Link do rozmowy nadal wymaga logowania.
+  if (publicFile.test(pathname) || pathname === "/" && !searchParams.has("error_code") && !searchParams.has("rozmowa")) return response;
   if (signedIn || /^\/(?:login|auth|api)(?:\/|$)/.test(pathname)) return response;
   const target = new URL("/login", request.url);
   // Gdy adres powrotu nie jest na liście w Supabase, błąd Google wraca na stronę główną.

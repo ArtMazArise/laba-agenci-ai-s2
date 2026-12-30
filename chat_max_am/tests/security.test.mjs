@@ -32,7 +32,8 @@ function fakeDatabase(clock) {
     };
     return query;
   };
-  return { from, tables, state };
+  const banned = new Set();
+  return { from, tables, state, banned, auth: { admin: { async getUserById(id) { return state.broken ? { data: { user: null }, error: { code: 'x' } } : { data: { user: { id, banned_until: banned.has(id) ? '2100-01-01T00:00:00Z' : undefined } }, error: null }; } } } };
 }
 async function setup(env = {}, at = '2026-12-31T11:00:00Z') {
   const clock = { now: Date.parse(at) };
@@ -172,4 +173,16 @@ test('endpoint: logowanie, potem limit, walidacja i dopiero praca; odrzucone wej
 });
 test('każdy endpoint z modelem przechodzi przez wspólny limit', async () => {
   for (const name of ['agent', 'image', 'missions', 'triage', 'history', 'knowledge', 'dashboard']) assert.match(await readFile(new URL(`../app/api/${name}/route.ts`, import.meta.url), 'utf8'), /guarded|reserveCall/, name);
+});
+
+test('zablokowane konto dostaje 403 od następnego pytania, a zużycie nie rośnie', async () => {
+  const { security, db } = await setup();
+  assert.ok((await security.reserveCall(jan, 'rozmowa')).id);
+  db.banned.add(jan.id);
+  const refusal = await security.reserveCall(jan, 'rozmowa');
+  assert.equal(refusal.status, 403);
+  assert.match(refusal.message, /zablokowane/);
+  assert.equal(db.tables.api_usage.length, 1);
+  assert.equal(db.tables.security_events[0].kind, 'konto zablokowane');
+  assert.ok((await security.reserveCall(ada, 'rozmowa')).id);
 });

@@ -7,7 +7,7 @@ import type { Meter } from "./usage-meter";
 // Tabele api_usage i security_events nie mają polityk RLS, więc nikt nie skasuje własnego licznika ani śladu po próbie.
 // Czyta je i zapisuje tylko ten plik, kluczem secret, po sprawdzeniu logowania.
 type Person = Pick<User, "id" | "email">;
-export type EventKind = "odrzucone wejście" | "odrzucony dokument" | "zatrzymana odpowiedź" | "limit godzinowy" | "limit dzienny" | "brak dostępu";
+export type EventKind = "odrzucone wejście" | "odrzucony dokument" | "zatrzymana odpowiedź" | "limit godzinowy" | "limit dzienny" | "brak dostępu" | "konto zablokowane" | "blokada konta" | "odblokowanie konta";
 /** Rezerwacja na czas pracy modelu: równoczesne pytania widzą się nawzajem, a po zakończeniu wchodzi dokładna liczba. */
 const ESTIMATE = 5_000;
 const HOUR = 3_600_000, WARNING = 0.8;
@@ -17,12 +17,13 @@ export const hourlyLimit = () => positive("RATE_LIMIT_PER_HOUR", 50);
 export const dailyLimit = () => positive("DAILY_TOKEN_LIMIT", 10_000);
 export const isAdmin = ({ email }: Pick<User, "email">) => !!email && (process.env["ADMIN_EMAILS"] ?? "").replace(/["']/g, "").split(",").map((item) => item.trim().toLowerCase()).includes(email.trim().toLowerCase());
 
-function database() {
+/** Połączenie z kluczem secret. Poza tym plikiem używa go tylko lib/admin-panel.ts, po sprawdzeniu isAdmin. */
+export function serviceTables() {
   const db = serviceDatabase();
   if (typeof db === "string") throw new Error(`Brak zmiennej ${db} na serwerze.`);
   return db;
 }
-function check(error: { code?: string } | null, action: string) {
+export function check(error: { code?: string } | null, action: string) {
   if (!error) return;
   console.error(`Supabase: ${action}, kod ${error.code || "brak połączenia"}. Sprawdź skrypt baza-bezpieczenstwo.sql.`);
   throw new Error(`Baza: ${action} nie powiodło się.`);
@@ -40,7 +41,7 @@ type UsageRow = { user_id: string; user_email: string | null; input_tokens: numb
 async function usageSince(from: Date, userId?: string, beforeId?: number): Promise<UsageRow[]> {
   const rows: UsageRow[] = [], page = 1000;
   for (;;) {
-    let query = database().from("api_usage").select("user_id, user_email, input_tokens, output_tokens").gte("created_at", from.toISOString());
+    let query = serviceTables().from("api_usage").select("user_id, user_email, input_tokens, output_tokens").gte("created_at", from.toISOString());
     if (userId) query = query.eq("user_id", userId);
     if (beforeId) query = query.lt("id", beforeId);
     const { data, error } = await query.order("id").range(rows.length, rows.length + page - 1);
@@ -55,15 +56,15 @@ const tokens = (rows: UsageRow[]) => rows.reduce((sum, row) => sum + row.input_t
 export async function logEvent(user: Person, kind: EventKind, reason: string, onceMinutes = 0): Promise<void> {
   try {
     if (onceMinutes) {
-      const { data, error } = await database().from("security_events").select("id").eq("user_id", user.id).eq("kind", kind).gte("created_at", new Date(Date.now() - onceMinutes * 60_000).toISOString()).limit(1);
+      const { data, error } = await serviceTables().from("security_events").select("id").eq("user_id", user.id).eq("kind", kind).gte("created_at", new Date(Date.now() - onceMinutes * 60_000).toISOString()).limit(1);
       check(error, "odczyt zdarzeń");
       if (data?.length) return;
     }
-    check((await database().from("security_events").insert({ user_id: user.id, user_email: user.email, kind, reason })).error, "zapis zdarzenia");
+    check((await serviceTables().from("security_events").insert({ user_id: user.id, user_email: user.email, kind, reason })).error, "zapis zdarzenia");
   } catch { console.error("Bezpieczeństwo: nie zapisano zdarzenia."); }
 }
 
-export type Reservation = { id: number } | { status: 429 | 503; message: string };
+export type Reservation = { id: number } | { status: 403 | 429 | 503; message: string };
 const minutes = (count: number) => `${count} ${count === 1 ? "minutę" : count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14) ? "minuty" : "minut"}`;
 /**
  * Oba limity w jednym miejscu. Najpierw zapisuje wiersz, potem liczy wcześniejsze: dzięki temu
@@ -72,15 +73,22 @@ const minutes = (count: number) => `${count} ${count === 1 ? "minutę" : count %
 export async function reserveCall(user: Person, endpoint: string): Promise<Reservation> {
   try {
     const now = new Date(), limit = hourlyLimit();
-    const mine = await database().from("api_usage").insert({ user_id: user.id, user_email: user.email, endpoint, input_tokens: ESTIMATE }).select("id").single();
+    // Token sesji żyje jeszcze do godziny po blokadzie, dlatego stan konta sprawdzamy przy każdym wywołaniu.
+    const account = await serviceTables().auth.admin.getUserById(user.id);
+    check(account.error, "odczyt konta");
+    if (Date.parse(account.data.user?.banned_until ?? "") > now.getTime()) {
+      await logEvent(user, "konto zablokowane", "Próba użycia zablokowanego konta", 10);
+      return { status: 403, message: "To konto jest zablokowane. Skontaktuj się z właścicielem aplikacji." };
+    }
+    const mine = await serviceTables().from("api_usage").insert({ user_id: user.id, user_email: user.email, endpoint, input_tokens: ESTIMATE }).select("id").single();
     check(mine.error, "zapis zużycia");
     const id = Number(mine.data!.id);
     const refuse = async (kind: EventKind, reason: string, message: string): Promise<Reservation> => {
-      check((await database().from("api_usage").delete().eq("id", id)).error, "cofnięcie zużycia");
+      check((await serviceTables().from("api_usage").delete().eq("id", id)).error, "cofnięcie zużycia");
       await logEvent(user, kind, reason, 10);
       return { status: 429, message };
     };
-    const { data, error } = await database().from("api_usage").select("created_at").eq("user_id", user.id).lt("id", id).gte("created_at", new Date(now.getTime() - HOUR).toISOString()).order("id", { ascending: false }).limit(limit);
+    const { data, error } = await serviceTables().from("api_usage").select("created_at").eq("user_id", user.id).lt("id", id).gte("created_at", new Date(now.getTime() - HOUR).toISOString()).order("id", { ascending: false }).limit(limit);
     check(error, "odczyt zużycia");
     if ((data?.length ?? 0) >= limit) {
       const wait = Math.max(1, Math.ceil((Date.parse(data!.at(-1)!.created_at) + HOUR - now.getTime()) / 60_000));
@@ -92,7 +100,7 @@ export async function reserveCall(user: Person, endpoint: string): Promise<Reser
   } catch { return { status: 503, message: "Licznik użycia jest niedostępny, więc nie mogę teraz wywołać modelu. Spróbuj ponownie za chwilę." }; }
 }
 export async function saveUsage(id: number, meter: Meter): Promise<void> {
-  try { check((await database().from("api_usage").update({ model: [...meter.models].join(", ").slice(0, 300) || null, input_tokens: Math.round(meter.input), output_tokens: Math.round(meter.output) }).eq("id", id)).error, "zapis tokenów"); }
+  try { check((await serviceTables().from("api_usage").update({ model: [...meter.models].join(", ").slice(0, 300) || null, input_tokens: Math.round(meter.input), output_tokens: Math.round(meter.output) }).eq("id", id)).error, "zapis tokenów"); }
   catch { console.error("Bezpieczeństwo: nie zapisano zużycia tokenów."); }
 }
 
@@ -106,8 +114,8 @@ export async function securityReport(now = new Date()): Promise<SecurityReport> 
   const start = dayStart(now), limit = dailyLimit();
   const [rows, events, limits] = await Promise.all([
     usageSince(start),
-    database().from("security_events").select("id, created_at, user_email, kind, reason").order("id", { ascending: false }).limit(50),
-    database().from("security_events").select("user_email, kind").in("kind", ["limit godzinowy", "limit dzienny"]).gte("created_at", start.toISOString()).order("id", { ascending: false }).limit(200),
+    serviceTables().from("security_events").select("id, created_at, user_email, kind, reason").order("id", { ascending: false }).limit(50),
+    serviceTables().from("security_events").select("user_email, kind").in("kind", ["limit godzinowy", "limit dzienny"]).gte("created_at", start.toISOString()).order("id", { ascending: false }).limit(200),
   ]);
   check(events.error, "odczyt zdarzeń"); check(limits.error, "odczyt limitów");
   const people = new Map<string, { email: string; tokens: number; calls: number }>();

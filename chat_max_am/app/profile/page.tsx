@@ -4,6 +4,7 @@ import { emptyProfile } from "@/lib/profile";
 import { requirePageUser } from "@/lib/page-session";
 import ProfileForm from "./profile-form";
 
+export const metadata = { title: "Profil" };
 export const dynamic = "force-dynamic";
 
 export default async function ProfilePage() {

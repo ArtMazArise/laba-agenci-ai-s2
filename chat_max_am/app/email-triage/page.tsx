@@ -3,6 +3,7 @@ import { missionModels } from "@/lib/mission-model";
 import { requirePageUser } from "@/lib/page-session";
 import TriageForm from "./triage-form";
 
+export const metadata = { title: "Triage" };
 export const dynamic = "force-dynamic";
 
 export default async function TriagePage() {

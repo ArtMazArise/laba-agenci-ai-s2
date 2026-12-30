@@ -6,8 +6,8 @@ import BuildInfo, { type AppInfo } from "../build-info";
 
 const tabs = [["login", "Zaloguj się"], ["signup", "Załóż konto"]] as const;
 
-export default function LoginScreen({ unavailable, notice, next, appInfo }: { unavailable: string; notice: string; next: string; appInfo: AppInfo }) {
-  const [action, setAction] = useState<typeof tabs[number][0]>("login");
+export default function LoginScreen({ signupFirst = false, unavailable, notice, next, appInfo }: { signupFirst?: boolean; unavailable: string; notice: string; next: string; appInfo: AppInfo }) {
+  const [action, setAction] = useState<typeof tabs[number][0]>(signupFirst ? "signup" : "login");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState(notice);
   const signup = action === "signup", blocked = pending || !!unavailable;
@@ -27,7 +27,7 @@ export default function LoginScreen({ unavailable, notice, next, appInfo }: { un
     try {
       const response = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action, email: data.get("email"), password: data.get("password") }) });
       if (response.ok) { window.location.replace(next); return; }
-      setError((await response.json()).error || "Nie udało się wejść do krypty.");
+      setError((await response.json()).error || "Nie udało się zalogować. Spróbuj ponownie.");
     } catch { setError("Nie udało się połączyć. Spróbuj ponownie."); }
     setPending(false);
   }

@@ -21,6 +21,7 @@ export function publicOrigin(request: Request) {
 
 const messages: Record<string, string> = {
   invalid_credentials: "Nieprawidłowy e-mail lub hasło.",
+  user_banned: "To konto jest zablokowane. Skontaktuj się z właścicielem aplikacji.",
   user_already_exists: "Konto z tym adresem już istnieje. Zaloguj się.",
   email_exists: "Konto z tym adresem już istnieje. Zaloguj się.",
   weak_password: `Hasło jest za słabe. Użyj co najmniej ${MIN_PASSWORD} znaków.`,

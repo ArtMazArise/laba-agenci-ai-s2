@@ -6,6 +6,7 @@ import { missionList } from "@/lib/missions";
 import { requirePageUser } from "@/lib/page-session";
 import MissionPanel from "./mission-panel";
 
+export const metadata = { title: "Misje" };
 export const dynamic = "force-dynamic";
 
 export default async function MissionsPage() {
