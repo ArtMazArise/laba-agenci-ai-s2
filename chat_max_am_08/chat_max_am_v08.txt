@@ -1,0 +1,17 @@
+v08.01
+- Triage poczty (/email-triage): do 10 maili, każdy w osobnym wywołaniu modelu. Karty z kategorią, priorytetem, uzasadnieniem i szkicem do skopiowania, od najpilniejszych. Ceny i zasady z bazy wiedzy z nazwą dokumentu, braki jako [DO UZUPEŁNIENIA: …]. Dwa zestawy kategorii: ogólny i Studio NovaMAX.
+- Misje (/misje): Raport ze źródłami, Porównanie trzech firm z tabelą i rekomendacją oraz Notatka ze spotkania. Każda misja ma rozwijany kontrakt. Numery źródeł nadaje serwer.
+- Pięć ostatnich wyników notatki zapisanych na koncie. Wymaga skryptu baza-misje.sql.
+- Aplikacja niczego nie wysyła: wynik czyta i zatwierdza człowiek.
+
+v08.02
+- Podpis „Zespół obsługi” w szkicu zawsze w osobnej linii.
+- Limit długości odpowiedzi w triage i misjach, żeby OpenRouter rezerwował mniej środków na jedno wywołanie.
+
+v08.03
+- W config.json włączony tylko Gemini, łączony wprost z Google (klucz GOOGLE_GENERATIVE_AI_API_KEY). GLM, GPT i Claude wyłączone.
+- Wyszukiwanie w bazie wiedzy i generowanie obrazów nadal korzystają z OpenRouter.
+
+v08.04
+- Znów widoczne cztery czaty: GLM, Gemini, GPT i Claude. Po wejściu zaznaczony jest sam Gemini.
+- Wcześniejszy wybór czatów zapamiętany w przeglądarce jest jednorazowo pomijany.
