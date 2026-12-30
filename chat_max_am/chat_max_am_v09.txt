@@ -3,3 +3,7 @@ v09.01
 - Harmonogram Vercel Cron w dni robocze o 5:00 UTC, jeden briefing z harmonogramu na dzień.
 - Webhook (/api/webhook) z sekretem, sprawdzaniem danych, dwoma typami zdarzeń i ochroną przed powtórką.
 - Strona /briefings z 20 ostatnimi wpisami. Wymaga skryptu baza-briefingi.sql oraz zmiennych SUPABASE_SECRET_KEY, CRON_SECRET i WEBHOOK_SECRET.
+
+v09.02
+- Briefing i webhook korzystają z Gemini przez OpenRouter, a gdy zawiedzie, z Gemini z czatu. Model automatów jest w config.json.
+- Skrypty testowe piszą, że czekają na odpowiedź.

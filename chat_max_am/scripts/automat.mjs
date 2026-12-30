@@ -24,6 +24,7 @@ if (task.production) {
 }
 
 let response;
+console.log("Wysyłam i czekam na odpowiedź. Z modelem trwa to zwykle kilka sekund, najwyżej 2 minuty.");
 try {
   response = await fetch(address + task.path, {
     method: task.body ? "POST" : "GET", redirect: "manual", signal: AbortSignal.timeout(130_000),
