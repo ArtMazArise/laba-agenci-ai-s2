@@ -1,0 +1,17 @@
+Historia zmian v02
+Odtworzono z rozmowy i punktów zapisanych w Git. Brak osobnych zapisów części wersji pośrednich; zakresy opisują zmiany łącznie, bez przypisywania im niepotwierdzonych numerów.
+
+v02.00–v02.05
+Numer wersji, data zmiany i oznaczenie środowiska. Wspólne pytania testowe, edytowalne pole z listą, kopiowanie wiadomości oraz całych rozmów, separator wiadomości i czyszczenie.
+
+v02.06–v02.11
+Lista pytań przeniesiona z JSON w env do osobnego pliku JSON, env steruje jej włączeniem. Rozbudowa pytań, uporządkowanie nagłówka i przycisku wyjścia.
+
+v02.12–v02.15
+Serwerowa instrukcja Studio NovaMAX: fakty firmy, granice działania, polski język, szkice odpowiedzi i dwa przykłady klasyfikacji. Dopracowanie prezentacji kategorii i potrzeby sprawdzenia.
+
+v02.16–v02.17
+Wynik strukturalny category, priority, draft, needs_review dla obu dostawców. Walidacja schematu, obsługa błędów i kopiowanie JSON.
+
+v02.18–v02.30
+Osobny tryb analizy wiadomości z dwoma wynikami. Czytelny szkic zamiast surowego JSON w analizie, metadane w kopii, przyciski trybów i regulacja wysokości. Ponowienie ostatniego żądania jednego czatu, usuwanie prefiksu Ty: przy wklejaniu i poprawki układu.

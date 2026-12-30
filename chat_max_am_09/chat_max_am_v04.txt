@@ -1,0 +1,116 @@
+Historia zmian v04
+Starsze wpisy odtworzono z rozmowy, dokumentacji i historii Git. Tam, gdzie brak osobnego zapisu wersji, użyto zakresu.
+
+v04.00
+Migracja do AI SDK 7, aktualizacja zależności i dopasowanie API z zachowaniem narzędzi, sesji i streamingu. Jawne oznaczenia użycia internetu i zewnętrznych API.
+
+v04.01–v04.03
+Odświeżenie wyglądu, motywy Szkielet/Halloween/Gotyk, animacje i zapamiętywanie wyboru. Układ telefonu i komputera oraz tryb auto według ustawień przeglądarki; auto motywu: jasny Gotyk, ciemny Szkielet.
+
+v04.04
+Zestaw ośmiu funkcji: pogoda, waluty i przeliczenia, święta krajów, Wikipedia, kalkulator, czas w strefie, notatki w pamięci serwera i diagnostyka konfiguracji bez wartości sekretów.
+
+v04.05
+Rozbudowa listy pytań do testowania narzędzi i poprawki układu telefonu oraz zachowania rozmowy podczas zmiany układu.
+
+v04.06–v04.08
+Czas zapisu notatek; szybka obsługa prostych poleceń bez modelu, wspólna wysyłka bez podwójnego zapisu, dozwolone powtórzenia przy nowej wysyłce. Usuwanie wskazanych notatek lub wszystkich, stabilne numery i obsługa separatorów. Kompaktowe metadane i JSON, poprawki spinboxa, nagłówków, przycisków i dekoracji telefonu.
+
+v04.09
+Trzy dodatkowe narzędzia bez klucza: firmaNIP_MF, swiatloSunriseSunset i powietrzeOpenMeteo; walidacja, źródła, etykiety, błędy i pytania testowe.
+
+v04.10
+Pętla ReAct z limitem 6 kroków modelu na zadanie, także przy wyszukiwaniu pomocniczym i fallbacku. Numerowana lista narzędzi nad odpowiedzią i w kopii; po limicie komunikat i potwierdzone częściowe ustalenia. Build i 280 testów bez wywołań modeli.
+
+v04.11
+Cztery propozycje: kurs EUR i przeliczenie 1500 zł, prośba o limit 2 kroków, porównanie pogody czterech miast i przywrócenie limitu. Dodano wyłącznie teksty do listy; limit serwera pozostał 6. Build poprawny.
+
+Dokumentacja po v04.11 — bez zmiany działania i numeru aplikacji
+Dodano pliki historii v01–v04 i zasadę dopisywania każdej kolejnej ukończonej zmiany do pliku właściwej serii.
+
+v04.12
+Limit kroków agenta w config.json: CHAT_MAX_STEPS, domyślnie 6; obsługa wartości 2 do testu. Wspólny budżet, instrukcja, diagnostyka i komunikat zatrzymania korzystają z ustawienia. Lista kroków obsługuje też wyższe limity. Testy lokalne obu dostawców, bez wywołań modeli.
+
+v04.13
+Licznik użytych kroków modelu i limitu nad odpowiedzią oraz w kopii tekstowej. Uwzględnia końcową odpowiedź bez narzędzia, wyszukiwanie pomocnicze i fallback. Lokalne notatki pokazują 0 kroków; starsze odpowiedzi bez licznika nie otrzymują zgadywanych wartości.
+
+v04.14
+Wszystkie kroki modelu, także przygotowanie końcowej odpowiedzi, w zwijanej liście obok diagnostyki JSON. Jawne rozróżnienie decyzji modelu od wykonania narzędzi przez aplikację. Na stałe tylko licznik obok użytych narzędzi; pełna lista również w kopii tekstowej.
+
+v04.15
+Opis pod nagłówkiem dopasowany do motywu: Komnata kości, Dyniowy zakątek lub Gotycki salon. Zmienia się razem z kolorystyką także w trybie Auto, bez przeładowania i resetu rozmów.
+
+v04.16
+Ikony przy nazwach AI zależne od motywu: czaszka dla Szkieletu, dynia dla Halloween, księżyc dla Gotyku. Ten sam mechanizm działa w Auto i wspólnych nagłówkach czatu oraz analizy.
+
+v04.17
+Polecenia zmiany lub przywrócenia limitu kroków obsługiwane lokalnie po sprawdzeniu sesji. Czat podaje rzeczywisty limit i instrukcję edycji CHAT_MAX_STEPS, bez zmiany konfiguracji, wywołań modelu i przypadkowej pętli narzędzi. Licznik 0 i oznaczenie lokalnego wykonania również w kopii.
+
+v04.18
+Lokalny limit kroków w interfejsie, wspólny dla obu AI i trybów korzystających z agenta. Zakres 1–CHAT_MAX_STEPS; przywracanie maksimum bez restartu. Serwer waliduje maxSteps i odrzuca próbę przekroczenia konfiguracji przed wywołaniem modelu. Wybrany limit trafia również do ponowienia i pojedynku; konfiguracja plikowa pozostaje bez zmian.
+
+v04.19
+Wspólny pasek nad czatami: edycja wysokości po lewej, uchwyt przeciągania pośrodku i lokalny limit kroków po prawej. Zachowano krok wysokości 200 px, klawiaturę i przeciąganie; kompaktowy układ telefonu.
+
+v04.20
+Lokalne narzędzia ustawLimitKrokow i ustawWysokoscCzatu: polecenia w czacie faktycznie aktualizują wspólne ustawienia interfejsu obu AI, bez modelu i edycji plików. Serwer oraz klient sprawdzają zakresy; błędna wartość nie zmienia ustawień. Dodano propozycje poleceń. Pasek: uchwyt po lewej, kroki i wysokość po prawej.
+
+v04.21
+Jedno polecenie może zmienić limit kroków i wysokość czatów; dodano propozycję. Oba parametry sprawdzane przed zmianą, bez częściowego zastosowania błędnej pary. Uchwyt wycentrowany względem całego paska; ustawienia razem po prawej, na wąskim ekranie w osobnym rzędzie.
+
+v04.22
+Osobny budżet 16 wykonań narzędzi, deadline zadania 60 s i maksymalnie 10 s na narzędzie. Błąd kończy zadanie wynikiem częściowym bez automatycznej pętli; pod odpowiedzią kroki, narzędzia i czas. Nowy Dashboard: pięć niezależnych kart, stany ładowania/OK/braku danych, jawne źródła oraz podsumowanie modelu. Tryb Porównaj zestawia dwa miasta dla tej samej daty. Dodano propozycje testów; walidacja, limity i sesja sprawdzane bez wywołań prawdziwych modeli.
+
+v04.23
+Przycisk Dodaj zdjęcie pod wspólnym Wyślij oraz pod parą Ślij/Pojedynek w każdym czacie. Wyraźniejsze tło zgodne z motywem; miniatury i komunikaty w osobnym rzędzie, kompaktowy układ na telefonie.
+
+v04.24
+Przełącznik Zwykły czat / Analiza wiadomości / Generator / Dashboard przeniesiony na wspólny górny pasek zmiany wysokości. Usunięto powtórzenia z dolnych pasków; uchwyt pozostaje na środku całego paska, a Pauza/Stop są wyśrodkowane osobno. Responsywny układ bez nakładania przycisków.
+
+v04.25
+Panel miast: wyszukiwalna lista głównych miast Polski i stolic wg GeoNames, polskie etykiety oraz kopiowanie kart, miasta, podsumowania i całości ze źródłami oraz statystykami. Pasek trybów, kroków i wysokości układa się w osobnych rzędach na wąskim ekranie; uchwyt pozostaje pośrodku.
+
+v04.26
+Panel miast: Kopiuj całość z JSON obok zwykłej kopii, z kartami, źródłami, statystykami i błędami. Opis wspólnej daty tylko w Porównaj. Atrybucja listy stolic przeniesiona z paska do zwijanych Źródeł danych.
+
+v04.27
+Nazwę Panel miast zmieniono na Asystent podróży w przełączniku trybów, nagłówku i kopiowanym tekście.
+
+v04.28
+Asystent podróży: kopie grupują dane pod jedną nazwą miasta, w zwartych punktach bez pustych linii między kartami. Linki usunięto z tekstu i eksportu JSON; źródła w aplikacji pozostają dostępne. Czas pobrania scalony dla miasta.
+
+v04.29
+Asystent podróży: geokodowanie przeniesione do wspólnego modułu niezależnego od definicji narzędzi AI; błędy kart nie ujawniają kodu bundlera. Odśwież dane przy nagłówku i błędnej karcie ponawia ostatnio wysłane miasta oraz termin. Krótsze podsumowanie bez automatycznej rekomendacji dla jednego miasta i dublowania komunikatów o brakach; w podsumowaniu oraz kopiach miasta/całości kroki, narzędzia i czas.
+
+v04.30
+Asystent podróży: wybór OpenRouter/Gemini checkboxami, niezależne podsumowania obok siebie na tych samych kartach pobranych jeden raz. Kopie obejmują oba wyniki i ich statystyki. Usunięto dodatkowe Odśwież dane; Ponów na błędnej karcie pobiera tylko tę kartę bez modelu. Po uzupełnieniu karty wcześniejsze podsumowania są jawnie oznaczone jako nieaktualne.
+
+v04.31
+Asystent podróży: Ponów przy błędzie podsumowania uruchamia wyłącznie wskazane AI na istniejących kartach, bez ponownego pobierania danych i resetowania drugiego wyniku. Serwer sprawdza sesję, dostawcę i komplet kart; licznik narzędzi ponowienia wynosi zero.
+
+v04.32
+Asystent podróży: podsumowania AI nad kartami. Porównaj zachowuje jedno wspólne podsumowanie na AI; instrukcja wymaga nazw i konkretnych danych obu miast oraz uzasadnienia różnicy. Przy podsumowaniu widać parę porównywanych miast. Bez zwiększania liczby wywołań.
+
+v04.33
+Kopiuj całość w Asystencie podróży: najpierw podsumowania obu AI, następnie karty miast, zgodnie z układem strony. Podsumowania i miasta w kopiach oddzielone liniami jak w czacie; zachowano zwarte punkty i eksport JSON.
+
+v04.34
+Usunięto puste linie wokół separatorów z kresek w kopiach Asystenta podróży.
+
+v04.35
+Zwykły czat: zwarte separatory w tekście i kopii HTML, bez marginesów przy kreskach. Asystent podróży: identyczne miasta automatycznie przełączają formularz na jeden wynik; przycisk Sprawdź/Porównaj. Kopiuj z JSON dla każdej karty i podsumowania. Wspólny komponent ResponseCard dla wiadomości czatu oraz kart i odpowiedzi Asystenta. Niższy nagłówek, Wyjdź przeniesione za Układ na pasek ustawień z zachowaniem zatrzymania pojedynku i usunięcia sesji.
+
+v04.36
+Katalog miast rozszerzony o stolice regionów ADM1 według GeoNames (3476 rekordów, w tym wszystkie 50 stolic stanów USA), duże miasta USA i jawny wybór znanych mniejszych miejsc. Scalono duplikaty z dotychczasową listą, dodano regiony, polskie aliasy i wyszukiwanie po kilku słowach. Długa lista renderowana fragmentami z obsługą klawiatury. Geokodowanie rozdziela region i kod kraju, aby odróżniać miasta o identycznych nazwach. Dodano skrypty pobierania i importu publicznych danych.
+
+v04.37
+Dodano do propozycji poleceń scenariusz budżetu podróży: pobranie kursu EUR z NBP, osobne przeliczenie kalkulatorem i zapis wyniku w notatce, kolejno po wynikach poprzednich narzędzi. Bez wykonywania prawdziwego wywołania modelu.
+
+v04.38
+Scenariusz budżetu podróży wymusza osobne wykonania kursWalutyNBP, kalkulatora i notatek w tej kolejności; brak narzędzia, błąd lub limit nie zatwierdza całego zadania. Asystent podróży: checkboxy pięciu źródeł, pobieranie i porównanie wyłącznie zaznaczonych kart, walidacja zestawu także przy ponowieniu. Identyczne miasta czyszczą drugie pole bez zmiany trybu Porównaj. JSON podsumowań zawiera rzeczywisty zestaw danych żądania, bez kluczy, nagłówków i instrukcji serwerowych. Przyciski Sprawdź/Porównaj. Przywrócono Twoja krypta. dla szkieletów; stopki Halloween i Gotyku dopasowane do motywu, stopka szkieletów bez zmian.
+
+v04.39
+Dodano request sześciokrokowego planu podróży: Wikipedia, kurs EUR NBP, kalkulator, zapis notatki, odczyt notatek i odpowiedź końcowa. Serwer pilnuje pięciu kolejnych wywołań, także osobno zapisu i odczytu; respektuje niższy limit oraz błędy bez pozornego ukończenia.
+
+v04.39 — dokumentacja
+Przywrócono README.md z commitu 797d952; od 65b208b plik zawierał omyłkowo CSS. Zachowano dopisany wtedy akapit o widoku analizy. Treść README opisuje stan v02; bieżąca dokumentacja techniczna jest w config/README.md.

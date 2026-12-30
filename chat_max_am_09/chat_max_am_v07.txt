@@ -1,0 +1,11 @@
+v07.01
+Konta użytkowników przez Supabase zamiast wspólnego hasła: e-mail i hasło albo Google, z imieniem i avatarem w górnym pasku. Każda osoba widzi tylko swoje rozmowy, profil i dokumenty; pilnuje tego RLS w bazie, bo aplikacja łączy się z nią w imieniu zalogowanej osoby, a nie kluczem secret. Cudza rozmowa daje „Nie znaleziono”. Nowa osoba dostaje na powitanie dwa pytania. Usunięte: hasło warsztatowe, żarty po błędnym haśle i magazyn Blob. Wymaga skryptu baza-konta.sql i dwóch zmiennych Supabase.
+
+v07.02
+Osobne przyciski logowania przez Google: prywatne i służbowe. Google za każdym razem pyta o konto, a przy służbowym podpowiada konta firmowe. Każde konto Google to osobna osoba z własnymi rozmowami.
+
+v07.03
+Jeden przycisk „Zaloguj przez Google” zamiast dwóch. Google za każdym razem pyta, którym kontem się zalogować.
+
+v07.04
+Powitanie MAX-a z pytaniami na start zostaje na ekranie po odpowiedzi i zapisuje się w historii rozmowy. Lista propozycji pytań włącza się w config.json, więc działa też na Vercel bez dodatkowej zmiennej. Po udanym zapisie profilu MAX od razu odpowiada, zamiast zapisywać to samo do limitu kroków.

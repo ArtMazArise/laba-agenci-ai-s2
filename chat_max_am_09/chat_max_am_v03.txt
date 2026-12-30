@@ -1,0 +1,32 @@
+Historia zmian v03
+Odtworzono z rozmowy, dokumentacji i punktów Git. Wersje pośrednie bez osobnego zapisu opisano wspólnymi zakresami.
+
+v03.00–v03.05
+Nazwa modelu w nagłówku, model pod nazwą AI, status KRYPTA i mniejszy nagłówek. Konfiguracja niesekretnych parametrów w config.json z powrotem do env dla brakujących pól.
+
+v03.06
+Pomiar i prezentacja czasu odpowiedzi modelu.
+
+v03.07–v03.10
+Wyszukiwanie w internecie, źródła z linkami i czasem pobrania, kilka kroków modelu. Czytelne błędy dostawców i odpowiedź Gemini bez wyszukiwania po limicie wyszukiwarki.
+
+v03.11–v03.12
+Lista faktycznie użytych narzędzi w odpowiedzi i kopii; zwykły czas nadal przekazywany w kontekście żądania.
+
+v03.13–v03.20
+Narzędzia aktualnyCzas, kursWalutyNBP i pogodaOpenMeteo. Porównania kursów i wcześniejsza publikacja przy braku tabeli; pytania pogodowe i obsługa lokalizacji.
+
+v03.21–v03.27
+Dokładniejsze porównania kursów, daty i zmiana w zł/gr/procentach. Wybór miasta przed pytaniem pogodowym, poprawki lokalizacji oraz diagnostyka czasu modelu i narzędzi.
+
+v03.28–v03.43
+Zdjęcia z dysku i schowka, miniatury, Vision i rzeczywista nazwa modelu. Generowanie obrazów, osobny Generator, kopiowanie i pobieranie grafiki. Styl marki MAX, propozycje opisów, walidacja plików, dopracowanie analizy obrazów oraz układu i kopii.
+
+v03.44
+Wspólny endpoint /api/agent: streaming i narzędzia w czacie oraz walidowany wynik analizy. Obraz z narzędzia widoczny w rozmowie i Generatorze, krótki wynik dla modelu.
+
+v03.45–v03.46
+Poprawki generowania z agenta, sprawdzania pochodzenia żądania, współpracy narzędzi oraz prezentacji wyników.
+
+v03.47–v03.63
+Wybór AI w Generatorze; rozdzielenie tekstu użytkownika i opisu AI, opcja identycznego polecenia i zwijanie opisów. Własne dniWolnePL i przeliczStrefyCzasowe. Kalendarz z poprawnymi datami, wydarzeniami, strefami i ilustracją, obsługa dostępności pogody oraz podgląd obrazów. Wyższe pole z listą, Enter/Shift+Enter; krótka ścieżka prostych pytań, limity oczekiwania i diagnostyka błędów Gemini.
