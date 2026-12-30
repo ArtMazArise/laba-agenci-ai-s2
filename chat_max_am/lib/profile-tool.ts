@@ -1,4 +1,5 @@
 import { jsonSchema, tool } from "ai";
+import { leaksInstructions } from "./output-filter";
 import { saveFacts, type Owner } from "./memory";
 import { factsFrom, type ProfileInput } from "./profile";
 
@@ -19,6 +20,7 @@ export const createProfileTool = (owner: Owner) => tool({
   execute: async (input) => {
     const facts = factsFrom(input);
     if (!facts.name && !Object.keys(facts.preferences).length) return { ok: false as const, recoverable: true, message: "Nie zapisano: brak faktu, który wolno zapamiętać." };
+    if (leaksInstructions(JSON.stringify(facts))) return { ok: false as const, recoverable: true, message: "Nie zapisano: tekst zawiera fragment instrukcji agenta." };
     try { return { ok: true as const, saved: facts, profile: await saveFacts(owner, facts) }; }
     catch { return { ok: false as const, recoverable: true, message: "Nie zapisano: baza jest niedostępna. Powiedz o tym użytkownikowi." }; }
   },

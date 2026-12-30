@@ -614,7 +614,7 @@ function QuestionPicker({ questions, value, onChange, disabled, inputRef, onPast
 /** Pierwsze wejście: jedno zdanie o tym, w czym pomagam, i dwa pytania, z których powstaje profil. */
 const firstVisit = "Jestem MAX. Pomagam w sprawach konsultacji Studio NovaMAX i podpowiem, do czego przyda Ci się AI. Na start dwa pytania: w jakiej branży pracujesz i jak dobrze znasz AI?";
 
-type ChatArenaProps = { account: Account; memory?: { name: string; started: boolean; conversation: SavedConversation | null; problem: boolean }; maxActive?: number; maxActivePhone?: number; enabled: ProviderFlags; configured: ProviderFlags; modelNames?: ModelNames; roundsPerBatch?: number; appInfo: AppInfo; testQuestions?: { questions: string[]; invalid: boolean } };
+type ChatArenaProps = { admin?: boolean; account: Account; memory?: { name: string; started: boolean; conversation: SavedConversation | null; problem: boolean }; maxActive?: number; maxActivePhone?: number; enabled: ProviderFlags; configured: ProviderFlags; modelNames?: ModelNames; roundsPerBatch?: number; appInfo: AppInfo; testQuestions?: { questions: string[]; invalid: boolean } };
 
 export default function ChatArena({ maxStepLimit = 6, ...props }: ChatArenaProps & { maxStepLimit?: number }) {
   const [selectedLimit, setSelectedLimit] = useState(maxStepLimit);
@@ -624,7 +624,7 @@ export default function ChatArena({ maxStepLimit = 6, ...props }: ChatArenaProps
   return <StepLimitContext.Provider value={{ limit, maximum, height, setHeight, setLimit: (value) => { if (Number.isInteger(value) && value >= 1 && value <= maximum) setSelectedLimit(value); } }}><ChatArenaContent {...props} /></StepLimitContext.Provider>;
 }
 
-function ChatArenaContent({ account, memory, enabled, configured, maxActive = providers.length, maxActivePhone = maxActive, modelNames = {}, roundsPerBatch = 5, appInfo, testQuestions = { questions: [], invalid: false } }: ChatArenaProps) {
+function ChatArenaContent({ admin = false, account, memory, enabled, configured, maxActive = providers.length, maxActivePhone = maxActive, modelNames = {}, roundsPerBatch = 5, appInfo, testQuestions = { questions: [], invalid: false } }: ChatArenaProps) {
   const stepControl = useContext(StepLimitContext);
   const [mode, setMode] = useState<ViewMode>("chat");
   const [generatingImage, setGeneratingImage] = useState(false);
@@ -954,7 +954,7 @@ function ChatArenaContent({ account, memory, enabled, configured, maxActive = pr
       <header>
         <div className="arena-header-row">
           <p className="eyebrow"><span /> PO DRUGIEJ STRONIE EKRANU</p>
-          {memory && <nav className="memory-links" aria-label="Pamięć"><a href="/history">Historia</a><a href="/profile">Profil</a><a href="/upload">Baza wiedzy</a><a href="/email-triage">Triage</a><a href="/misje">Misje</a><a href="/briefings">Briefingi</a></nav>}
+          {memory && <nav className="memory-links" aria-label="Pamięć"><a href="/history">Historia</a><a href="/profile">Profil</a>{admin && <a href="/upload">Baza wiedzy</a>}<a href="/email-triage">Triage</a><a href="/misje">Misje</a><a href="/briefings">Briefingi</a>{admin && <a href="/admin/security">Bezpieczeństwo</a>}</nav>}
         </div>
         <h1><a className="home-link" href="/" title="Strona główna: czat">Jestem <span>MAX</span>, od AM</a></h1>
         <p className="subtitle"><span className="theme-intro theme-intro-skeleton">Twoja krypta.</span><span className="theme-intro theme-intro-halloween">Dyniowy zakątek.</span><span className="theme-intro theme-intro-gothic">Gotycki salon.</span><span className="theme-intro theme-intro-christmas">Zaśnieżona krypta.</span><span className="theme-intro theme-intro-newyear">Krypta o północy.</span>{" "}Rozmawiaj z wybranymi MAX-ami albo wystaw dwóch do pojedynku.</p>

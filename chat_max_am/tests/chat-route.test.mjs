@@ -11,7 +11,7 @@ import ts from "typescript";
 import { Output, jsonSchema, createUIMessageStream, createUIMessageStreamResponse, isStepCount, ToolChoiceViolationError } from "ai";
 
 // Testy używają wyłącznie atrap SDK i własnego env. Bez sekretów i sieci.
-const source = await readFile(new URL("../app/api/chat/route.ts", import.meta.url), "utf8");
+const source = await readFile(new URL("../app/api/chat/handler.ts", import.meta.url), "utf8");
 const { outputText, diagnostics } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
   reportDiagnostics: true,

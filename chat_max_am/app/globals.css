@@ -1054,3 +1054,7 @@ html[data-layout] :is(.chat-grid, .analysis-results):is([data-arrange="column"],
 .briefing-tag[data-status="ok"] { border-color: var(--accent); }
 .briefing-content { margin: 8px 0 14px; padding: 16px; border-radius: 10px; background: var(--field); color: var(--text); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
 .briefing-content a { color: var(--accent); }
+
+.security-alerts { list-style: none; display: grid; gap: 8px; margin: 0; padding: 0; }
+.security-alerts li { padding: 10px 14px; border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 8px; background: var(--surface); color: var(--text); }
+.security-email { overflow-wrap: anywhere; }

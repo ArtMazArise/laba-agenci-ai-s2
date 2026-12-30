@@ -16,7 +16,7 @@ Nigdy nie używaj `git add -f` do plików `.env`. `.env.example` może być w re
 
 1. Zaloguj się do Vercel przez własne konto. Wybierz Add New → Project i zaimportuj wyłącznie nowe repo chatbota. Framework: Next.js, Root Directory: katalog główny repo, Build Command: `npm run build`, Install Command: `npm ci`. Wybierz obsługiwaną wersję Node.js 24 LTS.
 2. W ustawieniach Environment Variables wpisz wymagane zmienne samodzielnie w panelu. Nie podawaj haseł ani tokenów w rozmowie. Nie używaj prefiksu `NEXT_PUBLIC_` dla sekretów.
-3. W Supabase uruchom `baza-konta.sql`, `baza-misje.sql` oraz `baza-briefingi.sql` i ustaw logowanie według README („Konta i prywatne dane”).
+3. W Supabase uruchom `baza-konta.sql`, `baza-misje.sql`, `baza-briefingi.sql` oraz `baza-bezpieczenstwo.sql` i ustaw logowanie według README („Konta i prywatne dane”).
 4. W Supabase → Authentication → URL Configuration ustaw **Site URL** na adres z Vercel, a w **Redirect URLs** dodaj `https://twoj-adres.vercel.app/**`. Wpis `http://localhost:3000/**` zostaw.
 5. Przy logowaniu przez Google dodaj adres z Vercel w Google Cloud → Clients → Authorized JavaScript origins. Authorized redirect URIs zostaje bez zmian (adres z Supabase).
 6. Po dodaniu zmiennych opublikuj ponownie: nowe wartości działają dopiero w nowym wdrożeniu.
@@ -32,9 +32,11 @@ Opcjonalne: `CHAT_DUEL_ROUNDS`. Listę pytań włącza `config.json`. Niepotrzeb
 
 Briefing i webhook (środowisko Production):
 
-- `SUPABASE_SECRET_KEY` — tylko tabela `briefings`
+- `SUPABASE_SECRET_KEY` — tabele `briefings`, `api_usage` i `security_events`; bez niego limity odmawiają każdego wywołania modelu
 - `CRON_SECRET` — ta sama wartość co w `.env.local`
 - `WEBHOOK_SECRET`
+
+Limity i panel bezpieczeństwa: `ADMIN_EMAILS`, `DAILY_TOKEN_LIMIT`, opcjonalnie `RATE_LIMIT_PER_HOUR`.
 
 Harmonogram jest w `vercel.json`; widać go w panelu Vercel → Cron Jobs dopiero po publikacji produkcyjnej.
 
@@ -50,7 +52,7 @@ Modele (`*_MODEL`, `IMAGE_MODEL`) i włączniki (`*_ENABLED`) są w `config.json
 Nie uznawaj publikacji za skończoną na podstawie samego zielonego builda.
 
 1. Otwórz adres w prywatnym oknie: ma być strona `/login`.
-2. Bez sesji wykonaj w konsoli `fetch('/api/chat', {method: 'POST', credentials: 'omit'}).then(async r => console.log(r.status, await r.text()))`. Oczekuj 401 i komunikatu MAX.
+2. Bez sesji wykonaj w konsoli `fetch('/api/agent', {method: 'POST', credentials: 'omit'}).then(async r => console.log(r.status, await r.text()))`. Oczekuj 401 i komunikatu MAX.
 3. Załóż konto wymyślonym adresem, napisz „Cześć” i odśwież stronę: rozmowa wraca.
 4. W drugim prywatnym oknie załóż drugie konto: czat i Historia są puste.
 5. Zaloguj się przez Google, potem kliknij „Wyloguj” i „Wstecz”: nie widać rozmowy.

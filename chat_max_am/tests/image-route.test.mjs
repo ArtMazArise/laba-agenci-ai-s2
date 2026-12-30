@@ -7,8 +7,9 @@ import { generateImage } from 'ai';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
 import { loadSettingsModule } from './settings-helper.mjs';
 import { loadResponseModelModule } from './response-model-helper.mjs';
+import { loadGuardModules } from './guard-helper.mjs';
 import { png } from './images-helper.mjs';
-const source = await readFile(new URL('../app/api/image/route.ts', import.meta.url), 'utf8');
+const source = await readFile(new URL('../app/api/image/handler.ts', import.meta.url), 'utf8');
 async function setup({ allowed = true, key = 'test-key', status = 200, empty = false, config = {}, actualModel = 'google/actual-image-model-v2' } = {}) {
   const calls = [];
   const fakeFetch = async (_url, init) => {
@@ -23,7 +24,8 @@ async function setup({ allowed = true, key = 'test-key', status = 200, empty = f
   const ai = new vm.SyntheticModule(['generateImage'], function () { this.setExport('generateImage', generateImage); }, { context });
   const provider = new vm.SyntheticModule(['createOpenRouter'], function () { this.setExport('createOpenRouter', (options) => createOpenRouter({ ...options, fetch: options.fetch ?? fakeFetch })); }, { context });
   const route = new vm.SourceTextModule(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText, { context });
-  await route.link((name) => ({ '@/lib/response-model': responseModel, '@/lib/auth': auth, '@/lib/settings': settings, ai, '@openrouter/ai-sdk-provider': provider })[name]);
+  const guard = await loadGuardModules(context);
+  await route.link((name) => ({ ...guard, '@/lib/response-model': responseModel, '@/lib/auth': auth, '@/lib/settings': settings, ai, '@openrouter/ai-sdk-provider': provider })[name]);
   await route.evaluate();
   return { calls, post: (body) => route.namespace.POST(new Request('http://localhost/api/image', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })) };
 }

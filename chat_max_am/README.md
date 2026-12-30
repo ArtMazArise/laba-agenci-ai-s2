@@ -77,6 +77,17 @@ Kod 42703 lub 42501 w logu serwera: nie uruchomiono `baza-konta.sql`. Publikacja
 - Przygotowanie: uruchom w SQL Editor `baza-briefingi.sql`, uzupełnij zmienne z `.env.example` i zrestartuj serwer.
 - Testy na działającym serwerze: `npm run briefing:test`, `webhook:test`, `webhook:test:zapytanie`, `webhook:test:bad-secret`, `webhook:test:bad-data`, a dla Vercel `briefing:prod`. Briefing i każde nowe zdarzenie to jedno wywołanie modelu, przy błędzie do czterech.
 
+## Bezpieczeństwo
+
+- Przygotowanie: uruchom w SQL Editor `baza-bezpieczenstwo.sql`, ustaw `ADMIN_EMAILS` (adresy po przecinku), `DAILY_TOKEN_LIMIT` i opcjonalnie `RATE_LIMIT_PER_HOUR`. Limity wymagają `SUPABASE_SECRET_KEY`: bez odczytu licznika aplikacja odmawia.
+- **Wejście** (`lib/input-rules.ts`, `lib/blocked-phrases.ts`): do 4000 znaków, bez prób zmiany instrukcji i bez numerów kart. Dokument z poleceniem dla asystenta AI nie zostanie zapisany.
+- **Wyjście** (`lib/output-filter.ts`): serwer zbiera całą odpowiedź i zatrzymuje ją, gdy zawiera znacznik testowy, długi fragment instrukcji albo obietnicę rabatu spoza dokumentów. Dlatego odpowiedź pojawia się w całości, a nie słowo po słowie.
+- **Limity** (`lib/security.ts`): 50 wywołań na godzinę i dzienna liczba tokenów na osobę, liczona od północy czasu polskiego. Wspólny licznik mają czat, analiza, misje, triage, obrazy, dokumenty, tytuły rozmów i dashboard. Jeden czat to jedno wywołanie: pytanie do czterech modeli liczy się cztery razy. Harmonogram i webhook nie mają tych limitów. Na czas odpowiedzi rezerwowane jest 5000 tokenów, potem wchodzi dokładna liczba. Obrazy bez podanego zużycia liczą się tylko do limitu godzinowego.
+- **Konta administratorów** załóż, zanim wpiszesz je do `ADMIN_EMAILS`: przy wyłączonym „Confirm email” ktoś inny mógłby zarejestrować wolny adres.
+- **Panel** (`/admin/security`): alerty, zużycie i 50 ostatnich zdarzeń. Widzi go tylko administrator, tak jak bazę wiedzy.
+- **Notatki** są w tabeli `notes`, osobne dla każdego konta.
+- Lista zwrotów łapie proste próby. Niczego nie gwarantuje; wynik przeglądu jest w `AUDYT_BEZPIECZENSTWA.md`.
+
 ## Sprawdzenie bez płatnych wywołań
 
 `npm test` sprawdza konfigurację obu dostawców, historię, błędy oraz naprzemienne tury, przerwanie i zatrzymywanie po błędzie. Testy podstawiają atrapę SDK oraz własne zmienne środowiskowe: nie czytają `.env.local` i nie łączą się z modelami. Pełne sprawdzenie typów po instalacji: `npx tsc --noEmit`.

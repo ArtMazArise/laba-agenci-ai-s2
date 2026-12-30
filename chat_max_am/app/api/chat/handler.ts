@@ -1,3 +1,4 @@
+// Dawny endpoint czatu. Nie ma route.ts, więc nie ma adresu; korzystają z niego tylko testy wspólnych bibliotek.
 import { captureModelFetch } from "@/lib/response-model";
 import { validateChatImages, imageByteLength } from "@/lib/chat-images";
 import { createChatTiming, type ChatRequestDiagnostics } from "@/lib/chat-timing";
@@ -24,8 +25,6 @@ import {
   type UIMessageChunk,
 } from "ai";
 
-export const runtime = "nodejs";
-export const maxDuration = 60;
 
 function providerErrorStatus(error: unknown): number | undefined {
   const pending = [error];

@@ -1,6 +1,7 @@
 import { getSetting, getActiveChatLimit, getAgentStepLimit } from "@/lib/settings";
 import { connectionFor, connections, forProviders, providerInfo } from "@/lib/providers";
 import { isConversationId, isMemoryEnabled, latestConversationId, loadConversation, loadProfile, ownsConversation, type Owner } from "@/lib/memory";
+import { isAdmin } from "@/lib/security";
 import ChatArena from "./chat-arena";
 import { notFound } from "next/navigation";
 import { requirePageUser } from "@/lib/page-session";
@@ -30,6 +31,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
   const appInfo = await getAppInfo();
   // Nazwy modeli są publiczną konfiguracją. Klucze API pozostają na serwerze;
   // przeglądarka dostaje tylko informację, czy klucz jest ustawiony.
-  return <ChatArena account={{ email: user.email, name: user.name, avatar: user.avatar }} memory={await loadMemory(user, await searchParams)} maxActive={getActiveChatLimit()} maxActivePhone={getActiveChatLimit("CHAT_MAX_ACTIVE_PHONE")} maxStepLimit={getAgentStepLimit()} appInfo={appInfo} modelNames={forProviders((provider) => getSetting(providerInfo[provider].modelSetting)?.trim())} testQuestions={await loadTestQuestions()} roundsPerBatch={getDuelBatchSize(getSetting("CHAT_DUEL_ROUNDS"))} enabled={forProviders((provider) => getSetting(providerInfo[provider].enabledSetting)?.trim().toLowerCase() !== "false")}
+  return <ChatArena admin={isAdmin(user)} account={{ email: user.email, name: user.name, avatar: user.avatar }} memory={await loadMemory(user, await searchParams)} maxActive={getActiveChatLimit()} maxActivePhone={getActiveChatLimit("CHAT_MAX_ACTIVE_PHONE")} maxStepLimit={getAgentStepLimit()} appInfo={appInfo} modelNames={forProviders((provider) => getSetting(providerInfo[provider].modelSetting)?.trim())} testQuestions={await loadTestQuestions()} roundsPerBatch={getDuelBatchSize(getSetting("CHAT_DUEL_ROUNDS"))} enabled={forProviders((provider) => getSetting(providerInfo[provider].enabledSetting)?.trim().toLowerCase() !== "false")}
     configured={forProviders((provider) => !!process.env[connections[connectionFor(provider, getSetting(providerInfo[provider].modelSetting))].keyEnv]?.trim())} />;
 }

@@ -1,3 +1,4 @@
+import { addUsage, currentMeter } from "./usage-meter";
 import "server-only";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { embedMany } from "ai";
@@ -24,7 +25,8 @@ async function embedTexts(values: string[], timeoutMs: number): Promise<string[]
   const { model, apiKey } = embeddingSettings();
   if (!model || !apiKey) throw new Error("Brak konfiguracji embeddingów.");
   try {
-    const { embeddings } = await embedMany({ model: createOpenRouter({ apiKey }).textEmbeddingModel(model), values, maxRetries: 1, abortSignal: AbortSignal.timeout(timeoutMs) });
+    const { embeddings, usage } = await embedMany({ model: createOpenRouter({ apiKey }).textEmbeddingModel(model), values, maxRetries: 1, abortSignal: AbortSignal.timeout(timeoutMs) });
+    addUsage(currentMeter(), model, usage.tokens, 0);
     if (embeddings.length !== values.length || embeddings.some((item) => item.length !== EMBEDDING_LENGTH)) throw new Error(`długość wektora ${embeddings[0]?.length}, oczekiwano ${EMBEDDING_LENGTH}`);
     return embeddings.map((item) => JSON.stringify(item));
   } catch (error) {

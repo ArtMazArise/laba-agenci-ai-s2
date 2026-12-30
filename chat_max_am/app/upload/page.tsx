@@ -2,6 +2,7 @@ import PageHeader from "../page-header";
 import { isKnowledgeEnabled, listDocuments } from "@/lib/knowledge";
 import type { KnowledgeDocument } from "@/lib/knowledge-text";
 import { requirePageUser } from "@/lib/page-session";
+import { isAdmin, logEvent } from "@/lib/security";
 import DeleteDocument from "./delete-document";
 import UploadForm from "./upload-form";
 
@@ -10,6 +11,10 @@ const date = new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", dateS
 
 export default async function UploadPage() {
   const user = await requirePageUser();
+  if (!isAdmin(user)) {
+    await logEvent(user, "brak dostępu", "Wejście do bazy wiedzy", 10);
+    return <main className="arena memory-page"><PageHeader user={user} current="/upload">Brak <span>dostępu</span></PageHeader><p role="alert" className="questions-error">Brak dostępu. Dokumenty zmienia tylko administrator.</p></main>;
+  }
   let documents: KnowledgeDocument[] = [], problem = isKnowledgeEnabled() ? "" : "Baza wiedzy nie jest skonfigurowana: potrzebne są zmienne Supabase, OPENROUTER_API_KEY i OPENROUTER_EMBEDDING_MODEL.";
   if (!problem) try { documents = await listDocuments(user); } catch { problem = "Nie udało się odczytać bazy wiedzy. Jeśli to pierwszy raz, uruchom w Supabase skrypty SQL z README."; }
   return <main className="arena memory-page">

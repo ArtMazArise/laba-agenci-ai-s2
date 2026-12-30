@@ -66,7 +66,7 @@ test('karty od najpilniejszych, przy remisie w kolejności maili, błędy na ko�
 
 const triageRoute = (options = {}) => {
   const calls = [];
-  return load('app/api/triage/route.ts', {
+  return load('app/api/triage/handler.ts', {
     auth: { requireUser: async () => options.user ?? { id: 'u', db: {} } },
     knowledge: { isKnowledgeEnabled: () => true, searchKnowledge: async () => { if (options.noBase) throw Error(); return []; } },
     'mission-model': { isMissionModel: (id) => id === 'google', modelProblem: () => 'Model nie odpowiada.', askModel: async (_, { data }) => { calls.push(data.mail); if (/ZEPSUTY/.test(data.mail)) throw Error('tajne'); return answer({ priorytet: /PILNE/.test(data.mail) ? 'wysoki' : 'niski' }); } },
@@ -139,7 +139,7 @@ test('notatka: braki nazwane, obca osoba wskazana, a pusty wynik to prośba o da
 
 const missionRoute = async (options = {}) => {
   const calls = [], saved = [], searches = [];
-  const route = await load('app/api/missions/route.ts', {
+  const route = await load('app/api/missions/handler.ts', {
     auth: { requireUser: async () => options.user ?? { id: 'u', db: { from: (table) => ({ insert: async (row) => { saved.push({ table, ...row }); return { error: options.dbError ?? null }; } }) } } },
     'mission-model': {
       isMissionModel: () => true, modelProblem: () => 'Model nie odpowiada.',

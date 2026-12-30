@@ -1,0 +1,6 @@
+v10.01
+- Notatki zapisane na koncie w bazie, każda osoba widzi tylko swoje.
+- Trzy warstwy ochrony: walidacja wiadomości i dokumentów, filtr całej odpowiedzi przed pokazaniem i zapisem, limit 50 wywołań na godzinę.
+- Dzienny limit tokenów na osobę, rejestr zużycia i zdarzeń.
+- Panel Bezpieczeństwo oraz zmiany w bazie wiedzy tylko dla administratora.
+- Usunięte jednorazowe terminy harmonogramu.

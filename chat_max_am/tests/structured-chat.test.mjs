@@ -15,7 +15,7 @@ import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 
 // Prawdziwy SDK i provider, wyłącznie lokalne atrapy odpowiedzi HTTP. Bez sieci i sekretów.
 const valid = { category: "support", priority: "normal", draft: "Napisz proszę, jaki komunikat widzisz.", needs_review: true };
-const routeSource = await readFile(new URL("../app/api/chat/route.ts", import.meta.url), "utf8");
+const routeSource = await readFile(new URL("../app/api/chat/handler.ts", import.meta.url), "utf8");
 const schemaSource = await readFile(new URL("../lib/chat-result.ts", import.meta.url), "utf8");
 const compile = (source) => ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
 

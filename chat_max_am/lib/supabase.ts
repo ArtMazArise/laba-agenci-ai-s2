@@ -42,8 +42,9 @@ export function userDatabase(token: string) {
 export type Database = ReturnType<typeof userDatabase>;
 
 /**
- * Jedyne połączenie z kluczem secret, który omija RLS. Służy wyłącznie tabeli briefings (lib/briefings.ts):
- * harmonogram i webhook nie mają zalogowanej osoby. Rozmów, profili i bazy wiedzy tędy nie czytamy.
+ * Jedyne połączenie z kluczem secret, który omija RLS. Służy tabeli briefings (lib/briefings.ts), bo harmonogram
+ * nie ma zalogowanej osoby, oraz api_usage i security_events (lib/security.ts), żeby nikt nie skasował swojego licznika.
+ * Rozmów, notatek, profili i bazy wiedzy tędy nie czytamy.
  * Gdy brakuje zmiennej, zwraca jej nazwę.
  */
 export function serviceDatabase() {

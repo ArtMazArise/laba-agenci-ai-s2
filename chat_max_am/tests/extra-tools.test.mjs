@@ -4,13 +4,18 @@ import vm from 'node:vm';
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 import { tool, jsonSchema } from 'ai';
+import { loadGuardModules, memoryNotes } from './guard-helper.mjs';
 async function setup() {
   const context = vm.createContext({ AbortSignal, URL, URLSearchParams });
   const module = new vm.SourceTextModule(ts.transpileModule(await readFile(new URL('../lib/extra-tools.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText, { context });
   const ai = new vm.SyntheticModule(['tool','jsonSchema'], function(){ this.setExport('tool',tool);this.setExport('jsonSchema',jsonSchema); },{context});
   const geocoding = new vm.SourceTextModule(ts.transpileModule(await readFile(new URL('../lib/geocoding.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText, { context });
   await geocoding.link(() => { throw Error('Unexpected geocoding import'); });
-  await module.link((name)=> { if(name === './geocoding') return geocoding; assert.equal(name,'ai');return ai; });await module.evaluate();return module.namespace;
+  const guard = await loadGuardModules(context);
+  await module.link((name)=> { if(name === './geocoding') return geocoding; if(guard[name]) return guard[name]; assert.equal(name,'ai');return ai; });await module.evaluate();
+  // Druga nazwa sesji to drugie konto.
+  const stores = new Map(), store = (name) => { if (!name) return undefined; if (!stores.has(name)) stores.set(name, memoryNotes(name, now)); return stores.get(name); };
+  return { ...module.namespace, notatki: (input, name, deps) => module.namespace.notatki(input, store(name), deps) };
 }
 const now = () => new Date('2032-01-01T12:00:00Z');
 const json = (data, status=200) => ({ ok: status===200,status,json:async()=>data });
@@ -41,21 +46,19 @@ test('kalkulator: sześć operacji, zero, nieskończoność i brak wykonywania k
  for(const v of [{operation:'divide',a:1,b:0},{operation:'power',a:1e300,b:30},{operation:'add',a:'process.exit()',b:1},{operation:'eval',a:1,b:2}])assert.equal(kalkulator(v).ok,false);
 });
 
-test('notatki: izolacja sesji, identyczne treści jako nowe wpisy i restart',async()=>{
+test('notatki: osobne konta, identyczne treści jako nowe wpisy',async()=>{
  const {notatki}=await setup();
- assert.equal(notatki({action:'save',text:'Próba'},undefined,{now}).ok,false);
- assert.equal(notatki({action:'save',text:'Próba'},'session-a',{now}).notes.length,1);
- assert.equal(notatki({action:'save',text:'Próba'},'session-a',{now}).notes.length,2);
- assert.equal(notatki({action:'list',text:''},'session-a',{now}).notes[0].text,'Próba');
- assert.equal(notatki({action:'list',text:''},'session-b',{now}).notes.length,0);
- assert.equal(notatki({action:'save',text:' '},'session-a',{now}).ok,false);
- const restarted=await setup();assert.equal(restarted.notatki({action:'list',text:''},'session-a',{now}).notes.length,0);
- assert.equal(notatki({action:'list',text:''},'session-a',{now:()=>new Date('2032-01-02T12:00:00Z')}).notes.length,0);
+ assert.equal((await notatki({action:'save',text:'Próba'},undefined,{now})).ok,false);
+ assert.equal((await notatki({action:'save',text:'Próba'},'session-a',{now})).notes.length,1);
+ assert.equal((await notatki({action:'save',text:'Próba'},'session-a',{now})).notes.length,2);
+ assert.equal((await notatki({action:'list',text:''},'session-a',{now})).notes[0].text,'Próba');
+ assert.equal((await notatki({action:'list',text:''},'session-b',{now})).notes.length,0);
+ assert.equal((await notatki({action:'save',text:' '},'session-a',{now})).ok,false);
 });
 
 test('ścisłe inputSchema i diagnostyka: tylko jawne flagi, bez sekretów i sesji',async()=>{
  const {createExtraTools}=await setup();
- const tools=createExtraTools({scope:'PRIVATE-SESSION',model:()=>({configured:'test/model',actual:null}),availableTools:()=>['kalkulator','diagnostyka','web_search'],stepLimit:5,environment:()=>({CHAT_PASSWORD:true,SESSION_SECRET:false}),now});
+ const tools=createExtraTools({notes:memoryNotes('PRIVATE-SESSION'),model:()=>({configured:'test/model',actual:null}),availableTools:()=>['kalkulator','diagnostyka','web_search'],stepLimit:5,environment:()=>({CHAT_PASSWORD:true,SESSION_SECRET:false}),now});
  const valid={firmaNIP_MF:{nip:"1234563218",date:""},swiatloSunriseSunset:{city:"Test",date:"tomorrow"},powietrzeOpenMeteo:{city:"Test"},swietaNagerDate:{country:'PL',year:2032},wikipedia:{title:'Test'},kalkulator:{operation:'add',a:1,b:2},notatki:{action:'list',text:''},diagnostyka:{}};
  for(const [name,t]of Object.entries(tools)){
   assert.equal((await t.inputSchema.validate(valid[name])).success,true);
@@ -69,10 +72,10 @@ test('ścisłe inputSchema i diagnostyka: tylko jawne flagi, bez sekretów i ses
 
 test('notatki: liczba i czas wprowadzenia nie zmieniają się podczas odczytu', async () => {
  const {notatki}=await setup();
- const first=notatki({action:'save',text:'Nowy wpis'},'time-session',{now});
+ const first=(await notatki({action:'save',text:'Nowy wpis'},'time-session',{now}));
  assert.equal(first.count,1);assert.equal(first.notes[0].savedAt,'2032-01-01T12:00:00.000Z');
  assert.match(first.notes[0].savedAtLocal,/2032/);assert.match(first.notes[0].savedAtLocal,/13:00:00/);
- const later=notatki({action:'list',text:''},'time-session',{now:()=>new Date('2032-01-01T13:00:00Z')});
+ const later=(await notatki({action:'list',text:''},'time-session',{now:()=>new Date('2032-01-01T13:00:00Z')}));
  assert.equal(later.count,1);assert.equal(later.timezone,'Europe/Warsaw');
  assert.equal(later.notes[0].savedAtLocal,first.notes[0].savedAtLocal);assert.equal(later.notes[0].savedAt,first.notes[0].savedAt);
  assert.notEqual(later.fetchedAt,first.fetchedAt);
@@ -83,11 +86,11 @@ test('notatki: wspólna wysyłka daje jeden wpis, nowa wysyłka tej samej treśc
  const {notatki,parseNoteCommand,formatNoteCommand}=await setup();
  const command=parseNoteCommand('Zapisz notatkę: Testowa treść. Potem pokaż wszystkie moje notatki.');
  assert.equal(command.view,'both');assert.equal(command.text,'Testowa treść');
- const first=notatki(command,'session-shared',{now,writeId:'shared:send-1'});
- const second=notatki(command,'session-shared',{now,writeId:'shared:send-1'});
+ const first=(await notatki(command,'session-shared',{now,writeId:'shared:send-1'}));
+ const second=(await notatki(command,'session-shared',{now,writeId:'shared:send-1'}));
  assert.equal(first.count,1);assert.equal(second.count,1);
- assert.equal(notatki(command,'session-shared',{now,writeId:'shared:send-2'}).count,2);
- assert.equal(notatki(command,'session-shared',{now,writeId:'single:send-3'}).count,3);
+ assert.equal((await notatki(command,'session-shared',{now,writeId:'shared:send-2'})).count,2);
+ assert.equal((await notatki(command,'session-shared',{now,writeId:'single:send-3'})).count,3);
  assert.match(formatNoteCommand(command,second),/2032/);
  assert.ok(!JSON.stringify(second).includes('shared:send-1'));
  for(const text of ['wypisz notatki','Pokaż wszystkie moje notatki.','Sprawdź, ile jest notatek.','sprawdz ile jest notatek i je wypisz'])assert.equal(parseNoteCommand(text).action,'list');
@@ -99,25 +102,25 @@ test('usuwanie notatek: separatory, stałe numery, izolacja i idempotencja wspó
  const {notatki,parseNoteCommand,parseNoteNumbers,formatNoteCommand}=await setup();
  for(const text of ['1.2.3','1, 2, 3','1 2 3','1. 2, 3'])assert.deepEqual(plain(parseNoteNumbers(text)),[1,2,3]);
  for(const text of ['0','-1','1e2','1;2','test'])assert.equal(parseNoteNumbers(text),undefined);
- for(let i=0;i<5;i++)notatki({action:'save',text:`Wpis ${i}`},'delete-session',{now});
+ for(let i=0;i<5;i++)(await notatki({action:'save',text:`Wpis ${i}`},'delete-session',{now}));
  const command=parseNoteCommand('Usuń notatki 1, 3');
- const first=notatki(command,'delete-session',{now,writeId:'batch-delete'});
+ const first=(await notatki(command,'delete-session',{now,writeId:'batch-delete'}));
  assert.equal(first.removedCount,2);assert.deepEqual(plain(first.notes.map(n=>n.id)),[2,4,5]);
- const second=notatki(command,'delete-session',{now,writeId:'batch-delete'});
+ const second=(await notatki(command,'delete-session',{now,writeId:'batch-delete'}));
  assert.equal(second.removedCount,2);assert.deepEqual(plain(second.notes.map(n=>n.id)),[2,4,5]);
- assert.equal(notatki({action:'delete',text:'2,99'},'delete-session',{now}).ok,false);
- assert.equal(notatki({action:'list',text:''},'delete-session',{now}).count,3);
- assert.equal(notatki({action:'list',text:''},'other-session',{now}).count,0);
+ assert.equal((await notatki({action:'delete',text:'2,99'},'delete-session',{now})).ok,false);
+ assert.equal((await notatki({action:'list',text:''},'delete-session',{now})).count,3);
+ assert.equal((await notatki({action:'list',text:''},'other-session',{now})).count,0);
  assert.equal(parseNoteCommand('2.4'),undefined);assert.equal(parseNoteCommand('2.4',true).action,'delete');
  assert.equal(parseNoteCommand('tak',true).view,'prompt');assert.equal(parseNoteCommand('nie',true).view,'cancel');
- const read=notatki({action:'list',text:''},'delete-session',{now});
+ const read=(await notatki({action:'list',text:''},'delete-session',{now}));
  assert.match(formatNoteCommand(parseNoteCommand('ile jest notatek'),read),/Czy chcesz usunąć/);
  assert.match(formatNoteCommand(parseNoteCommand('wypisz notatki'),read),/2\. Wpis 1/);
  const clear=parseNoteCommand('Usuń wszystkie notatki');
- assert.equal(notatki(clear,'delete-session',{now,writeId:'batch-clear'}).count,0);
- notatki({action:'save',text:'Nowy wpis po czyszczeniu'},'delete-session',{now});
- assert.equal(notatki(clear,'delete-session',{now,writeId:'batch-clear'}).count,1);
- assert.equal(notatki(clear,'delete-session',{now,writeId:'new-clear'}).count,0);
+ assert.equal((await notatki(clear,'delete-session',{now,writeId:'batch-clear'})).count,0);
+ (await notatki({action:'save',text:'Nowy wpis po czyszczeniu'},'delete-session',{now}));
+ assert.equal((await notatki(clear,'delete-session',{now,writeId:'batch-clear'})).count,1);
+ assert.equal((await notatki(clear,'delete-session',{now,writeId:'new-clear'})).count,0);
 });
 
 const geo = {results:[{name:'Testowe miasto',country:'Polska',latitude:50,longitude:20,timezone:'Europe/Warsaw'}]};
