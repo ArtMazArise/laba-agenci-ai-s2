@@ -29,8 +29,8 @@ export function forProviders<T>(value: (provider: ProviderId) => T): Record<Prov
   return Object.fromEntries(providers.map((provider) => [provider, value(provider)])) as Record<ProviderId, T>;
 }
 
-/** Tyle czatów jest zaznaczonych po wejściu na stronę. */
-export const INITIAL_CHATS = 2;
+/** Ten czat jest zaznaczony po wejściu na stronę. Pozostałe są widoczne i czekają na zaznaczenie. */
+export const INITIAL_CHAT: ProviderId = "google";
 
 /** Zostawia zaznaczenia tylko tych dostawców, którzy są dozwoleni. */
 export function onlyAllowed(selection: ProviderFlags, allowed: ProviderFlags): ProviderFlags {
@@ -48,11 +48,11 @@ export function toggleSelection(order: ProviderId[], provider: ProviderId, check
   return checked ? activeSelection([...rest, provider], enabled, limit) : rest;
 }
 
-/** Na start najwyżej dwa czaty: najpierw te, które mają klucz. Reszta czeka na zaznaczenie. */
-export function initialSelection(enabled: ProviderFlags, configured: ProviderFlags, limit: number = providers.length): ProviderId[] {
-  const allowed = providers.filter((provider) => enabled[provider]);
+/** Na start sam Gemini. Gdy jest wyłączony albo bez klucza: pierwszy czat, który ma klucz. */
+export function initialSelection(enabled: ProviderFlags, configured: ProviderFlags): ProviderId[] {
+  const allowed = [INITIAL_CHAT, ...providers.filter((provider) => provider !== INITIAL_CHAT)].filter((provider) => enabled[provider]);
   const ready = allowed.filter((provider) => configured[provider]);
-  return (ready.length ? ready : allowed).slice(0, Math.min(INITIAL_CHATS, limit));
+  return (ready.length ? ready : allowed).slice(0, 1);
 }
 
 /** Pojedynek toczą dokładnie dwa zaznaczone czaty. */

@@ -677,10 +677,10 @@ test("wybór czatów: limit bez blokad, start od dostawców z kluczem i pojedyne
   assert.equal(toggleSelection(["google", "openrouter"], "google", false, all, 2).join(), "openrouter");
   assert.equal(toggleSelection(["google"], "anthropic", true, all, 1).join(), "anthropic");
   assert.equal(toggleSelection(["google"], "anthropic", true, only("google"), 4).join(), "google");
-  assert.equal(initialSelection(all, only("openrouter", "google", "openai")).join(), "openrouter,google");
+  assert.equal(initialSelection(all, only("openrouter", "google", "openai")).join(), "google");
   assert.equal(initialSelection(all, only("anthropic")).join(), "anthropic");
-  assert.equal(initialSelection(all, only()).join(), "openrouter,google");
-  assert.equal(initialSelection(all, all, 1).join(), "openrouter");
+  assert.equal(initialSelection(all, only()).join(), "google");
+  assert.equal(initialSelection(only("openrouter", "openai"), all).join(), "openrouter");
   assert.deepEqual({ ...onlyAllowed(all, only("google")) }, { ...only("google") });
   assert.equal(duelPair(only("openai", "anthropic")).join(), "openai,anthropic");
   for (const flags of [only(), only("openai"), only("openai", "google", "anthropic"), all]) assert.equal(duelPair(flags), null);

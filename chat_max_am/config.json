@@ -1,10 +1,10 @@
 {
   "CHAT_MAX_ACTIVE": 4,
   "CHAT_MAX_ACTIVE_PHONE": 4,
-  "GLM_ENABLED": false,
+  "GLM_ENABLED": true,
   "GEMINI_ENABLED": true,
-  "GPT_ENABLED": false,
-  "CLAUDE_ENABLED": false,
+  "GPT_ENABLED": true,
+  "CLAUDE_ENABLED": true,
   "GLM_MODEL": "z-ai/glm-5.4",
   "GEMINI_MODEL": "gemini-helium",
   "GPT_MODEL": "openai/gpt-6.2-sol",

@@ -1,6 +1,6 @@
 import { providers, type ProviderId } from "./providers";
 
-export const savedViewKey = "max-view";
+export const savedViewKey = "max-view-2";
 export const viewModes = ["chat", "analysis", "generator", "dashboard"] as const;
 export type ViewMode = typeof viewModes[number];
 /** Ustawienia ekranu z tej przeglądarki. Bez treści rozmów. */

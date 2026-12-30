@@ -722,7 +722,7 @@ function ChatArenaContent({ account, memory, enabled, configured, maxActive = pr
   const sharedInput = useRef<HTMLTextAreaElement>(null);
   const [selection, setSelection] = useState(() => {
     const restored = providers.filter((provider) => enabled[provider] && memory?.conversation?.chats[provider]);
-    return restored.length ? restored.slice(0, maxActive) : initialSelection(enabled, configured, maxActive);
+    return restored.length ? restored.slice(0, maxActive) : initialSelection(enabled, configured);
   });
   // Ostatni wybór z tej przeglądarki. Odczyt po pierwszym renderze, bo serwer go nie zna.
   const [viewReady, setViewReady] = useState(false);

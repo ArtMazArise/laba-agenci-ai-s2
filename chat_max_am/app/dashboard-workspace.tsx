@@ -10,7 +10,7 @@ const providerName = (provider: DashboardProvider) => providerInfo[provider].lab
 export default function DashboardWorkspace({ maxActive, enabled, configured, onBusyChange }: { maxActive: number; enabled: Record<DashboardProvider, boolean>; configured: Record<DashboardProvider, boolean>; onBusyChange: (value: boolean) => void }) {
   const [compare, setCompare] = useState(false), [city, setCity] = useState(""), [other, setOther] = useState("");
   const [date, setDate] = useState(() => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Warsaw", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()));
-  const [selected, setSelected] = useState<DashboardProvider[]>(() => initialSelection(enabled, configured, maxActive));
+  const [selected, setSelected] = useState<DashboardProvider[]>(() => initialSelection(enabled, configured));
   const [kinds, setKinds] = useState<DashboardKind[]>([...dashboardKinds]);
   const [resultKinds, setResultKinds] = useState<DashboardKind[]>([...dashboardKinds]);
   const [cards, setCards] = useState<PanelCard[]>([]), [analyses, setAnalyses] = useState<DashboardAnalysis[]>([]);

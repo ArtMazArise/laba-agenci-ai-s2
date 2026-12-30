@@ -11,3 +11,7 @@ v08.02
 v08.03
 - W config.json włączony tylko Gemini, łączony wprost z Google (klucz GOOGLE_GENERATIVE_AI_API_KEY). GLM, GPT i Claude wyłączone.
 - Wyszukiwanie w bazie wiedzy i generowanie obrazów nadal korzystają z OpenRouter.
+
+v08.04
+- Znów widoczne cztery czaty: GLM, Gemini, GPT i Claude. Po wejściu zaznaczony jest sam Gemini.
+- Wcześniejszy wybór czatów zapamiętany w przeglądarce jest jednorazowo pomijany.
