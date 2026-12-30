@@ -5,7 +5,7 @@ import { getSetting } from "@/lib/settings";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { connectionFor, connections } from "@/lib/providers";
-import { requireSession } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { chatResultJsonSchema, isChatResult, type ChatResult } from "@/lib/chat-result";
 import { createPublicTools, requestedPublicTools, parseWeatherLocation, currencyComparisonRequest, explicitWeatherCity } from "@/lib/public-tools";
 import {
@@ -79,8 +79,8 @@ function publicError(error: unknown, provider: "openrouter" | "google", analysis
 
 export async function POST(request: Request) {
   const timing = createChatTiming();
-  const denied = await requireSession(request);
-  if (denied) return denied;
+  const user = await requireUser(request);
+  if (user instanceof Response) return user;
   let body;
   try {
     body = await request.json();

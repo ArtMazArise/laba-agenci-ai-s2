@@ -1,33 +1,26 @@
-import { cookieHeader, getMaxAttempts, isAuthConfigured, isLearningMode, login, sameOrigin } from "@/lib/auth";
-
-import { generateLoginJokes } from "@/lib/login-jokes";
+import { cookies } from "next/headers";
+import { sameOrigin } from "@/lib/auth";
+import { loginError, MIN_PASSWORD } from "@/lib/login";
+import { isDatabaseConfigured, sessionClient } from "@/lib/supabase";
 
 export const runtime = "nodejs";
+const headers = { "Cache-Control": "no-store" };
+const fail = (error: string, status: number) => Response.json({ error }, { status, headers });
 
 export async function POST(request: Request) {
-  const headers: Record<string, string> = { "Cache-Control": "no-store" };
-  if (!sameOrigin(request)) return Response.json({ error: "Żądanie musi pochodzić z tej strony." }, { status: 403, headers });
-  if (!isAuthConfigured()) return Response.json({ error: "Logowanie jest zablokowane: uzupełnij CHAT_PASSWORD i SESSION_SECRET. Na Vercel podłącz prywatny magazyn sesji Blob." }, { status: 503, headers });
-  let password: string;
-  let previousProvider: "openrouter" | "google" | undefined;
+  if (!sameOrigin(request)) return fail("Żądanie musi pochodzić z tej strony.", 403);
+  if (!isDatabaseConfigured()) return fail("Logowanie nie jest skonfigurowane.", 503);
+  const body = await request.json().catch(() => null) as { action?: unknown; email?: unknown; password?: unknown } | null;
+  const email = typeof body?.email === "string" ? body.email.trim() : "", password = body?.password, signup = body?.action === "signup";
+  if (!signup && body?.action !== "login" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 320 || typeof password !== "string" || !password || password.length > 512) return fail("Wpisz poprawny adres e-mail i hasło.", 400);
+  if (signup && password.length < MIN_PASSWORD) return fail(`Hasło musi mieć co najmniej ${MIN_PASSWORD} znaków.`, 400);
   try {
-    const body = await request.json();
-    if (typeof body?.password !== "string" || body.password.length > 512) throw new Error("Invalid password");
-    password = body.password;
-    if (body.previousJokeProvider === "openrouter" || body.previousJokeProvider === "google") previousProvider = body.previousJokeProvider;
-  } catch { return Response.json({ error: "Wpisz hasło (maksymalnie 512 znaków)." }, { status: 400, headers }); }
-  try {
-    const result = await login(password);
-    if (result.ok) return Response.json({ ok: true }, { headers: { ...headers, "Set-Cookie": cookieHeader(result.token) } });
-    if (result.retryAt) headers["Retry-After"] = String(Math.max(1, Math.ceil((result.retryAt - Date.now()) / 1000)));
-    const learning = isLearningMode();
-    const maxAttempts = getMaxAttempts();
-    const jokes = result.attempted ? await generateLoginJokes(request.signal, previousProvider) : [];
-    return Response.json({
-      error: `Błędne hasło — ${maxAttempts - result.remaining}/${maxAttempts} prób${result.remaining === 0 ? " — ZABLOKOWANO" : ""}`,
-      remaining: result.remaining, retryAt: result.retryAt, refreshToRetry: learning && result.remaining === 0, jokes, jokeProvider: jokes[0]?.provider,
-    }, { status: result.remaining ? 401 : 429, headers });
-  } catch {
-    return Response.json({ error: "Magazyn sesji jest niedostępny. Logowanie zablokowane." }, { status: 503, headers });
-  }
+    const store = await cookies();
+    const { auth } = sessionClient({ getAll: () => store.getAll(), setAll: (items) => { for (const { name, value, options } of items) store.set(name, value, options); } });
+    const { data, error } = signup ? await auth.signUp({ email, password }) : await auth.signInWithPassword({ email, password });
+    if (error) return fail(loginError(error.code), error.status === 429 ? 429 : error.code ? 400 : 502);
+    if (data.session) return Response.json({ ok: true }, { headers });
+    // Przy włączonym „Confirm email” Supabase nie zdradza wprost, że konto istnieje: zwraca pustą listę tożsamości.
+    return fail(loginError(data.user?.identities?.length ? "email_not_confirmed" : "user_already_exists"), 409);
+  } catch { return fail(loginError(undefined), 502); }
 }

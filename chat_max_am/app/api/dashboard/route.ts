@@ -1,4 +1,4 @@
-import { requireSession } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { getSetting } from "@/lib/settings";
 import { dashboardCard, dashboardKinds, dashboardTitles, validDashboardInput, validDashboardRetry, validDashboardSummaryRetry, type DashboardCard, type DashboardInput } from "@/lib/dashboard";
 import type { DashboardSummaryRequest } from "@/lib/dashboard-types";
@@ -9,8 +9,8 @@ import { captureModelFetch } from "@/lib/response-model";
 export const runtime = "nodejs";
 export const maxDuration = 60;
 export async function POST(request: Request) {
-  const denied = await requireSession(request);
-  if (denied) return denied;
+  const user = await requireUser(request);
+  if (user instanceof Response) return user;
   let body: unknown;
   try { body = await request.json(); } catch { return new Response("Nieprawidłowy JSON.", { status: 400 }); }
   if (validDashboardRetry(body)) {

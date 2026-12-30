@@ -12,15 +12,14 @@ Obsługiwane pola:
 | `GLM_ENABLED`, `GEMINI_ENABLED`, `GPT_ENABLED`, `CLAUDE_ENABLED` | boolean `true`/`false` |
 | `CHAT_MAX_ACTIVE` | liczba 1–4 (większa działa jak 4); ile czatów naraz |
 | `CHAT_MAX_ACTIVE_PHONE` | liczba 1–4; ile czatów naraz na telefonie, nie więcej niż `CHAT_MAX_ACTIVE` |
-| `CHAT_MAX_ATTEMPTS`, `CHAT_DUEL_ROUNDS` | liczba całkowita 1–100 |
-| `CHAT_TEST_QUESTIONS_ENABLED`, `AUTH_LEARNING_MODE` | boolean `true`/`false` |
-| `AUTH_STATE_DIR` | tekst; dla własnego serwera trwały katalog absolutny |
+| `CHAT_DUEL_ROUNDS` | liczba całkowita 1–100 |
+| `CHAT_TEST_QUESTIONS_ENABLED` | boolean `true`/`false` |
 
 Na przykład można dopisać `"CHAT_DUEL_ROUNDS": 2` lub `"GEMINI_ENABLED": false`. Pozostałe ustawienia nadal pochodzą z env. Pytania testowe pozostają w osobnym `config/test-questions.json`.
 
-Klucze API, `CHAT_PASSWORD`, `SESSION_SECRET` i `BLOB_READ_WRITE_TOKEN` są dozwolone tylko w env. Plik konfiguracji odrzuca te pola, inne nieznane parametry oraz niewłaściwe typy. Zmienne platformy (`NODE_ENV`, `VERCEL` i metadane wdrożenia) pozostają w env. Tryb nauki nie wyłącza ochrony w produkcji.
+Klucze API i zmienne Supabase są dozwolone tylko w env. Plik konfiguracji odrzuca te pola, inne nieznane parametry oraz niewłaściwe typy. Zmienne platformy (`NODE_ENV`, `VERCEL` i metadane wdrożenia) pozostają w env.
 
-Ta sama konfiguracja jest używana w zwykłym czacie, analizie, nazwach modeli w nagłówkach, żartach po błędnym haśle i limitach aplikacji. Mechanizm konfiguracji nie zwraca sekretów do przeglądarki. Nie trzeba przenosić żadnych istniejących sekretów.
+Ta sama konfiguracja jest używana w zwykłym czacie, analizie, nazwach modeli w nagłówkach i limitach aplikacji. Mechanizm konfiguracji nie zwraca sekretów do przeglądarki. Nie trzeba przenosić żadnych istniejących sekretów.
 
 Lokalnie po edycji odśwież stronę; w razie potrzeby uruchom ponownie `npm run dev`. W produkcji wykonaj nowy build/wdrożenie. Na Vercel wartości z pliku mają pierwszeństwo przed zmiennymi środowiskowymi, dopóki pola pozostają w pliku.
 

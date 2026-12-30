@@ -11,7 +11,8 @@ import { keepsSelection, parseSavedView, savedViewKey, type SavedView, type View
 import type { Fragment } from "@/lib/knowledge-text";
 import type { ChatRequestMode } from "@/lib/chat-result";
 import ImageAttachments, { useImageAttachments, prepareImagePart } from "./image-attachments";
-import LogoutButton from "./logout-button";
+import AccountBar from "./account-bar";
+import type { Account } from "@/lib/auth";
 import ResponseCard from "./response-card";
 import DashboardWorkspace from "./dashboard-workspace";
 import ProviderToggles, { usePhoneLayout } from "./provider-toggles";
@@ -29,7 +30,7 @@ import { assistantPresentation, broadcastMessage, formatCombinedConversation, fo
 
 const authenticatedFetch: typeof fetch = async (input, init) => {
   const response = await fetch(input, init);
-  if (response.status === 401) window.location.replace("/");
+  if (response.status === 401) window.location.replace("/login");
   return response;
 };
 
@@ -607,7 +608,10 @@ function QuestionPicker({ questions, value, onChange, disabled, inputRef, onPast
   </div>;
 }
 
-type ChatArenaProps = { memory?: { name: string; conversation: SavedConversation | null; problem: boolean }; maxActive?: number; maxActivePhone?: number; enabled: ProviderFlags; configured: ProviderFlags; modelNames?: ModelNames; roundsPerBatch?: number; appInfo: AppInfo; testQuestions?: { questions: string[]; invalid: boolean } };
+/** Pierwsze wejście: jedno zdanie o tym, w czym pomagam, i dwa pytania, z których powstaje profil. */
+const firstVisit = "Jestem MAX. Pomagam w sprawach konsultacji Studio NovaMAX i podpowiem, do czego przyda Ci się AI. Na start dwa pytania: w jakiej branży pracujesz i jak dobrze znasz AI?";
+
+type ChatArenaProps = { account: Account; memory?: { name: string; started: boolean; conversation: SavedConversation | null; problem: boolean }; maxActive?: number; maxActivePhone?: number; enabled: ProviderFlags; configured: ProviderFlags; modelNames?: ModelNames; roundsPerBatch?: number; appInfo: AppInfo; testQuestions?: { questions: string[]; invalid: boolean } };
 
 export default function ChatArena({ maxStepLimit = 6, ...props }: ChatArenaProps & { maxStepLimit?: number }) {
   const [selectedLimit, setSelectedLimit] = useState(maxStepLimit);
@@ -617,7 +621,7 @@ export default function ChatArena({ maxStepLimit = 6, ...props }: ChatArenaProps
   return <StepLimitContext.Provider value={{ limit, maximum, height, setHeight, setLimit: (value) => { if (Number.isInteger(value) && value >= 1 && value <= maximum) setSelectedLimit(value); } }}><ChatArenaContent {...props} /></StepLimitContext.Provider>;
 }
 
-function ChatArenaContent({ memory, enabled, configured, maxActive = providers.length, maxActivePhone = maxActive, modelNames = {}, roundsPerBatch = 5, appInfo, testQuestions = { questions: [], invalid: false } }: ChatArenaProps) {
+function ChatArenaContent({ account, memory, enabled, configured, maxActive = providers.length, maxActivePhone = maxActive, modelNames = {}, roundsPerBatch = 5, appInfo, testQuestions = { questions: [], invalid: false } }: ChatArenaProps) {
   const stepControl = useContext(StepLimitContext);
   const [mode, setMode] = useState<ViewMode>("chat");
   const [generatingImage, setGeneratingImage] = useState(false);
@@ -941,7 +945,7 @@ function ChatArenaContent({ memory, enabled, configured, maxActive = providers.l
 
   return <>
     <HauntedScene />
-    <LogoutButton beforeLogout={stopDuel} inToolbar />
+    <AccountBar account={account} beforeLogout={stopDuel} />
     <main className="arena">
       <header>
         <div className="arena-header-row">
@@ -1063,7 +1067,7 @@ function ChatArenaContent({ memory, enabled, configured, maxActive = providers.l
         {testQuestions.invalid && <p className="questions-error" role="alert">Nie można odczytać listy z config/test-questions.json. Sprawdź plik i format JSON. Nadal możesz wpisać własną wiadomość.</p>}
       </div>
       <div className="chat-grid" {...gridProps} style={{ ...gridProps.style, "--chat-height": `${chatHeight}px` } as CSSProperties}>
-        {providers.filter((provider) => active[provider]).map((provider) => <ChatPanel key={provider} greeting={memory ? userName ? `Cześć, ${userName}! W czym dziś pomóc?` : "Cześć! Jestem MAX. Jak mam się do Ciebie zwracać?" : undefined} configured={configured[provider]} unread={unread.includes(provider)} panelProps={panelProps(provider)} generating={generatingImage} waiting={sendingShared} generationError={imageError} onSendText={(text, files) => sendPanelText(provider, text, files)} chat={chats[provider]} title={chatTitle(provider)} modelName={modelNames[provider]} mode={mode === "analysis" ? "analysis" : "chat"} dueling={dueling} showDuel={pair !== null} canDuel={pair !== null && !busy && !sendingShared} onStartDuel={(text) => startDuel(provider, text)} />)}
+        {providers.filter((provider) => active[provider]).map((provider) => <ChatPanel key={provider} greeting={memory ? `Cześć${userName ? `, ${userName}` : ""}! ${memory.started ? "W czym dziś pomóc?" : firstVisit}` : undefined} configured={configured[provider]} unread={unread.includes(provider)} panelProps={panelProps(provider)} generating={generatingImage} waiting={sendingShared} generationError={imageError} onSendText={(text, files) => sendPanelText(provider, text, files)} chat={chats[provider]} title={chatTitle(provider)} modelName={modelNames[provider]} mode={mode === "analysis" ? "analysis" : "chat"} dueling={dueling} showDuel={pair !== null} canDuel={pair !== null && !busy && !sendingShared} onStartDuel={(text) => startDuel(provider, text)} />)}
       </div>
       {mode === "chat" && <UnreadNotice shown={providers.filter((provider) => active[provider])} unread={unread} onRead={markRead} />}
       <div className="duel-controls">

@@ -1,7 +1,7 @@
 import PageHeader from "../page-header";
 import { isKnowledgeEnabled, listDocuments } from "@/lib/knowledge";
 import type { KnowledgeDocument } from "@/lib/knowledge-text";
-import { requirePageSession } from "@/lib/page-session";
+import { requirePageUser } from "@/lib/page-session";
 import DeleteDocument from "./delete-document";
 import UploadForm from "./upload-form";
 
@@ -9,11 +9,11 @@ export const dynamic = "force-dynamic";
 const date = new Intl.DateTimeFormat("pl-PL", { timeZone: "Europe/Warsaw", dateStyle: "medium", timeStyle: "short" });
 
 export default async function UploadPage() {
-  await requirePageSession();
-  let documents: KnowledgeDocument[] = [], problem = isKnowledgeEnabled() ? "" : "Baza wiedzy nie jest skonfigurowana: potrzebne są SUPABASE_URL, SUPABASE_SECRET_KEY, OPENROUTER_API_KEY i OPENROUTER_EMBEDDING_MODEL.";
-  if (!problem) try { documents = await listDocuments(); } catch { problem = "Nie udało się odczytać bazy wiedzy. Jeśli to pierwszy raz, uruchom w Supabase skrypt SQL z README."; }
+  const user = await requirePageUser();
+  let documents: KnowledgeDocument[] = [], problem = isKnowledgeEnabled() ? "" : "Baza wiedzy nie jest skonfigurowana: potrzebne są zmienne Supabase, OPENROUTER_API_KEY i OPENROUTER_EMBEDDING_MODEL.";
+  if (!problem) try { documents = await listDocuments(user); } catch { problem = "Nie udało się odczytać bazy wiedzy. Jeśli to pierwszy raz, uruchom w Supabase skrypty SQL z README."; }
   return <main className="arena memory-page">
-    <PageHeader current="/upload">Baza <span>wiedzy</span></PageHeader>
+    <PageHeader user={user} current="/upload">Baza <span>wiedzy</span></PageHeader>
     {problem ? <p role="alert" className="questions-error">{problem}</p> : <>
       <UploadForm />
       <h2 className="knowledge-heading">Dokumenty</h2>

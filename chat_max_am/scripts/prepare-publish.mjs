@@ -4,7 +4,7 @@ import path from "node:path";
 
 const source = process.cwd();
 const target = path.join(source, ".publish", "max-chatbot");
-const rootFiles = ["config.json", ".env.example", ".gitignore", "AGENTS.md", "README.md", "DEPLOY.md", "next.config.ts", "package.json", "package-lock.json", "tsconfig.json"];
+const rootFiles = ["config.json", ".env.example", ".gitignore", "AGENTS.md", "README.md", "DEPLOY.md", "next.config.ts", "proxy.ts", "baza-konta.sql", "baza-przejmij-stare-dane.sql", "package.json", "package-lock.json", "tsconfig.json"];
 const directories = ["app", "lib", "scripts", "tests", "config"];
 const credentialPatterns = [
   /sk-or-v1-[A-Za-z0-9]{30,}/,
@@ -21,7 +21,7 @@ const forbidden = (name) => {
 };
 function checkContent(name, content) {
   if (credentialPatterns.some((pattern) => pattern.test(content))) throw Error(`STOP: wykryto wzorzec sekretu w ${name}. Wartości nie wypisano.`);
-  if (name.endsWith(".env.example") && /^(?:CHAT_PASSWORD|SESSION_SECRET|OPENROUTER_API_KEY|GOOGLE_GENERATIVE_AI_API_KEY|BLOB_READ_WRITE_TOKEN)=.+$/m.test(content)) throw Error("STOP: pola sekretów w .env.example muszą być puste.");
+  if (name.endsWith(".env.example") && /^(?:OPENROUTER_API_KEY|GOOGLE_GENERATIVE_AI_API_KEY|NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)=.+$/m.test(content)) throw Error("STOP: pola sekretów w .env.example muszą być puste.");
 }
 
 // Sprawdzamy również indeks repo nadrzędnego, ale nic w nim nie zmieniamy.

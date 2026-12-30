@@ -1,18 +1,42 @@
-import "server-only";
+import { createServerClient, type CookieMethodsServer } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 
-const settings = () => ({ url: process.env.SUPABASE_URL?.trim(), key: process.env.SUPABASE_SECRET_KEY?.trim() });
+/** Ciasteczko sesji. Stała nazwa, żeby odczyt nie zależał od adresu projektu. */
+export const AUTH_COOKIE = "max-auth";
+// Odczyt przez nazwę w nawiasach: wartości nie są wpisywane w kod podczas budowania.
+const env = (name: string) => process.env[name]?.trim();
 
-/** Bez obu zmiennych aplikacja działa jak dawniej, tylko niczego nie pamięta. */
-export const isDatabaseConfigured = () => { const { url, key } = settings(); return Boolean(url && key); };
+/** Klucz publishable sam niczego nie otwiera. Klucz secret omijałby RLS, więc go tu nie przyjmujemy. */
+export function supabaseSettings() {
+  const url = env("NEXT_PUBLIC_SUPABASE_URL") || env("SUPABASE_URL"), key = env("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
+  return url && key && !key.startsWith("sb_secret_") ? { url, key } : null;
+}
+export const isDatabaseConfigured = () => supabaseSettings() !== null;
+function required() {
+  const settings = supabaseSettings();
+  if (!settings) throw new Error("Brak NEXT_PUBLIC_SUPABASE_URL lub NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY.");
+  return settings;
+}
+const noStore: typeof fetch = (input, init) => fetch(input, { ...init, cache: "no-store" });
 
-/** Jedyne miejsce połączenia z bazą. Klucz secret omija RLS, dlatego plik działa wyłącznie na serwerze. */
-export function database() {
-  const { url, key } = settings();
-  if (!url || !key) throw new Error("Brak SUPABASE_URL lub SUPABASE_SECRET_KEY.");
-  return createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    db: { timeout: 6000 },
-    global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }) },
+/** Logowanie, wylogowanie i odświeżanie sesji. Tylko tu powstają i zmieniają się ciasteczka. */
+export function sessionClient(cookies: CookieMethodsServer) {
+  const { url, key } = required();
+  return createServerClient(url, key, {
+    cookies, global: { fetch: noStore },
+    cookieOptions: { name: AUTH_COOKIE, path: "/", sameSite: "lax", httpOnly: true, secure: process.env.NODE_ENV === "production" },
   });
 }
+
+const plain = { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false };
+/** Sprawdzanie podpisu tokenu, bez ciasteczek i bez odświeżania. */
+export function verifier() {
+  const { url, key } = required();
+  return createClient(url, key, { auth: plain, global: { fetch: noStore } }).auth;
+}
+/** Baza widziana oczami zalogowanej osoby: RLS przepuszcza tylko jej wiersze. */
+export function userDatabase(token: string) {
+  const { url, key } = required();
+  return createClient(url, key, { accessToken: async () => token, db: { timeout: 6000 }, global: { fetch: noStore } });
+}
+export type Database = ReturnType<typeof userDatabase>;

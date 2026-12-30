@@ -12,15 +12,12 @@ const kinds = {
   GEMINI_ENABLED: "boolean",
   GPT_ENABLED: "boolean",
   CLAUDE_ENABLED: "boolean",
-  CHAT_MAX_ATTEMPTS: "number",
   CHAT_DUEL_ROUNDS: "number",
   CHAT_MAX_STEPS: "number",
   CHAT_MAX_ACTIVE: "number",
   CHAT_MAX_ACTIVE_PHONE: "number",
   CHAT_TEST_QUESTIONS_ENABLED: "boolean",
   CHAT_SHOW_USED_TOOLS: "boolean",
-  AUTH_LEARNING_MODE: "boolean",
-  AUTH_STATE_DIR: "string",
 } as const;
 
 export type SettingKey = keyof typeof kinds;

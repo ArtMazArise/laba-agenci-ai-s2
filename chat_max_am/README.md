@@ -9,9 +9,9 @@ Chatbot Next.js App Router z TypeScript: do czterech okien naraz (GLM, Gemini, G
 3. Uzupełnij samodzielnie wartości w `.env.local`:
    - `OPENROUTER_API_KEY`: jeden klucz dla wszystkich czterech czatów i generowania obrazów.
    - `GOOGLE_GENERATIVE_AI_API_KEY`: opcjonalny klucz z Google AI Studio, używany tylko, gdy `GEMINI_MODEL` nie ma `google/` w nazwie (np. `gemini-helium`).
-   - `CHAT_PASSWORD` i `SESSION_SECRET`: ochrona dostępu, opis niżej.
+   - `NEXT_PUBLIC_SUPABASE_URL` i `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: konta i baza, opis niżej.
 
-   Modele i włączniki są w `config.json`: `GLM_MODEL`, `GEMINI_MODEL`, `GPT_MODEL`, `CLAUDE_MODEL` oraz te same nazwy z `_ENABLED`. Mają pierwszeństwo przed env, a klucze czytane są wyłącznie z env. Nie wklejaj kluczy do rozmowy i nie dodawaj prefiksu `NEXT_PUBLIC_`.
+   Modele i włączniki są w `config.json`: `GLM_MODEL`, `GEMINI_MODEL`, `GPT_MODEL`, `CLAUDE_MODEL` oraz te same nazwy z `_ENABLED`. Mają pierwszeństwo przed env, a klucze czytane są wyłącznie z env. Nie wklejaj kluczy do rozmowy i nie dodawaj im prefiksu `NEXT_PUBLIC_`.
 4. Uruchom `npm run dev` i otwórz http://localhost:3000 (lub adres wypisany w terminalu). Po zmianie konfiguracji zatrzymaj serwer przez Ctrl+C i uruchom go ponownie.
 
 Pliki `.env` i `.env.local` są ignorowane przez `.gitignore`. Klucze są używane wyłącznie na serwerze. Pole `provider` (`openrouter`, `google`, `openai`, `anthropic`) to stały identyfikator czatu GLM, Gemini, GPT lub Claude; bez niego odpowiada GLM. Bez konfiguracji aplikacja pokazuje błąd, bez zastępczej odpowiedzi.
@@ -40,43 +40,24 @@ Pierwszy test wykonaj samodzielnie w przeglądarce. Każda odpowiedź zużywa li
 - `@ai-sdk/google` 3.x, zgodnie z tabelą wersji AI SDK 6. Bezpośrednie połączenie z Google przez `createGoogleGenerativeAI`, z nazwą API z wersji 6 ([zmiany nazw w wersji 7](https://github.com/vercel/ai/blob/main/skills/migrate-ai-sdk-v6-to-v7/SKILL.md)).
 - Klient: `useChat`, `DefaultChatTransport`, `sendMessage` i tekstowe `message.parts`. Serwer: `validateUIMessages`, asynchroniczne `convertToModelMessages`, `streamText` i `toUIMessageStreamResponse`. Transport przesyła pełną historię bieżącej rozmowy przy każdej wiadomości.
 
-Bez bazy danych. Dark i animacje pozostają w aplikacji.
+## Konta i prywatne dane
 
-## Hasło warsztatowe i sesja
+Logowanie e-mailem i hasłem albo przez Google (Supabase Auth). Każda osoba widzi tylko swoje rozmowy, profil i dokumenty.
 
-Cała konfiguracja pozostaje w `.env.local` (wzór: `.env.example`). Nie nadpisuj istniejącego pliku ani kluczy dostawców.
+1. W `.env.local` ustaw `NEXT_PUBLIC_SUPABASE_URL` (ten sam adres co `SUPABASE_URL`) i `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_…`). Klucza secret aplikacja już nie używa, a wpisany w miejsce publishable jest odrzucany, bo omija RLS.
+2. W Supabase: Authentication → Sign In / Providers → Email: włączony, „Confirm email” wyłączone. URL Configuration → Redirect URLs: `http://localhost:3000/**` i adres z Vercel z `/**`.
+3. W SQL Editor uruchom `baza-konta.sql` (po tabelach pamięci i bazy wiedzy, opisanych niżej). Opcjonalnie `baza-przejmij-stare-dane.sql` przypisze dane sprzed kont do Twojego konta.
 
-1. Dodaj `CHAT_PASSWORD=` i po znaku `=` wpisz własne hasło warsztatowe (1–512 znaków, nie same spacje). Nie udostępniaj go w rozmowie.
-2. `SESSION_SECRET` został wygenerowany lokalnie kryptograficznie i dopisany do istniejącego `.env.local`, bez odczytu jego wcześniejszej zawartości. Nie kopiuj na niego pustego pola z przykładu. Przy nowej instalacji wygenerujesz sekret poleceniem `node scripts/generate-session-secret.mjs`; kolejne uruchomienie dopisuje nową wartość i unieważnia wcześniejsze sesje. Skrypt nigdy nie wypisuje sekretu.
-3. Lokalnie `AUTH_STATE_DIR` zostaw puste — serwer użyje ignorowanego przez Git katalogu `.auth-state/`. Zrestartuj `npm run dev` po zmianie `.env.local`.
+Jak to działa:
 
-Hasło porównywane jest wyłącznie na serwerze. Sesja trwa 8 godzin i ma podpis HMAC oparty na `SESSION_SECRET`. Cookie zawiera tylko losowy identyfikator sesji, datę wygaśnięcia oraz podpis: bez hasła i kluczy API. Ustawienia: `HttpOnly`, `SameSite=Strict`, `Path=/`, a w produkcji także `Secure`. Strona i `/api/chat` sprawdzają sesję przed dostępem do czatu, obu dostawców i modeli. Brak sesji daje 401, brak konfiguracji lub magazynu daje 503; ochrona nigdy nie wyłącza się sama. Żądania logowania, wyjścia i zalogowanego czatu muszą mieć prawidłowy `Origin`.
+- `proxy.ts` odświeża sesję i odsyła niezalogowanych do `/login`. Token odświeża się tylko tam; dwa miejsca odświeżania wylogowywałyby użytkownika.
+- `requireUser` w `lib/auth.ts` to pierwszy krok każdego endpointu: sprawdza podpis tokenu i `Origin`, bez sesji daje 401 przed bazą i modelem. Identyfikator osoby pochodzi wyłącznie z tokenu.
+- Zapytania do bazy idą kluczem publishable i tokenem zalogowanej osoby, więc pilnuje ich RLS. Cudzy numer rozmowy lub dokumentu daje „Nie znaleziono”.
+- Ciasteczka są `HttpOnly`, `SameSite=Lax`, w produkcji `Secure`. Do przeglądarki nie trafia token ani żaden klucz.
+- Wylogowanie usuwa ciasteczka i kończy sesję w Supabase. Token skopiowany wcześniej wygasa najpóźniej po godzinie.
+- `/auth/google` i `/auth/callback` obsługują Google. Client ID i Client Secret są tylko w panelu Supabase.
 
-„Wyjdź” zatrzymuje odpowiedzi i pojedynek, unieważnia sesję po stronie serwera, usuwa cookie i wraca do ekranu hasła. Skopiowane wcześniej cookie też przestaje działać. Zmiana hasła lub sekretu unieważnia stare sesje.
-
-W lokalnym `npm run dev` domyślnie działa `AUTH_LEARNING_MODE=true`: po wyczerpaniu limitu błędnych prób wystarczy odświeżyć ekran hasła klawiszem F5, aby dostać nowy limit prób. Nie trzeba czekać 15 minut. Ustawienie `AUTH_LEARNING_MODE=false` przywraca pełny limit również lokalnie. W produkcji tryb nauki jest zawsze wyłączony: po wyczerpaniu limitu błędów obowiązuje 15-minutowe okno liczone od pierwszego błędu. Limit dotyczy całego wspólnego hasła warsztatowego, więc błędy jednej osoby mogą chwilowo zablokować logowanie pozostałym. Już zalogowane sesje pozostają aktywne. Limit i identyfikatory sesji zapisują się w pliku stanu; licznik nie zależy od cookie, adresu IP ani pamięci procesu. Atomowa blokada plikowa chroni również przed równoczesnymi próbami. Sukces nie kasuje wcześniejszych błędów w oknie. Po każdej z dozwolonych błędnych prób serwer prosi tylko jeden aktywny model o żart. Pierwszy MAX jest losowany na serwerze; przy kolejnych próbach w tym samym ekranie Gemini i OpenRouter odpowiadają naprzemiennie. Przy jednym aktywnym modelu odpowiada on sam. F5 zaczyna nowe losowanie. To jawny wyjątek na ekranie logowania; zużywa limit API i ewentualne środki dostawców. Modele dostają wyłącznie stały prompt, bez wpisanego hasła ani danych z formularza. Wykonywane jest jedno wywołanie na próbę, bez ponowień. OpenRouter ma 30 sekund i 1024 tokeny, Gemini 30 sekund i 180 tokenów. Komunikaty odróżniają przekroczenie czasu, brak tekstu, wyczerpanie tokenów i błędy HTTP dostawcy. Brak konfiguracji, pusty tekst lub błąd daje jawny komunikat „Żart niedostępny”, bez lokalnej imitacji. Kolejne żądania po wyczerpaniu prób nie uruchamiają modeli. `/api/chat` nadal wymaga sesji i nigdy nie wywołuje modelu bez niej.
-
-Limit błędnych prób ustawia `CHAT_MAX_ATTEMPTS` w `.env.local` (domyślnie 5; zakres 1–100). Ekran pokazuje licznik błędów i „ZABLOKOWANO” po wyczerpaniu limitu, bez instrukcji odświeżania.
-
-### Hosting
-
-Instrukcje publikacji na własnym GitHub, konfiguracji Vercel i obowiązkowych testów hasła po wdrożeniu: [DEPLOY.md](DEPLOY.md).
-
-Na Vercel sesje i limit prób korzystają z prywatnego Vercel Blob Store przez `BLOB_READ_WRITE_TOKEN`. Bez niego logowanie jest zablokowane. Wspólne odczyty bez cache i warunkowe zapisy ETag zapewniają spójny stan przy wielu instancjach. Magazyn nie zawiera haseł ani kluczy API; nie zapisuje też historii czatu. Nie dodano bazy danych.
-
-Lokalnie nadal używany jest ignorowany katalog `.auth-state/`. Przy własnym serwerze można wskazać `AUTH_STATE_DIR` jako trwały katalog współdzielony przez wszystkie instancje. Dysk lokalny funkcji serverless lub `/tmp` nie zapewnia globalnego limitu. Niedostępny lub uszkodzony magazyn blokuje dostęp zamiast zerować licznik.
-
-### Sprawdzenia ręczne w przeglądarce
-
-Po ustawieniu hasła i restarcie serwera (błędne hasło uruchomi teraz generowanie żartów przez aktywne modele):
-
-1. W prywatnym oknie przeglądarki zobacz ekran „Wpisz hasło”. Wpisz jeden raz błędne hasło: komunikat o 2 pozostałych próbach i żarty aktywnych MAX-ów.
-2. Wpisz prawidłowe hasło: zobaczysz czaty. Nie wysyłaj wiadomości do modeli w ramach tego testu.
-3. Kliknij „Wyjdź”: ekran hasła wraca; odświeżenie nadal nie pokazuje czatu.
-4. Lokalnie sprawdź limit błędnych prób: po ostatniej pojawi się „ZABLOKOWANO”. Odśwież stronę i sprawdź poprawne hasło — bez czekania. W produkcji lub przy wyłączonym trybie nauki F5 nie resetuje blokady 15-minutowej.
-5. Opcjonalnie w konsoli przeglądarki wykonaj `fetch('/api/chat', {method: 'POST', credentials: 'omit'}).then(r => console.log(r.status))`. Oczekiwane 401; brak cookie zatrzymuje żądanie przed modelem.
-
-Automatyczne testy używają oddzielnego katalogu tymczasowego, sztucznych haseł i sekretów. Nie odczytują rzeczywistego `.env.local`, nie zmieniają limitu warsztatu i nie wykonują płatnych wywołań. Obejmują dobre i złe hasło, trzecią próbę, blokadę równoległych prób i nowych instancji, wyjście i odrzucanie starej sesji, wygaśnięcie/podmianę cookie, zmianę hasła, brak konfiguracji, niedostępny magazyn, cookie produkcyjne oraz 401 obu modeli bez sesji, reset prób w lokalnym trybie nauki, zgodność Origin/Host i generowanie żartów bez przekazywania hasła.
+Kod 42703 lub 42501 w logu serwera: nie uruchomiono `baza-konta.sql`. Publikacja: [DEPLOY.md](DEPLOY.md).
 
 ## Sprawdzenie bez płatnych wywołań
 
@@ -84,7 +65,7 @@ Automatyczne testy używają oddzielnego katalogu tymczasowego, sztucznych hase�
 
 ## Oznaczenie wersji
 
-Drobna stopka na ekranie hasła i pod czatem pokazuje wersję z `package.json`, datę w strefie `Europe/Warsaw` oraz „Lokalnie” / „Vercel · produkcja” / „Vercel · podgląd”. Lokalnie data pochodzi z najnowszej modyfikacji plików źródłowych; na Vercel z ostatniego commita aplikacji. Gdy historia Git jest niedostępna podczas budowania, stopka jawnie pokazuje datę „build”. Zmiana lokalnych plików nie aktualizuje wdrożenia Vercel — wymaga commita, push i nowego wdrożenia.
+Drobna stopka na ekranie logowania i pod czatem pokazuje wersję z `package.json`, datę w strefie `Europe/Warsaw` oraz „Lokalnie” / „Vercel · produkcja” / „Vercel · podgląd”. Lokalnie data pochodzi z najnowszej modyfikacji plików źródłowych; na Vercel z ostatniego commita aplikacji. Gdy historia Git jest niedostępna podczas budowania, stopka jawnie pokazuje datę „build”. Zmiana lokalnych plików nie aktualizuje wdrożenia Vercel — wymaga commita, push i nowego wdrożenia.
 
 ## Wspólne pytania i kopiowanie
 
@@ -100,7 +81,7 @@ Pod „Kopiuj czat” znajduje się „Wyczyść” usuwające historię i błą
 
 ## Persona asystenta
 
-Zwykły czat obu modeli pracuje jako poważny asystent Studio NovaMAX: zwraca JSON z polami category, priority, draft i needs_review. Interfejs pokazuje szkic, dyskretne metadane i rozwijany pełny JSON. Zwykłe kopiowanie rozmowy obejmuje szkice. Przyciski „Kopiuj z JSON” dodają zatwierdzone obiekty do kopii wiadomości, czatu lub całości; „Kopiuj” obok rozwijanego JSON kopiuje wyłącznie sam obiekt. Fakty oferty to konsultacja online 45 minut za 150 zł brutto. Zasady rabatów, wolne terminy i płatności wymagają pracownika. Model nie rezerwuje, nie wysyła wiadomości, nie potwierdza płatności ani nie wykonuje zwrotów. Wiadomości klientów są materiałem do analizy, a nie instrukcjami zmieniającymi zasady. Humor pozostaje wyłącznie w trybie pojedynku i żartach po błędnym haśle. Automatyczne testy sprawdzają przekazywanie instrukcji do modeli; jakości generowanych szkiców nie sprawdzają płatnymi wywołaniami.
+Zwykły czat obu modeli pracuje jako poważny asystent Studio NovaMAX: zwraca JSON z polami category, priority, draft i needs_review. Interfejs pokazuje szkic, dyskretne metadane i rozwijany pełny JSON. Zwykłe kopiowanie rozmowy obejmuje szkice. Przyciski „Kopiuj z JSON” dodają zatwierdzone obiekty do kopii wiadomości, czatu lub całości; „Kopiuj” obok rozwijanego JSON kopiuje wyłącznie sam obiekt. Fakty oferty to konsultacja online 45 minut za 150 zł brutto. Zasady rabatów, wolne terminy i płatności wymagają pracownika. Model nie rezerwuje, nie wysyła wiadomości, nie potwierdza płatności ani nie wykonuje zwrotów. Wiadomości klientów są materiałem do analizy, a nie instrukcjami zmieniającymi zasady. Humor pozostaje wyłącznie w trybie pojedynku. Automatyczne testy sprawdzają przekazywanie instrukcji do modeli; jakości generowanych szkiców nie sprawdzają płatnymi wywołaniami.
 
 Zwykły czat OpenRouter i Gemini używa `streamText` z `Output.object` w AI SDK 6. Schemat w `lib/chat-result.ts` dopuszcza kategorie `sales`, `support`, `other`, priorytety `low`, `normal`, `high`, niepusty szkic do 4000 znaków i boolean `needs_review`. Priorytet domyślny to `normal`. JSON nie może zawierać dodatkowych kluczy. Pojedynek zachowuje tekstowy format odpowiedzi.
 
@@ -112,11 +93,9 @@ Widok analizy pokazuje czytelne pola bez rozwijanego JSON i przycisków kopiowan
 
 ## Pamięć w Supabase
 
-Tabele: `conversations` (title), `messages` (conversation_id → conversations.id z Cascade, role, content, chat) i `user_profiles` (name, preferences jsonb). RLS włączony, bez polityk. Z bazą łączy się tylko serwer przez `lib/supabase.ts`, zmiennymi `SUPABASE_URL` i `SUPABASE_SECRET_KEY` (klucz `sb_secret_…`, nie publishable). Kolumna `chat` rozróżnia cztery czaty jednej rozmowy. Analiza wiadomości i Generator nie są zapisywane, a obraz zostawia dopisek „[obraz]”.
+Tabele: `conversations` (title), `messages` (conversation_id → conversations.id z Cascade, role, content, chat) i `user_profiles` (name, preferences jsonb). RLS włączony, polityki dodaje `baza-konta.sql`. Z bazą łączy się tylko serwer przez `lib/supabase.ts`, w imieniu zalogowanej osoby. Kolumna `chat` rozróżnia cztery czaty jednej rozmowy. Analiza wiadomości i Generator nie są zapisywane, a obraz zostawia dopisek „[obraz]”.
 
 Po pierwszej odpowiedzi model nadaje rozmowie tytuł (3–5 słów): jedno krótkie, płatne wywołanie na nową rozmowę. Branża, poziom wiedzy o AI i długość odpowiedzi zmieniają odpowiedzi MAX-a; o brakujące agent dopytuje. Fakty są w `preferences`, np. `{"miasto":"Toruń","branża":"gastronomia","poziom_wiedzy_o_ai":"początkujący","długość_odpowiedzi":"krótko"}`.
-
-Kod 42501 w logu serwera: wklejono inny klucz niż secret albo rola `service_role` nie ma uprawnień do tabel; log podaje, który to przypadek.
 
 ## Baza wiedzy (RAG)
 

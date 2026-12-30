@@ -4,7 +4,7 @@ Publikujemy tylko chatbot. Repozytorium nadrzędne zawiera materiały LABA — n
 
 ## Przygotowanie źródeł
 
-1. `npm install` uzupełnia istniejący `package-lock.json`, w tym SDK prywatnego magazynu Vercel Blob. Zachowaj lockfile.
+1. `npm install` uzupełnia istniejący `package-lock.json`. Zachowaj lockfile.
 2. Wykonaj `npm test`, `npx tsc --noEmit` oraz `npm run build`. Build powinien sprawdzać typy, nie pomijać błędów.
 3. Wykonaj `npm run publish:prepare`. Skrypt sprawdza indeks Git pod kątem nazw plików sekretów i rozpoznanych wzorców kluczy, sprawdza zgodność lockfile i kopiuje wyłącznie kod aplikacji do `.publish/max-chatbot/`. Sekrety nie są odczytywane z `.env.local` ani kopiowane. W razie śledzonego sekretu lub wykrytego klucza skrypt zatrzymuje publikację i nie wypisuje jego wartości.
 4. W utworzonej kopii jest osobne repo Git z gałęzią `main` i przygotowanymi plikami do commita, bez historii kursu, remote, `.env.local`, `.auth-state`, `.vercel` i `node_modules`. Skrypt nie robi commita ani push. Nie nadpisuje istniejącej kopii.
@@ -16,22 +16,19 @@ Nigdy nie używaj `git add -f` do plików `.env`. `.env.example` może być w re
 
 1. Zaloguj się do Vercel przez własne konto. Wybierz Add New → Project i zaimportuj wyłącznie nowe repo chatbota. Framework: Next.js, Root Directory: katalog główny repo, Build Command: `npm run build`, Install Command: `npm ci`. Wybierz obsługiwaną wersję Node.js 24 LTS.
 2. W ustawieniach Environment Variables wpisz wymagane zmienne samodzielnie w panelu. Nie podawaj haseł ani tokenów w rozmowie. Nie używaj prefiksu `NEXT_PUBLIC_` dla sekretów.
-3. W Storage utwórz **prywatny Vercel Blob Store** i połącz go z projektem dla środowiska Production. Integracja doda `BLOB_READ_WRITE_TOKEN`. Magazyn przechowuje tylko techniczny stan sesji i prób logowania, nie historię czatu ani klucze. To magazyn plików, bez dodawania bazy danych. Obowiązują limity i rozliczenia planu Vercel Blob.
-4. Jeżeli pierwszy deployment powstał przed podłączeniem Blob, logowanie pozostanie celowo zablokowane. Po podłączeniu magazynu i ustawieniu zmiennych wykonaj Redeploy. Nie traktuj pierwszego adresu jako gotowego przed testem hasła.
-5. Nie ustawiaj `AUTH_STATE_DIR` na Vercel — dysk funkcji nie jest globalny ani trwały. Aplikacja wykrywa Vercel i wymaga prywatnego Blob. Odczyty pomijają cache, a zapisy warunkowe ETag chronią licznik i wylogowanie przy wielu instancjach. Brak tokenu, błąd magazynu lub konflikt blokują dostęp.
-
-Preview i Production nie powinny współdzielić stanu warsztatu: użyj osobnego prywatnego magazynu i sekretów dla testowych deploymentów lub pozostaw je bez konfiguracji logowania.
+3. W Supabase uruchom `baza-konta.sql` i ustaw logowanie według README („Konta i prywatne dane”).
+4. W Supabase → Authentication → URL Configuration ustaw **Site URL** na adres z Vercel, a w **Redirect URLs** dodaj `https://twoj-adres.vercel.app/**`. Wpis `http://localhost:3000/**` zostaw.
+5. Przy logowaniu przez Google dodaj adres z Vercel w Google Cloud → Clients → Authorized JavaScript origins. Authorized redirect URIs zostaje bez zmian (adres z Supabase).
+6. Po dodaniu zmiennych opublikuj ponownie: nowe wartości działają dopiero w nowym wdrożeniu.
 
 ## Nazwy zmiennych na Vercel
 
-Wymagane do ochrony dostępu:
+Konta i baza (wymagane, bez nich logowanie jest zablokowane):
 
-- `CHAT_PASSWORD`
-- `CHAT_MAX_ATTEMPTS`
-- `CHAT_DUEL_ROUNDS`
-- `CHAT_TEST_QUESTIONS_ENABLED`
-- `SESSION_SECRET`
-- `BLOB_READ_WRITE_TOKEN` — dodawany przy połączeniu prywatnego Blob Store
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
+
+Opcjonalne: `CHAT_DUEL_ROUNDS`, `CHAT_TEST_QUESTIONS_ENABLED`. Niepotrzebne od v07: `CHAT_PASSWORD`, `SESSION_SECRET`, `CHAT_MAX_ATTEMPTS`, `BLOB_READ_WRITE_TOKEN`, `SUPABASE_SECRET_KEY`.
 
 Klucze modeli:
 
@@ -40,17 +37,14 @@ Klucze modeli:
 
 Modele (`*_MODEL`, `IMAGE_MODEL`) i włączniki (`*_ENABLED`) są w `config.json`, który ma pierwszeństwo; nie trzeba ich dodawać na Vercel.
 
-`AUTH_LEARNING_MODE` dotyczy lokalnego developmentu; na Vercel tryb nauki jest zawsze wyłączony. `NODE_ENV` i `VERCEL` ustawia platforma.
-
 ## Obowiązkowe sprawdzenie opublikowanego adresu
 
 Nie uznawaj publikacji za skończoną na podstawie samego zielonego builda.
 
-1. Otwórz finalny adres w nowym prywatnym oknie: ma być ekran hasła, bez widocznego czatu.
-2. Bez sesji wykonaj `fetch('/api/chat', {method: 'POST', credentials: 'omit'}).then(async r => console.log(r.status, await r.text()))`. Oczekuj 401 i komunikatu MAX o braku sesji, a nie tylko blokady samego Vercel. To nie wywołuje modelu.
-3. Samodzielnie sprawdź jedno błędne hasło. Powinno odmówić wejścia. Ta próba generuje prawdziwe żarty aktywnych modeli, więc może zużyć ich limit lub środki. Automatyczne testy robią to na atrapach; agent nie wykonuje płatnego testu.
-4. Samodzielnie wpisz poprawne hasło: czat ma się otworzyć. Nie udostępniaj hasła agentowi.
-5. Kliknij „Wyjdź”, odśwież stronę i ponownie sprawdź 401 `/api/chat`. Ekran hasła ma wrócić, a sesja ma zostać unieważniona również na serwerze.
-6. Jeśli chcesz, samodzielnie wyślij pierwszą wiadomość do wybranego modelu i potwierdź strumieniowanie. Dopiero po udanych testach zapisz działający link jako finalny adres aplikacji.
+1. Otwórz adres w prywatnym oknie: ma być strona `/login`.
+2. Bez sesji wykonaj w konsoli `fetch('/api/chat', {method: 'POST', credentials: 'omit'}).then(async r => console.log(r.status, await r.text()))`. Oczekuj 401 i komunikatu MAX.
+3. Załóż konto wymyślonym adresem, napisz „Cześć” i odśwież stronę: rozmowa wraca.
+4. W drugim prywatnym oknie załóż drugie konto: czat i Historia są puste.
+5. Zaloguj się przez Google, potem kliknij „Wyloguj” i „Wstecz”: nie widać rozmowy.
 
 Dokumentacja: [GitHub → Vercel](https://vercel.com/docs/git/vercel-for-github), [zmienne środowiskowe](https://vercel.com/docs/environment-variables), [prywatny Blob i zapisy warunkowe](https://vercel.com/docs/vercel-blob/using-blob-sdk).

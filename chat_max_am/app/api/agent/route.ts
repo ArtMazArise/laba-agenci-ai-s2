@@ -9,8 +9,8 @@ import { createChatTiming, type ChatRequestDiagnostics } from "@/lib/chat-timing
 import { getSetting, getAgentStepLimit } from "@/lib/settings";
 import { createProviderModel } from "@/lib/provider-models";
 import { connectionFor, connections, isProviderId, providerInfo, type ProviderId } from "@/lib/providers";
-import { requireSession } from "@/lib/auth";
-import { isConversationId, isMemoryEnabled, loadProfile, saveTurn } from "@/lib/memory";
+import { requireUser } from "@/lib/auth";
+import { isConversationId, isMemoryEnabled, loadProfile, ownsConversation, saveTurn } from "@/lib/memory";
 import { saveReply } from "@/lib/memory-stream";
 import { introducesUser, profileInstructions } from "@/lib/profile";
 import { createProfileTool } from "@/lib/profile-tool";
@@ -162,8 +162,8 @@ async function answer(request: Request, turn: Turn): Promise<Response> {
   let emitBudget: (() => void) | undefined;
   const budget = createAgentBudget(request.signal, { toolTimeouts: SLOW_TOOL_MS, onUpdate: () => emitBudget?.() });
   const taskRequest = new Request(request.url, { method: request.method, headers: request.headers, signal: budget.signal });
-  const denied = await requireSession(request);
-  if (denied) return denied;
+  const user = await requireUser(request);
+  if (user instanceof Response) return user;
   let body;
   try {
     body = await request.json();
@@ -224,7 +224,9 @@ async function answer(request: Request, turn: Turn): Promise<Response> {
     // Obrazów nie zapisujemy w bazie, zostaje po nich dopisek.
     const asked = [noteText.trim(), ...lastUser.parts.filter((part) => part.type === "file").map(() => "[obraz]")].filter(Boolean).join("\n");
     const conversationId = body.conversationId;
-    turn.save = (reply) => saveTurn(conversationId, provider, asked, reply);
+    // Awaria bazy nie blokuje rozmowy: zapisu do cudzej i tak nie przepuści RLS.
+    if (!await ownsConversation(user, conversationId).catch(() => true)) return new Response("MAX: Nie znaleziono rozmowy. Zacznij nową.", { status: 404 });
+    turn.save = (reply) => saveTurn(user, conversationId, provider, asked, reply);
   }
   const uiCommands = mode === "chat" && !lastUser.parts.some((part) => part.type === "file") ? parseUiSettingCommands(noteText, configuredStepLimit) : undefined;
   if (uiCommands) {
@@ -255,7 +257,7 @@ async function answer(request: Request, turn: Turn): Promise<Response> {
   }
   const deletionOffered = messages.at(-2)?.role === "assistant" && messages.at(-2)!.parts.some((part) => part.type === "data-note-delete-offer" && part.data === true);
   const noteCommand = mode === "chat" && !lastUser.parts.some((part) => part.type === "file") ? parseNoteCommand(noteText, deletionOffered) : undefined;
-  const noteScope = request.headers.get("cookie")?.split(";").map((part) => part.trim()).find((part) => part.startsWith("max_session="))?.slice("max_session=".length);
+  const noteScope = user.id;
   const sharedId = (lastUser.metadata as { sharedTurnId?: unknown } | undefined)?.sharedTurnId;
   const noteWriteId = typeof sharedId === "string" && /^[A-Za-z0-9_-]{8,100}$/.test(sharedId) ? `shared:${sharedId}` : `message:${provider}:${lastUser.id}`;
   if (noteCommand) {
@@ -298,8 +300,8 @@ async function answer(request: Request, turn: Turn): Promise<Response> {
     const memory = !analysis && isMemoryEnabled();
     // Pusta albo niedostępna baza wiedzy: czat działa bez searchKnowledge.
     const [profile, knowledgeTitles] = await Promise.all([
-      memory ? loadProfile().catch(() => null) : null,
-      !analysis && !duel && isKnowledgeEnabled() ? documentTitles().catch(() => []) : [],
+      memory ? loadProfile(user).catch(() => null) : null,
+      !analysis && !duel && isKnowledgeEnabled() ? documentTitles(user).catch(() => []) : [],
     ]);
     let actualModel: string | null = null;
     const providerFetch = captureModelFetch(fetch, (modelId) => { actualModel = modelId; });
@@ -388,13 +390,12 @@ async function answer(request: Request, turn: Turn): Promise<Response> {
           availableTools: () => Object.keys(tools), stepLimit,
           environment: () => ({
             ...Object.fromEntries(Object.values(connections).map(({ keyEnv: name }) => [name, !!process.env[name]?.trim()])),
-            CHAT_PASSWORD: !!process.env.CHAT_PASSWORD?.trim(), SESSION_SECRET: !!process.env.SESSION_SECRET?.trim(),
-            ...(process.env.VERCEL === "1" ? { BLOB_READ_WRITE_TOKEN: !!process.env.BLOB_READ_WRITE_TOKEN?.trim() } : {}),
+            NEXT_PUBLIC_SUPABASE_URL: !!process.env["NEXT_PUBLIC_SUPABASE_URL"]?.trim(), NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: !!process.env["NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY"]?.trim(),
           }),
         }),
         ...Object.fromEntries(Object.entries(publicTools).filter(([name]) => name !== "aktualnyCzas" || requiredTools.includes(name) || !simpleRequestTime)),
-        ...(memory && !duel ? { zapiszProfil: createProfileTool() } : {}),
-        ...(knowledgeTitles.length ? { searchKnowledge: createKnowledgeTool() } : {}),
+        ...(memory && !duel ? { zapiszProfil: createProfileTool(user) } : {}),
+        ...(knowledgeTitles.length ? { searchKnowledge: createKnowledgeTool(user) } : {}),
         ...(!duel ? { generujObraz: imageAgentTool, generujKalendarz: createCalendarAgentTool({ userText: calendarContext, signal: budget.signal, request: taskRequest, onNetwork: noteNetwork }) } : {}),
         ...(!withSearch || simpleRequestTime ? {} : {
           web_search: createSearchTool[connection](apiKey, model, budget.signal, noteNetwork, () => { if (modelSteps >= stepLimit) return false; modelSteps++; modelPhases.push({ step: modelSteps, kind: "search", status: "running" }); emitStepCount?.(); return true; }),

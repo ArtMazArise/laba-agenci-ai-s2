@@ -92,9 +92,9 @@ async function setup(env = { OPENROUTER_API_KEY: "test-key", GLM_MODEL: "test/mo
       return Object.assign((model) => ({ model, provider: "google" }), { tools: { googleSearch: (args) => ({ id: "google.google_search", args }) } });
     });
   }, { context });
-  const auth = new vm.SyntheticModule(["requireSession"], function () {
+  const auth = new vm.SyntheticModule(["requireUser"], function () {
     // Te testy sprawdzają czat po autoryzacji; prawdziwe sesje testuje auth.test.mjs.
-    this.setExport("requireSession", async () => null);
+    this.setExport("requireUser", async () => ({ id: 'test-user', email: 'a@example.com', name: '', avatar: '', db: {} }));
   }, { context });
   const route = new vm.SourceTextModule(outputText, { context });
   await route.link((specifier) => {

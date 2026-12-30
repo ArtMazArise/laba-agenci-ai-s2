@@ -19,7 +19,7 @@ async function setup({ allowed = true, key = 'test-key', status = 200, empty = f
   const context = vm.createContext({ fetch: fakeFetch, performance, Response, TextDecoder, TransformStream, process: { env: { OPENROUTER_API_KEY: key } } });
   const settings = await loadSettingsModule(context, config);
   const responseModel = await loadResponseModelModule(context);
-  const auth = new vm.SyntheticModule(['requireSession'], function () { this.setExport('requireSession', async () => allowed ? null : new Response('Brak sesji', { status: 401 })); }, { context });
+  const auth = new vm.SyntheticModule(['requireUser'], function () { this.setExport('requireUser', async () => allowed ? { id: 'test-user', email: 'a@example.com', name: '', avatar: '', db: {} } : new Response('Brak sesji', { status: 401 })); }, { context });
   const ai = new vm.SyntheticModule(['generateImage'], function () { this.setExport('generateImage', generateImage); }, { context });
   const provider = new vm.SyntheticModule(['createOpenRouter'], function () { this.setExport('createOpenRouter', (options) => createOpenRouter({ ...options, fetch: options.fetch ?? fakeFetch })); }, { context });
   const route = new vm.SourceTextModule(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText, { context });

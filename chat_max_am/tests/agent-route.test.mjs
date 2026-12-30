@@ -73,14 +73,15 @@ async function setup({ env = {}, allowed = true, steps = [], result = valid, fin
   const aiModule = new vm.SyntheticModule(Object.keys(ai), function () { for (const key of Object.keys(ai)) this.setExport(key, (key === 'streamText' || key === 'generateText') && timeoutScale ? (options) => { timeouts.push(options.timeout); return ai[key]({ ...options, timeout: timeoutScale }); } : ai[key]); }, { context });
   const router = new vm.SyntheticModule(['createOpenRouter'], function () { this.setExport('createOpenRouter', (opts) => createOpenRouter({ ...opts, fetch: opts.fetch ?? fakeFetch })); }, { context });
   const google = new vm.SyntheticModule(['createGoogleGenerativeAI'], function () { this.setExport('createGoogleGenerativeAI', (opts) => createGoogleGenerativeAI({ ...opts, fetch: opts.fetch ?? fakeFetch })); }, { context });
-  const auth = new vm.SyntheticModule(['requireSession'], function () { this.setExport('requireSession', async () => allowed ? null : new Response('Brak sesji', { status: 401 })); }, { context });
+  const auth = new vm.SyntheticModule(['requireUser'], function () { this.setExport('requireUser', async (request) => allowed ? { id: request.headers.get('cookie') ?? 'test-user', email: 'a@example.com', name: '', avatar: '', db: {} } : new Response('Brak sesji', { status: 401 })); }, { context });
   const memoryValues = { isMemoryEnabled: () => !!memory, isConversationId: (value) => Number.isSafeInteger(value) && value > 0,
     loadProfile: async () => { if (memory.broken) throw Error('offline'); return structuredClone(memory.profile); },
-    saveFacts: async (facts) => { if (memory.broken) throw Error('offline'); memory.facts.push(facts); return facts; },
-    saveTurn: async (...turn) => { if (memory.broken) throw Error('offline'); memory.turns.push(turn); } };
+    ownsConversation: async (_owner, id) => { if (memory.broken) throw Error('offline'); return !memory.foreign?.includes(id); },
+    saveFacts: async (_owner, facts) => { if (memory.broken) throw Error('offline'); memory.facts.push(facts); return facts; },
+    saveTurn: async (_owner, ...turn) => { if (memory.broken) throw Error('offline'); memory.turns.push(turn); } };
   const memoryModule = new vm.SyntheticModule(Object.keys(memoryValues), function () { for (const [key, value] of Object.entries(memoryValues)) this.setExport(key, value); }, { context });
   const knowledgeValues = { isKnowledgeEnabled: () => !!knowledge, documentTitles: async () => { if (knowledge.broken) throw Error('offline'); return knowledge.titles; },
-    searchKnowledge: async (question) => { knowledge.asked.push(question); return knowledge.fragments; } };
+    searchKnowledge: async (_owner, question) => { knowledge.asked.push(question); return knowledge.fragments; } };
   const knowledgeModule = new vm.SyntheticModule(Object.keys(knowledgeValues), function () { for (const [key, value] of Object.entries(knowledgeValues)) this.setExport(key, value); }, { context });
   const zlib = new vm.SyntheticModule(["deflateSync"], function () { this.setExport("deflateSync", deflateSync); }, { context });
   const reactModule = new vm.SyntheticModule(['createElement'], function () { this.setExport('createElement', createElement); }, { context });
@@ -716,7 +717,7 @@ test('nowe narzędzia: oba modele, etykiety, źródła i diagnostyka bez wartoś
       assert.ok(out.chunks.some((c) => c.type === 'source-url'));
       assert.ok(out.chunks.filter((c) => c.type === 'data-network-usage').at(-1).data.includes(network));
     }
-    if (name === 'diagnostyka') { assert.ok(continuation.includes('CHAT_PASSWORD')); assert.ok(continuation.includes('stepLimit')); assert.ok(!continuation.includes('test-key')); }
+    if (name === 'diagnostyka') { assert.ok(continuation.includes('NEXT_PUBLIC_SUPABASE_URL')); assert.ok(continuation.includes('stepLimit')); assert.ok(!continuation.includes('test-key')); }
     if (name === 'notatki') assert.ok(continuation.includes('Testowa notatka'));
   }
 });
@@ -1132,4 +1133,11 @@ test('baza wiedzy: pusta lub niedostępna nie blokuje czatu i nie daje narzędzi
     assert.ok(out.chunks.some((c) => c.type === 'data-chat-result'));
     assert.ok(!JSON.stringify(app.requests[0]).includes('searchKnowledge'));
   }
+});
+
+test('cudza rozmowa: 404 przed modelem i bez zapisu', async () => {
+  const memory = { ...memoryState(), foreign: [8] };
+  const app = await setup({ memory });
+  assert.equal((await app.post({ mode: 'chat', conversationId: 8, messages: user('Cześć') })).response.status, 404);
+  assert.equal(app.requests.length + memory.turns.length, 0);
 });

@@ -1,9 +1,9 @@
 import { jsonSchema, tool } from "ai";
-import { saveFacts } from "./memory";
+import { saveFacts, type Owner } from "./memory";
 import { factsFrom, type ProfileInput } from "./profile";
 
 const text = { type: "string" as const };
-export const createProfileTool = () => tool({
+export const createProfileTool = (owner: Owner) => tool({
   description: "Zapamiętaj trwałe fakty, które użytkownik powiedział wprost o sobie: imię, miasto zamieszkania, ulubione jedzenie, styl odpowiedzi, branża, poziom wiedzy o AI, długość odpowiedzi; inne jako pary nazwa–wartość. Przekaż wszystkie fakty z wiadomości naraz. Pole bez informacji = pusty tekst, inne = pusta lista. Nie zapisuj planów, przypuszczeń, żartów, danych klientów, haseł, kluczy ani danych wrażliwych.",
   inputSchema: jsonSchema<ProfileInput>({
     type: "object", additionalProperties: false, required: ["imie", "miasto", "ulubione_jedzenie", "styl_odpowiedzi", "branza", "poziom_ai", "dlugosc_odpowiedzi", "inne"],
@@ -19,7 +19,7 @@ export const createProfileTool = () => tool({
   execute: async (input) => {
     const facts = factsFrom(input);
     if (!facts.name && !Object.keys(facts.preferences).length) return { ok: false as const, recoverable: true, message: "Nie zapisano: brak faktu, który wolno zapamiętać." };
-    try { return { ok: true as const, saved: facts, profile: await saveFacts(facts) }; }
+    try { return { ok: true as const, saved: facts, profile: await saveFacts(owner, facts) }; }
     catch { return { ok: false as const, recoverable: true, message: "Nie zapisano: baza jest niedostępna. Powiedz o tym użytkownikowi." }; }
   },
 });

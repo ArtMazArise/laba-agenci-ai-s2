@@ -83,7 +83,7 @@ async function setup({ text = JSON.stringify(valid), reason = "stop", providerEr
   const aiModule = new vm.SyntheticModule(Object.keys(ai), function () { for (const key of Object.keys(ai)) this.setExport(key, ai[key]); }, { context });
   const routerModule = new vm.SyntheticModule(["createOpenRouter"], function () { this.setExport("createOpenRouter", (options) => createOpenRouter(options)); }, { context });
   const googleModule = new vm.SyntheticModule(["createGoogleGenerativeAI"], function () { this.setExport("createGoogleGenerativeAI", (options) => googleWire ? createGoogleGenerativeAI(options) : Object.assign(() => google, { tools: createGoogleGenerativeAI({ apiKey: "fake-key" }).tools })); }, { context });
-  const auth = new vm.SyntheticModule(["requireSession"], function () { this.setExport("requireSession", async () => null); }, { context });
+  const auth = new vm.SyntheticModule(["requireUser"], function () { this.setExport("requireUser", async () => ({ id: 'test-user', email: 'a@example.com', name: '', avatar: '', db: {} })); }, { context });
   const providersModule = new vm.SourceTextModule(compile(await readFile(new URL("../lib/providers.ts", import.meta.url), "utf8")), { context });
   const route = new vm.SourceTextModule(compile(routeSource), { context });
   await route.link((name) => ({ "@/lib/response-model": responseModel, "@/lib/chat-images": images, "@/lib/chat-timing": timing, "@/lib/public-tools": publicTools, "@/lib/settings": settings, "@/lib/providers": providersModule, ai: aiModule, "@/lib/chat-result": schema, "@/lib/auth": auth, "@openrouter/ai-sdk-provider": routerModule, "@ai-sdk/google": googleModule })[name]);

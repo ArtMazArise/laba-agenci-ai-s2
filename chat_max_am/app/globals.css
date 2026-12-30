@@ -81,8 +81,6 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); ou
 .login-card h1 { font-size: 36px; }
 .login-card form { margin-top: 24px; padding: 0; border: 0; background: transparent; flex-wrap: wrap; }
 .login-card .chat-error { margin-top: 18px; border: 1px solid #663337; border-radius: 8px; }
-.login-jokes { margin-top: 18px; color: var(--muted); font-size: 13px; line-height: 1.6; }
-.login-jokes strong { color: var(--accent); }
 .login-scene .skeleton-left { left: max(20px, calc(50% - 440px)); }
 .login-scene .skeleton-right { right: max(20px, calc(50% - 440px)); }
 .login-scene .skeleton { top: 25%; width: 130px; opacity: .8; }
@@ -445,8 +443,6 @@ input, .question-combo textarea, .analysis-form textarea, .chat-grid form textar
 .login-card form { gap: 12px; margin-top: 28px; }
 .login-card input { min-width: 0; width: 100%; flex: 1 1 220px; min-height: 52px; }
 .login-card button[type="submit"] { min-height: 52px; flex: 1 1 100%; }
-.login-jokes { color: var(--text); }
-.login-jokes p { padding-top: 16px; border-top: 1px solid var(--line); }
 .skeleton { color: var(--decoration); opacity: .42; width: 80px; top: 38%; filter: none; }
 .skeleton-left { left: max(4px, calc(50% - 800px)); }
 .skeleton-right { right: max(4px, calc(50% - 800px)); }
@@ -999,3 +995,14 @@ html[data-layout] :is(.chat-grid, .analysis-results):is([data-arrange="column"],
 .message-sources blockquote { margin: 6px 0 0; padding: 8px 12px; border-left: 2px solid var(--line-accent); white-space: pre-wrap; }
 .knowledge-form textarea, .knowledge-form select { width: 100%; padding: 12px 15px; border: 1px solid var(--line-accent); border-radius: 10px; background: var(--background, var(--surface)); color: var(--text); font: inherit; line-height: 1.5; }
 .knowledge-form select option { background: var(--surface); color: var(--text); }
+
+/* Konta */
+.login-tabs { display: flex; gap: 8px; margin-top: 20px; }
+.login-tabs button { flex: 1; min-height: 44px; }
+.login-card form label { flex: 1 1 100%; margin-bottom: -6px; font-size: 14px; color: var(--muted); }
+.login-card .login-google { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+#appearance-logout .logout-area { display: flex; align-items: center; gap: 10px; }
+.account { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
+.account img, .account-letter { flex: none; width: 30px; height: 30px; border-radius: 50%; }
+.account-letter { display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.account-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

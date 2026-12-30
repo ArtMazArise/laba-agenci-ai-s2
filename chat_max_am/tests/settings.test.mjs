@@ -11,12 +11,12 @@ async function setup(config, env = {}) {
 }
 
 test("config.json wygrywa, brakujące parametry korzystają z env", async () => {
-  const settings = await setup({ GLM_MODEL: "file/model", GEMINI_MODEL: "file-google", CHAT_DUEL_ROUNDS: 2 }, { GLM_MODEL: "env/model", GEMINI_MODEL: "env-google", CHAT_DUEL_ROUNDS: "9", CHAT_MAX_ATTEMPTS: "5" });
+  const settings = await setup({ GLM_MODEL: "file/model", GEMINI_MODEL: "file-google", CHAT_DUEL_ROUNDS: 2 }, { GLM_MODEL: "env/model", GEMINI_MODEL: "env-google", CHAT_DUEL_ROUNDS: "9", CHAT_MAX_STEPS: "5" });
   assert.equal(settings.getSetting("GLM_MODEL"), "file/model");
   assert.equal(settings.getSetting("GEMINI_MODEL"), "file-google");
   assert.equal(settings.getSetting("CHAT_DUEL_ROUNDS"), "2");
-  assert.equal(settings.getSetting("CHAT_MAX_ATTEMPTS"), "5");
-  assert.equal(settings.getSetting("AUTH_STATE_DIR"), undefined);
+  assert.equal(settings.getSetting("CHAT_MAX_STEPS"), "5");
+  assert.equal(settings.getSetting("CHAT_MAX_ACTIVE"), undefined);
 });
 
 test("false i puste wartości w pliku nie są zastępowane env", async () => {
@@ -27,7 +27,7 @@ test("false i puste wartości w pliku nie są zastępowane env", async () => {
 });
 
 test("pusty obiekt zachowuje starą konfigurację env", async () => {
-  const env = { GLM_MODEL: "env/router", GEMINI_MODEL: "env/google", CHAT_TEST_QUESTIONS_ENABLED: "true", AUTH_LEARNING_MODE: "false", AUTH_STATE_DIR: "/test/state" };
+  const env = { GLM_MODEL: "env/router", GEMINI_MODEL: "env/google", CHAT_TEST_QUESTIONS_ENABLED: "true", CHAT_SHOW_USED_TOOLS: "false", IMAGE_MODEL: "env/image" };
   const settings = await setup({}, env);
   for (const [key, value] of Object.entries(env)) assert.equal(settings.getSetting(key), value);
 });
@@ -41,7 +41,7 @@ test("sekrety i ustawienia platformy są niedozwolone w config.json i getSetting
 });
 
 test("plik odrzuca zły format, typ i nieprawidłowe limity", async () => {
-  for (const config of [null, [], "JSON", { UNKNOWN_OPTION: true }, { CHAT_MAX_ATTEMPTS: 0 }, { CHAT_DUEL_ROUNDS: 101 }, { CHAT_DUEL_ROUNDS: 1.5 }, { GLM_MODEL: 123 }, { GEMINI_ENABLED: "false" }, { AUTH_STATE_DIR: null }]) {
+  for (const config of [null, [], "JSON", { UNKNOWN_OPTION: true }, { CHAT_MAX_STEPS: 0 }, { CHAT_DUEL_ROUNDS: 101 }, { CHAT_DUEL_ROUNDS: 1.5 }, { GLM_MODEL: 123 }, { GEMINI_ENABLED: "false" }, { IMAGE_MODEL: null }]) {
     await assert.rejects(setup(config));
   }
 });

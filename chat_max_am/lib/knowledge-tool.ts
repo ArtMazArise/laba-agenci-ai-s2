@@ -1,7 +1,8 @@
 import { jsonSchema, tool } from "ai";
 import { searchKnowledge } from "./knowledge";
+import type { Owner } from "./memory";
 
-export const createKnowledgeTool = () => tool({
+export const createKnowledgeTool = (owner: Owner) => tool({
   description: "Wyszukaj w bazie wiedzy (dokumenty firmowe: cenniki, FAQ, regulaminy). Używaj przy KAŻDYM pytaniu o firmę, ofertę, pakiety, ceny, zasady, regulamin, terminy wdrożenia i kontakt. W question przekaż pełne pytanie użytkownika jego słowami. Zwraca najwyżej 3 fragmenty najbliższe znaczeniem: title, content, similarity (0–1).",
   inputSchema: jsonSchema<{ question: string }>({
     type: "object", additionalProperties: false, required: ["question"], properties: { question: { type: "string" } },
@@ -11,7 +12,7 @@ export const createKnowledgeTool = () => tool({
   } }),
   execute: async ({ question }) => {
     try {
-      const fragments = await searchKnowledge(question);
+      const fragments = await searchKnowledge(owner, question);
       return { ok: true as const, fragments, ...(fragments.length ? {} : { message: "Brak pasujących fragmentów. Odpowiedz: „Nie mam tej informacji w bazie wiedzy”." }) };
     } catch { return { ok: false as const, recoverable: true, message: "Baza wiedzy jest chwilowo niedostępna. Powiedz o tym i niczego nie zgaduj." }; }
   },

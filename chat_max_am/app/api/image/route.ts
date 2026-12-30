@@ -1,5 +1,5 @@
 import { captureModelFetch } from "@/lib/response-model";
-import { requireSession } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { getSetting } from "@/lib/settings";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { generateImage } from "ai";
@@ -8,8 +8,8 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 export async function POST(request: Request) {
-  const denied = await requireSession(request);
-  if (denied) return denied;
+  const user = await requireUser(request);
+  if (user instanceof Response) return user;
   let body;
   try { body = await request.json(); } catch { return new Response("MAX: Nieprawidłowy opis obrazu.", { status: 400 }); }
   if (!body || typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 500 || Object.keys(body).some((key) => key !== "prompt")) return new Response("MAX: Wpisz opis obrazu od 1 do 500 znaków.", { status: 400 });
