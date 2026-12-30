@@ -55,7 +55,7 @@ Jak to działa:
 - Zapytania do bazy idą kluczem publishable i tokenem zalogowanej osoby, więc pilnuje ich RLS. Cudzy numer rozmowy lub dokumentu daje „Nie znaleziono”.
 - Ciasteczka są `HttpOnly`, `SameSite=Lax`, w produkcji `Secure`. Do przeglądarki nie trafia token ani żaden klucz.
 - Wylogowanie usuwa ciasteczka i kończy sesję w Supabase. Token skopiowany wcześniej wygasa najpóźniej po godzinie.
-- `/auth/google` i `/auth/callback` obsługują Google. Client ID i Client Secret są tylko w panelu Supabase.
+- `/auth/google` i `/auth/callback` obsługują Google. Przyciski „Prywatne” i „Służbowe” zawsze pytają o konto, a drugi podpowiada konta firmowe (`hd=*`); oba adresy muszą być na liście Test users. Client ID i Client Secret są tylko w panelu Supabase.
 
 Kod 42703 lub 42501 w logu serwera: nie uruchomiono `baza-konta.sql`. Publikacja: [DEPLOY.md](DEPLOY.md).
 
