@@ -1067,10 +1067,10 @@ a:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px soli
 .admin-tabs, .admin-period { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 20px; }
 .admin-tabs a, .admin-period a { padding: 10px 16px; border: 1px solid var(--line); border-radius: 8px; color: var(--accent-text); background: var(--surface); text-decoration: none; font-size: 14px; }
 .admin-tabs a[aria-current], .admin-period a[aria-current] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
-.admin-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 0 0 20px; }
+.admin-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin: 0 0 20px; }
 .admin-tiles > div, .admin-chart { padding: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); min-width: 0; }
 .admin-tiles dt { color: var(--muted); font-size: 13px; }
-.admin-tiles dd { margin: 6px 0 10px; font-size: 30px; font-weight: 700; letter-spacing: -1px; overflow-wrap: anywhere; }
+.admin-tiles dd { margin: 6px 0 10px; font-size: 26px; font-weight: 700; letter-spacing: -1px; overflow-wrap: anywhere; }
 .admin-tiles small { display: block; color: var(--muted); font-size: var(--text-small); line-height: 1.5; }
 .admin-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 14px; margin-bottom: 16px; }
 .admin-chart h2 { margin: 0 0 12px; font-size: 16px; }

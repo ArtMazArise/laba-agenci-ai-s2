@@ -1,0 +1,2 @@
+v12.01
+- Pięć kafelków panelu mieści się w jednym rzędzie.
