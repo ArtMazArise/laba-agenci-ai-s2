@@ -3,3 +3,6 @@ Konta użytkowników przez Supabase zamiast wspólnego hasła: e-mail i hasło a
 
 v07.02
 Osobne przyciski logowania przez Google: prywatne i służbowe. Google za każdym razem pyta o konto, a przy służbowym podpowiada konta firmowe. Każde konto Google to osobna osoba z własnymi rozmowami.
+
+v07.03
+Jeden przycisk „Zaloguj przez Google” zamiast dwóch. Google za każdym razem pyta, którym kontem się zalogować.

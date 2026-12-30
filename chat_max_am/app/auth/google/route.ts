@@ -10,9 +10,9 @@ export async function POST(request: Request) {
   if (!sameOrigin(request)) return new Response("Żądanie musi pochodzić z tej strony.", { status: 403 });
   const origin = publicOrigin(request);
   if (isDatabaseConfigured()) try {
-    const store = await cookies(), form = await request.formData(), next = safeNext(form.get("next"));
-    // Zawsze pytamy o konto. Przy służbowym Google podpowiada tylko konta firmowe (Workspace).
-    const queryParams = { prompt: "select_account", ...(form.get("konto") === "sluzbowe" ? { hd: "*" } : {}) };
+    const store = await cookies(), next = safeNext((await request.formData()).get("next"));
+    // Zawsze pytamy o konto: ta sama osoba może mieć prywatne i służbowe.
+    const queryParams = { prompt: "select_account" };
     const { data } = await sessionClient({ getAll: () => store.getAll(), setAll: (items) => { for (const { name, value, options } of items) store.set(name, value, options); } })
       .auth.signInWithOAuth({ provider: "google", options: { redirectTo: `${origin}/auth/callback`, skipBrowserRedirect: true, queryParams } });
     if (data.url) {

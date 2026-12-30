@@ -1001,8 +1001,6 @@ html[data-layout] :is(.chat-grid, .analysis-results):is([data-arrange="column"],
 .login-tabs button { flex: 1; min-height: 44px; }
 .login-card form label { flex: 1 1 100%; margin-bottom: -6px; font-size: 14px; color: var(--muted); }
 .login-card .login-google { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
-.login-google p { flex: 1 1 100%; margin: 0; font-size: 14px; color: var(--muted); }
-.login-card .login-google button[type="submit"] { flex: 1 1 0; }
 #appearance-logout .logout-area { display: flex; align-items: center; gap: 10px; }
 .account { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
 .account img, .account-letter { flex: none; width: 30px; height: 30px; border-radius: 50%; }

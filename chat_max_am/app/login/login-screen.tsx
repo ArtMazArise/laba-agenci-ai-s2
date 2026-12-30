@@ -48,9 +48,7 @@ export default function LoginScreen({ unavailable, notice, next, appInfo }: { un
         </form>
         <form className="login-google" method="post" action="/auth/google" onSubmit={() => setTimeout(() => setPending(true))}>
           <input type="hidden" name="next" value={next} />
-          <p>Zaloguj przez Google</p>
-          <button type="submit" name="konto" value="prywatne" className="secondary-button" disabled={blocked}>Prywatne</button>
-          <button type="submit" name="konto" value="sluzbowe" className="secondary-button" disabled={blocked}>Służbowe</button>
+          <button type="submit" className="secondary-button" disabled={blocked}>Zaloguj przez Google</button>
         </form>
         {(unavailable || error) && <p className="chat-feedback chat-error" role="alert">{unavailable || error}</p>}
       </div>
