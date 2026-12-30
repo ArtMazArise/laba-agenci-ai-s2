@@ -1,6 +1,6 @@
 {
   "name": "max-chatbot",
-  "version": "0.5.12",
+  "version": "0.5.13",
   "private": true,
   "dependencies": {
     "@ai-sdk/google": "^4.0.122",

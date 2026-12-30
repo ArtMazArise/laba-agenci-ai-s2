@@ -27,6 +27,7 @@ test('trzy preferencje trafiają pod stałe nazwy, a agent dopytuje tylko o brak
   assert.match(profileInstructions(facts, true), /Brakuje preferencji: poziom_wiedzy_o_ai\./);
   assert.doesNotMatch(profileInstructions(mergeProfile(facts, factsFrom({ ...none, poziom_ai: 'początkujący' })), true), /Brakuje preferencji/);
   assert.doesNotMatch(profileInstructions(facts, false), /Brakuje preferencji/);
+  assert.match(profileInstructions(facts, true), /zastosowanie AI w dowolnej branży, także gastronomicznej, są dozwolone/);
   assert.ok(introducesUser('Pracuję w branży gastronomicznej, wolę krótkie odpowiedzi.'));
 });
 test('hasła, klucze i długie numery nie trafiają do profilu', () => {

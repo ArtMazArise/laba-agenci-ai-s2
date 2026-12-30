@@ -36,3 +36,6 @@ Historia pokazuje nazwy czatów przy każdej rozmowie. Po F5 wracają ostatnio w
 
 v05.12
 Trzy preferencje zmieniające odpowiedzi: branża, poziom wiedzy o AI, długość odpowiedzi. Agent dopytuje o brakujące, zapisuje je przez zapiszProfil, a strona Profil pokazuje je zawsze. Tytuł nowej rozmowy nadaje model po pierwszej odpowiedzi (jedno krótkie wywołanie na rozmowę).
+
+v05.13
+Odmowa na temat jedzenia dotyczy tylko pytań o jedzenie. MAX odpowiada na pytania o zastosowanie AI w pracy, także w gastronomii.
