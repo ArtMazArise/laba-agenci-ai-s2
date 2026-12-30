@@ -59,6 +59,15 @@ Jak to działa:
 
 Kod 42703 lub 42501 w logu serwera: nie uruchomiono `baza-konta.sql`. Publikacja: [DEPLOY.md](DEPLOY.md).
 
+## Triage i misje
+
+- **Triage** (`/email-triage`): do 10 maili oddzielonych linią `---`. Każdy mail to osobne wywołanie modelu; błąd jednego nie psuje pozostałych. Kategorie, zasady priorytetu i przykłady: `lib/triage.ts`.
+- **Misje** (`/misje`): Raport, Porównanie trzech firm, Notatka ze spotkania. Nazwa, pola, kontrakt, instrukcja dla modelu i kształt wyniku każdej misji są w `lib/missions.ts`. Nową misję dodaje się tylko tam.
+- Wynik ma ustalone pola sprawdzane na serwerze. Numery źródeł nadaje serwer; fakt lub wartość bez prawdziwego źródła nie trafia do wyniku. Numer źródła nie dowodzi, że strona mówi dokładnie to samo: źródła otwiera i sprawdza człowiek.
+- Raport to najwyżej 5 wywołań modelu (plan, 3 wyszukiwania, ułożenie), porównanie 4, notatka i każdy mail po jednym. Przy chwilowym błędzie dostawcy plan, układanie, notatka i triage mogą ponowić wywołanie raz.
+- Pięć ostatnich wyników notatki jest zapisanych na koncie. Wcześniej uruchom w SQL Editor `baza-misje.sql`. Bez tabeli misja działa, ale nie zapisuje.
+- Aplikacja niczego nie wysyła.
+
 ## Sprawdzenie bez płatnych wywołań
 
 `npm test` sprawdza konfigurację obu dostawców, historię, błędy oraz naprzemienne tury, przerwanie i zatrzymywanie po błędzie. Testy podstawiają atrapę SDK oraz własne zmienne środowiskowe: nie czytają `.env.local` i nie łączą się z modelami. Pełne sprawdzenie typów po instalacji: `npx tsc --noEmit`.

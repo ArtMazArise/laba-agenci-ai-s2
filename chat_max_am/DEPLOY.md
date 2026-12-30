@@ -16,7 +16,7 @@ Nigdy nie używaj `git add -f` do plików `.env`. `.env.example` może być w re
 
 1. Zaloguj się do Vercel przez własne konto. Wybierz Add New → Project i zaimportuj wyłącznie nowe repo chatbota. Framework: Next.js, Root Directory: katalog główny repo, Build Command: `npm run build`, Install Command: `npm ci`. Wybierz obsługiwaną wersję Node.js 24 LTS.
 2. W ustawieniach Environment Variables wpisz wymagane zmienne samodzielnie w panelu. Nie podawaj haseł ani tokenów w rozmowie. Nie używaj prefiksu `NEXT_PUBLIC_` dla sekretów.
-3. W Supabase uruchom `baza-konta.sql` i ustaw logowanie według README („Konta i prywatne dane”).
+3. W Supabase uruchom `baza-konta.sql` oraz `baza-misje.sql` i ustaw logowanie według README („Konta i prywatne dane”).
 4. W Supabase → Authentication → URL Configuration ustaw **Site URL** na adres z Vercel, a w **Redirect URLs** dodaj `https://twoj-adres.vercel.app/**`. Wpis `http://localhost:3000/**` zostaw.
 5. Przy logowaniu przez Google dodaj adres z Vercel w Google Cloud → Clients → Authorized JavaScript origins. Authorized redirect URIs zostaje bez zmian (adres z Supabase).
 6. Po dodaniu zmiennych opublikuj ponownie: nowe wartości działają dopiero w nowym wdrożeniu.

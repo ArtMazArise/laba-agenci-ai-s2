@@ -1007,3 +1007,45 @@ html[data-layout] :is(.chat-grid, .analysis-results):is([data-arrange="column"],
 .account img, .account-letter { flex: none; width: 30px; height: 30px; border-radius: 50%; }
 .account-letter { display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); font-weight: 700; }
 .account-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Triage i misje */
+.mission-options { display: flex; flex-wrap: wrap; gap: 14px; }
+.mission-options label { flex: 0 1 240px; }
+.mission-meta { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.mission-warning { margin: 14px 0; padding: 10px 14px; border: 1px solid var(--line-accent); border-radius: 10px; background: var(--accent-soft); color: var(--text); font-size: 13px; line-height: 1.5; }
+.triage-summary, .triage-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 14px; }
+.triage-tags { margin: 0; }
+.triage-summary span, .triage-tags span { padding: 5px 11px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); color: var(--text); font-size: 13px; }
+.triage-summary [data-priority="wysoki"], .triage-tags [data-priority="wysoki"] { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.triage-summary [data-priority="średni"], .triage-tags [data-priority="średni"] { border-color: var(--accent); }
+.triage-cards, .mission-list, .mission-runs { list-style: none; display: grid; gap: 14px; margin: 0; padding: 0; }
+.triage-cards > li, .mission-result { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; padding: 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); overflow-wrap: anywhere; }
+.triage-cards > li[data-priority="wysoki"] { border-color: var(--accent); }
+.triage-cards h2, .mission-result h2, .knowledge-form h2 { margin: 0; font-size: 18px; }
+.triage-cards .copy-button { justify-self: start; }
+.triage-cards .mission-warning { margin: 0; }
+.triage-draft { margin: 0; padding: 14px; border-radius: 10px; background: var(--field); color: var(--text); line-height: 1.6; white-space: pre-wrap; }
+.triage-draft mark { padding: 1px 5px; border-radius: 4px; background: var(--accent); color: var(--accent-ink); }
+.mission-list { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); margin-bottom: 18px; }
+.mission-list button { display: grid; align-content: start; gap: 6px; width: 100%; height: 100%; padding: 14px 16px; border-color: var(--line); background: var(--surface); color: var(--text); text-align: left; }
+.mission-list button:hover:enabled { background: var(--surface-hover); }
+.mission-list button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.mission-list small { color: var(--muted); font-weight: 400; line-height: 1.5; }
+.mission-contract { margin: 0; padding: 0; border: 0; }
+.mission-contract dl { display: grid; gap: 6px; margin: 10px 0 0; font-size: 13px; line-height: 1.5; }
+.mission-contract dt { float: left; margin-right: 6px; color: var(--muted); }
+.mission-contract dd { margin: 0; }
+.mission-result { margin-top: 18px; }
+.mission-result h3 { margin: 6px 0 8px; font-size: 15px; color: var(--accent); }
+.mission-result p, .mission-result li { margin-top: 0; line-height: 1.6; }
+.mission-result p { margin-bottom: 0; }
+.mission-result ul, .mission-result ol { display: grid; gap: 6px; margin: 0; padding-left: 22px; }
+.mission-result a { color: var(--accent-text); }
+.mission-result footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding-top: 12px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; text-align: left; }
+.mission-table { overflow-x: auto; }
+.mission-table table { width: 100%; min-width: 480px; border-collapse: collapse; font-size: 14px; }
+.mission-table th, .mission-table td { padding: 10px 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: normal; }
+.mission-table thead th { background: var(--accent-soft); }
+.mission-runs { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.mission-runs summary { padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); cursor: pointer; overflow-wrap: anywhere; }
+.mission-runs summary span { color: var(--muted); font-size: 13px; }

@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { User } from "@/lib/auth";
 import AccountBar from "./account-bar";
 
-const pages = [["/history", "Historia"], ["/profile", "Profil"], ["/upload", "Baza wiedzy"]] as const;
+const pages = [["/history", "Historia"], ["/profile", "Profil"], ["/upload", "Baza wiedzy"], ["/email-triage", "Triage"], ["/misje", "Misje"]] as const;
 
 /** Wspólny nagłówek podstron. Główny napis prowadzi do czatu. */
 export default function PageHeader({ user, current, children }: { user: User; current: typeof pages[number][0]; children: ReactNode }) {

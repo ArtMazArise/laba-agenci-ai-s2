@@ -1,0 +1,5 @@
+v08.01
+- Triage poczty (/email-triage): do 10 maili, każdy w osobnym wywołaniu modelu. Karty z kategorią, priorytetem, uzasadnieniem i szkicem do skopiowania, od najpilniejszych. Ceny i zasady z bazy wiedzy z nazwą dokumentu, braki jako [DO UZUPEŁNIENIA: …]. Dwa zestawy kategorii: ogólny i Studio NovaMAX.
+- Misje (/misje): Raport ze źródłami, Porównanie trzech firm z tabelą i rekomendacją oraz Notatka ze spotkania. Każda misja ma rozwijany kontrakt. Numery źródeł nadaje serwer.
+- Pięć ostatnich wyników notatki zapisanych na koncie. Wymaga skryptu baza-misje.sql.
+- Aplikacja niczego nie wysyła: wynik czyta i zatwierdza człowiek.
