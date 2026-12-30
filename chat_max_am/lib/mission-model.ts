@@ -9,6 +9,8 @@ import { getSetting } from "./settings";
 // Gemini pierwszy: ma własne wyszukiwanie ze źródłami. Kolejność ustala też model domyślny na stronach misji.
 const order: ProviderId[] = ["google", "openai", "anthropic", "openrouter"];
 
+const MAX_OUTPUT = 8000;
+
 function setup(provider: ProviderId) {
   const { modelSetting, enabledSetting } = providerInfo[provider];
   const model = getSetting(modelSetting)?.trim(), connection = connectionFor(provider, model);
@@ -26,6 +28,8 @@ export async function askModel<T>(provider: ProviderId, { schema, instructions, 
   const result = await generateText({
     model: createProviderModel(provider, { apiKey: ready.apiKey, model: ready.model, fetch, strictOutput: true }),
     output: Output.object({ schema }), instructions, prompt: JSON.stringify(data), abortSignal: signal, maxRetries: 1,
+    // Bez limitu OpenRouter rezerwuje środki na najdłuższą możliwą odpowiedź i przy małym saldzie odmawia (402).
+    maxOutputTokens: MAX_OUTPUT,
   });
   return result.output;
 }

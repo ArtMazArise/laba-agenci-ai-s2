@@ -54,6 +54,7 @@ test('źródło tylko z podanych fragmentów, a kwota bez pokrycia dostaje ostrz
   const good = triage.triageCard(0, 'Od: Jan <j@e.pl>\nTemat: Start\nIle?', answer({ szkic: 'Pakiet kosztuje 1500 zł.', fragmenty: [1, 7] }), fragments);
   assert.deepEqual(plain([good.sender, good.subject, good.sources, good.unconfirmed]), ['Jan <j@e.pl>', 'Start', ['Cennik 2026'], []]);
   assert.match(good.draft, /Zespół obsługi$/);
+  assert.equal(triage.triageCard(0, 'Ile?', answer({ szkic: 'Sprawdzimy. Zespół obsługi' }), []).draft, 'Sprawdzimy.\n\nZespół obsługi');
   assert.deepEqual(plain(triage.triageCard(0, 'Ile?', answer({ szkic: 'To 99 zł.' }), fragments).unconfirmed), ['99 zł']);
   assert.deepEqual(plain(triage.triageCard(0, 'Zapłaciłam 240 zł', answer({ szkic: 'Sprawdzimy wpłatę 240,00 zł.' }), []).unconfirmed), []);
 });

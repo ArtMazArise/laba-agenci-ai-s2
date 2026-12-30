@@ -3,3 +3,7 @@ v08.01
 - Misje (/misje): Raport ze źródłami, Porównanie trzech firm z tabelą i rekomendacją oraz Notatka ze spotkania. Każda misja ma rozwijany kontrakt. Numery źródeł nadaje serwer.
 - Pięć ostatnich wyników notatki zapisanych na koncie. Wymaga skryptu baza-misje.sql.
 - Aplikacja niczego nie wysyła: wynik czyta i zatwierdza człowiek.
+
+v08.02
+- Podpis „Zespół obsługi” w szkicu zawsze w osobnej linii.
+- Limit długości odpowiedzi w triage i misjach, żeby OpenRouter rezerwował mniej środków na jedno wywołanie.

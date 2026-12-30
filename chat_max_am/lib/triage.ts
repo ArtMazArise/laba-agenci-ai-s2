@@ -46,9 +46,10 @@ const amounts = (text: string) => [...text.matchAll(/(\d[\d\s.,]*)\s*(?:zł|pln|
 export function triageCard(index: number, mail: string, answer: TriageAnswer, fragments: { title: string; content: string }[]): TriageCard {
   const { sender, subject } = mailHeaders(mail);
   const used = [...new Set(answer.fragmenty)].map((number) => fragments[number - 1]).filter(Boolean);
-  let draft = answer.szkic.trim();
-  if (!draft) return { index, sender: sender || "Nieznany nadawca", subject, error: "Model nie przygotował szkicu. Spróbuj ponownie." };
-  if (!/zespół obsługi/iu.test(draft)) draft += "\n\nZespół obsługi";
+  // Podpis zawsze w osobnej linii, także gdy model dopisał go do ostatniego zdania albo pominął.
+  const text = answer.szkic.trim().replace(/\s*Zespół obsługi\.?$/iu, "");
+  const draft = `${text}\n\nZespół obsługi`;
+  if (!text) return { index, sender: sender || "Nieznany nadawca", subject, error: "Model nie przygotował szkicu. Spróbuj ponownie." };
   const known = new Set(amounts([mail, ...used.map((item) => item.content)].join("\n")).map((item) => item.value));
   return {
     index, sender: sender || answer.nadawca.trim() || "Nieznany nadawca", subject: subject || answer.temat.trim() || "(bez tematu)",
