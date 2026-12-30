@@ -1,0 +1,6 @@
+v11.01
+- Strona powitalna dla niezalogowanych i 15-sekundowa rolka 9:16.
+- Panel administratora: użycie z 7 i 30 dni na wykresach, szacunek kosztów, lista kont z blokowaniem.
+- Wspólna skala tekstu i odstępów, kolory błędów i cienie wspólne dla motywów, tytuł na każdej karcie.
+- Ikony, manifest, tytuł, opis i obrazek podglądu linku.
+- Przykładowe pytanie do kliknięcia w pustej rozmowie.

@@ -1,0 +1,42 @@
+{
+  "name": "max-chatbot",
+  "version": "0.11.1",
+  "private": true,
+  "dependencies": {
+    "@ai-sdk/google": "^4.0.122",
+    "@ai-sdk/react": "^4.0.181",
+    "@openrouter/ai-sdk-provider": "^3.1.0",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.121.0",
+    "ai": "^7.0.177",
+    "next": "^16.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-is": "^19.3.1",
+    "recharts": "^3.11.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "typescript": "^5.0.0"
+  },
+  "scripts": {
+    "publish:prepare": "node scripts/prepare-publish.mjs",
+    "test": "node --experimental-vm-modules tests/calendar-extras.test.mjs && node --experimental-vm-modules tests/calendar-image.test.mjs && node --experimental-vm-modules tests/form-submit.test.mjs && node tests/appearance.test.mjs && node --experimental-vm-modules tests/agent-route.test.mjs && node --experimental-vm-modules tests/chat-route.test.mjs && node --experimental-vm-modules tests/auth.test.mjs && node --experimental-vm-modules tests/chat-tools.test.mjs && node --experimental-vm-modules tests/structured-chat.test.mjs && node --experimental-vm-modules tests/settings.test.mjs && node --experimental-vm-modules tests/public-tools.test.mjs && node --experimental-vm-modules tests/extra-tools.test.mjs && node --experimental-vm-modules tests/chat-timing.test.mjs && node --experimental-vm-modules tests/chat-images.test.mjs && node --experimental-vm-modules tests/image-route.test.mjs && node --experimental-vm-modules tests/response-model.test.mjs && node --experimental-vm-modules tests/clipboard.test.mjs && node --experimental-vm-modules tests/image-download.test.mjs && node --experimental-vm-modules tests/image-upload-preparation.test.mjs && node --experimental-vm-modules tests/agent-limits-dashboard.test.mjs && node --experimental-vm-modules tests/city-panel.test.mjs && node tests/response-card.test.mjs && node tests/city-picker.test.mjs && node tests/agent-budget.test.mjs && node --experimental-vm-modules tests/profile.test.mjs && node --experimental-vm-modules tests/saved-view.test.mjs && node --experimental-vm-modules tests/title.test.mjs && node --experimental-vm-modules tests/knowledge.test.mjs && node --experimental-vm-modules tests/missions.test.mjs && node --experimental-vm-modules tests/automation.test.mjs && node --experimental-vm-modules tests/security.test.mjs",
+    "briefing:test": "node --env-file-if-exists=.env.local scripts/automat.mjs briefing",
+    "briefing:prod": "node --env-file-if-exists=.env.local scripts/automat.mjs briefing-prod",
+    "webhook:test": "node --env-file-if-exists=.env.local scripts/automat.mjs webhook",
+    "webhook:test:zapytanie": "node --env-file-if-exists=.env.local scripts/automat.mjs zapytanie",
+    "webhook:test:bad-secret": "node --env-file-if-exists=.env.local scripts/automat.mjs zly-sekret",
+    "webhook:test:bad-data": "node --env-file-if-exists=.env.local scripts/automat.mjs zle-dane",
+    "dev": "next dev --hostname 0.0.0.0",
+    "build": "next build",
+    "start": "next start --hostname 0.0.0.0"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  }
+}
