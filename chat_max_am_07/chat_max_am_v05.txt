@@ -1,0 +1,41 @@
+v05.00
+Rozpoczęcie serii v05 (trwała pamięć w Supabase). Zmiana numeru wersji, bez zmian funkcjonalnych aplikacji.
+
+v05.01
+Poprawki po przeglądzie kodu. Wyniki narzędzi wymagające reakcji modelu (pogoda bez miasta, limit wyszukiwania Gemini, ponowny obraz) nie kończą już całego zadania błędem. Obraz, kalendarz i wyszukiwanie mają dłuższe limity czasu niż 10 s. Pozostawiona blokada pliku sesji jest usuwana po 10 s, a stan zapisywany tylko po zmianie. Pole w panelu czatu jest zablokowane podczas wspólnej wysyłki, więc wpisana wiadomość nie znika. Ogólne słowa „dodaj”, „zmień” traktowane jako poprawka kalendarza tylko po odpowiedzi z kalendarzem. Usunięto nieskuteczne wyjątki limitu w onStepStart. Nowy test budżetu narzędzi.
+
+v05.02
+Cztery czaty: doszły GPT i Claude (przełączniki w dwóch rzędach, czat, analiza, generator, Asystent podróży). Na telefonie najwyżej dwa aktywne czaty. Pojedynek tylko przy dokładnie dwóch zaznaczonych, w dowolnej parze. Nowe modele w config.json: GLM-5.4 przez OpenRouter, Gemini Helium, GPT-6.2 Sol, Claude Sonnet 5.6. Informacja o braku klucza lub środków. Motywy Święta i Sylwester. Nagłówek panelu nie nachodzi na przyciski, a czaszki nie pojawiają się na telefonie w innych motywach. Pole panelu jest teraz faktycznie blokowane podczas wspólnej wysyłki (w v05.01 blokowany był tylko przycisk).
+
+v05.03
+Trzy i cztery czaty stoją obok siebie na szerokim ekranie. Nowe odpowiedzi są oznaczone jako nieodczytane, a pasek wskazuje czaty poza ekranem; oznaczenie znika po najechaniu. Zaznaczanie bez blokad: czat ponad limit zastępuje najdawniej zaznaczony. W config.json: CHAT_MAX_ACTIVE oraz włączniki dostawców; wyłączony znika z listy. Przy przełączniku widać też „brak środków”. Gemini 3 i nowsze używają krótkiego myślenia, aby mieścić się w limicie czasu.
+
+v05.04
+Trzy ikony układu czatów na pasku: pionowo, w kwadracie i poziomo; wybór zapisuje przeglądarka. Na telefonie do czterech czatów, zawsze pionowo; limit w config.json jako CHAT_MAX_ACTIVE_PHONE. Przyciski pojedynku są ukryte, gdy nie są zaznaczone dokładnie dwa czaty. Pełna treść błędu w wąskim panelu.
+
+v05.05
+Nazwy parametrów według czatów: OPENSOURCE_, GEMINI_, GPT_ i CLAUDE_ z końcówkami API_KEY, MODEL i ENABLED oraz IMAGE_MODEL. Stare nazwy (OPENROUTER_, GOOGLE_GENERATIVE_AI_, OPENAI_, ANTHROPIC_) nie są już czytane. Krótszy .env.example: tylko sekrety i ustawienia serwera.
+
+v05.06
+Wszystkie cztery czaty działają na jednym kluczu OPENROUTER_API_KEY. Wróciły nazwy OPENROUTER_API_KEY i GOOGLE_GENERATIVE_AI_API_KEY (drugi jest opcjonalny); GPT_API_KEY i CLAUDE_API_KEY usunięto. Czat „OpenRouter” nazywa się teraz GLM, a jego parametry to GLM_MODEL i GLM_ENABLED. Krótsze rozumowanie modeli. Nowy model obrazów, bo poprzedni zniknął z OpenRouter. Czat bez klucza ma status „Krypta zamknięta”. Ikona czaszki w karcie przeglądarki.
+
+v05.07
+Status czatu pasuje do motywu: krypta, dynia, kruk, choinka albo zegar; osobny napis, gdy brakuje klucza.
+
+v05.08
+Układ pionowy ma szerokość pojedynczego czatu i stoi na środku, także w analizie wiadomości.
+
+v05.09
+Pytanie „Co o mnie wiesz?” na początku listy propozycji.
+
+v05.10
+Trwała pamięć w Supabase (tylko serwer, lib/supabase.ts). Rozmowy zapisują się raz, po zakończeniu odpowiedzi, osobno dla każdego czatu; po F5 wraca ostatnia. Przycisk „Nowa rozmowa”, strona /history z usuwaniem. Narzędzie zapiszProfil i jeden wiersz profilu dołączany do instrukcji; powitanie po imieniu, strona /profile z edycją. Zapamiętanie ulubionego jedzenia jest wyjątkiem od zakazu tematu jedzenia. Bez SUPABASE_URL i SUPABASE_SECRET_KEY czat działa jak dawniej, bez pamięci. Dopisek w logu serwera wyjaśnia błąd 42501.
+
+v05.11
+Historia pokazuje nazwy czatów przy każdej rozmowie. Po F5 wracają ostatnio wybrane czaty, tryb, wysokość i limit kroków (pamięć przeglądarki). Usuwanie rozmowy działa także bez Cascade w relacji.
+
+v05.12
+Trzy preferencje zmieniające odpowiedzi: branża, poziom wiedzy o AI, długość odpowiedzi. Agent dopytuje o brakujące, zapisuje je przez zapiszProfil, a strona Profil pokazuje je zawsze. Tytuł nowej rozmowy nadaje model po pierwszej odpowiedzi (jedno krótkie wywołanie na rozmowę).
+
+v05.13
+Odmowa na temat jedzenia dotyczy tylko pytań o jedzenie. MAX odpowiada na pytania o zastosowanie AI w pracy, także w gastronomii.
