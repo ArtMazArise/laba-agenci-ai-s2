@@ -69,7 +69,7 @@ Drobna stopka na ekranie logowania i pod czatem pokazuje wersję z `package.json
 
 ## Wspólne pytania i kopiowanie
 
-Pytania są w pliku `config/test-questions.json`, w obiekcie `{ "questions": [...] }`. Plik zawiera pytania testowe, w tym „Daj przepis na dobrą pizzę”. Edytuj listę w tym pliku i zapisz go w repozytorium. W `.env.local` oraz w Vercel używaj wyłącznie przełącznika `CHAT_TEST_QUESTIONS_ENABLED=true` lub `false`. Bez wartości `true` plik nie jest odczytywany. Stara zmienna `CHAT_TEST_QUESTIONS` nie jest już odczytywana i można ją usunąć z ustawień. `{}` lub `{ "questions": [] }` oznacza pustą listę. Po zmianie zmiennej lokalnie uruchom serwer ponownie, a na Vercel wykonaj nowe wdrożenie.
+Pytania są w pliku `config/test-questions.json`, w obiekcie `{ "questions": [...] }`. Plik zawiera pytania testowe, w tym „Daj przepis na dobrą pizzę”. Edytuj listę w tym pliku i zapisz go w repozytorium. Listę włącza `"CHAT_TEST_QUESTIONS_ENABLED": true` w `config.json`; `false` wyłącza odczyt pliku. Zmienne `CHAT_TEST_QUESTIONS` i `CHAT_TEST_QUESTIONS_ENABLED` w `.env.local` i na Vercel są już zbędne. `{}` lub `{ "questions": [] }` oznacza pustą listę. Zmiana na Vercel wymaga commita i nowego wdrożenia.
 
 Pole obok checkboxów pozwala wybrać podpowiedź, zmienić jej treść lub wpisać własną wiadomość. Wyłączony przełącznik lub pusty obiekt/lista w pliku usuwa podpowiedzi, ale pozostawia możliwość pisania. Mały „×” czyści pole. „Wyślij” kieruje tę samą wiadomość równocześnie do zaznaczonych czatów; niezaznaczone modele nie otrzymują zapytań. Podczas pojedynku lub trwającej odpowiedzi wysyłanie jest zablokowane.
 

@@ -226,7 +226,9 @@ async function answer(request: Request, turn: Turn): Promise<Response> {
     const conversationId = body.conversationId;
     // Awaria bazy nie blokuje rozmowy: zapisu do cudzej i tak nie przepuści RLS.
     if (!await ownsConversation(user, conversationId).catch(() => true)) return new Response("MAX: Nie znaleziono rozmowy. Zacznij nową.", { status: 404 });
-    turn.save = (reply) => saveTurn(user, conversationId, provider, asked, reply);
+    const shown = messages.length === 1 ? (lastUser.metadata as { greeting?: unknown } | undefined)?.greeting : undefined;
+    const greeting = typeof shown === "string" && shown.trim() ? shown.trim().slice(0, 500) : undefined;
+    turn.save = (reply) => saveTurn(user, conversationId, provider, asked, reply, greeting);
   }
   const uiCommands = mode === "chat" && !lastUser.parts.some((part) => part.type === "file") ? parseUiSettingCommands(noteText, configuredStepLimit) : undefined;
   if (uiCommands) {
@@ -467,7 +469,7 @@ async function answer(request: Request, turn: Turn): Promise<Response> {
       },
       model: selectedModel,
       tools,
-      ...(!analysis && !duel && !visionRequest ? { prepareStep: ({ steps, initialInstructions }: { steps: { toolResults: { toolName: string }[] }[]; initialInstructions: Instructions | undefined }) => {
+      ...(!analysis && !duel && !visionRequest ? { prepareStep: ({ steps, initialInstructions }: { steps: { toolResults: { toolName: string; output?: unknown }[] }[]; initialInstructions: Instructions | undefined }) => {
         if (simpleConversation || calendarIntent && !calendarRequested) return { activeTools: [], toolChoice: "none" as const };
         const done = new Set(steps.flatMap((step) => step.toolResults.map((result) => result.toolName)));
         const next = orderedScenario ? orderedTools[orderedToolIndex] : requiredTools.find((name) => !done.has(name));
@@ -475,7 +477,9 @@ async function answer(request: Request, turn: Turn): Promise<Response> {
         if (!next && done.has("generujKalendarz")) return { activeTools: [], toolChoice: "none" as const };
         // Instrukcje kroku przechodzą na następne, dlatego bez wymuszania zawsze ustawiamy je od nowa.
         const base = typeof initialInstructions === "string" ? initialInstructions : "";
-        if (!next) return forceTools ? {} : { instructions: base };
+        // Po udanym zapisie profilu model ma odpowiedzieć, a nie zapisywać to samo jeszcze raz.
+        const profileSaved = steps.some((step) => step.toolResults.some((result) => result.toolName === "zapiszProfil" && !!result.output && typeof result.output === "object" && "ok" in result.output && result.output.ok === true));
+        if (!next) return { ...(profileSaved ? { activeTools: Object.keys(tools).filter((name) => name !== "zapiszProfil") } : {}), ...(forceTools ? {} : { instructions: base }) };
         return {
           activeTools: [next],
           ...(forceTools ? { toolChoice: { type: "tool" as const, toolName: next } }

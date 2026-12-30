@@ -31,13 +31,15 @@ export async function createConversation(owner: Owner, title: string): Promise<n
 export async function untitledTurn(owner: Owner, id: number): Promise<{ chat: ProviderId; question: string; answer: string; title: string } | null> {
   const [conversation, messages] = await Promise.all([
     owner.db.from("conversations").select("title").eq("id", id).maybeSingle(),
-    owner.db.from("messages").select("role, content, chat").eq("conversation_id", id).order("id").limit(2),
+    owner.db.from("messages").select("role, content, chat").eq("conversation_id", id).order("id").limit(3),
   ]);
   check(conversation.error, "odczyt tytułu");
   check(messages.error, "odczyt pierwszej odpowiedzi");
-  const [question, answer] = messages.data ?? [], title = conversation.data?.title;
+  const rows = messages.data ?? [];
+  // Rozmowa może zaczynać się od zapisanego powitania.
+  const [question, answer] = rows[0]?.role === "assistant" ? rows.slice(1) : rows, title = conversation.data?.title;
   const chat = providers.find((provider) => provider === answer?.chat);
-  if (!chat || question.role !== "user" || answer.role !== "assistant" || title !== titleFromQuestion(question.content.slice(0, 200))) return null;
+  if (!chat || question?.role !== "user" || answer.role !== "assistant" || title !== titleFromQuestion(question.content.slice(0, 200))) return null;
   return { chat, question: question.content, answer: answer.content, title };
 }
 export async function renameConversation(owner: Owner, id: number, from: string, title: string) {
@@ -45,9 +47,16 @@ export async function renameConversation(owner: Owner, id: number, from: string,
   check(error, "zapis tytułu");
 }
 
-/** Pytanie i odpowiedź w jednym zapisie: obie wiadomości albo żadna. */
-export async function saveTurn(owner: Owner, conversationId: number, chat: ProviderId, question: string, answer: string) {
+/** Pytanie i odpowiedź w jednym zapisie: obie wiadomości albo żadna. Powitanie zapisuje się raz, przed pierwszym pytaniem w czacie. */
+export async function saveTurn(owner: Owner, conversationId: number, chat: ProviderId, question: string, answer: string, greeting?: string) {
+  let first = false;
+  if (greeting) {
+    const { data, error } = await owner.db.from("messages").select("id").eq("conversation_id", conversationId).eq("chat", chat).limit(1);
+    check(error, "sprawdzenie początku rozmowy");
+    first = !data?.length;
+  }
   const { error } = await owner.db.from("messages").insert([
+    ...(first ? [{ conversation_id: conversationId, chat, role: "assistant", content: greeting }] : []),
     { conversation_id: conversationId, chat, role: "user", content: question },
     { conversation_id: conversationId, chat, role: "assistant", content: answer },
   ]);
@@ -65,16 +74,18 @@ export async function loadConversation(owner: Owner, id: number): Promise<SavedC
   check(error, "odczyt rozmowy");
   if (!data?.length) return null;
   const chats: SavedConversation["chats"] = {};
-  const asked = new Map<string, number>();
+  const asked = new Map<string, number>(), greetings: Partial<Record<ProviderId, string>> = {}, whole = data.length < 400;
   for (const row of data.reverse()) {
     if (row.role !== "user" && row.role !== "assistant" || typeof row.content !== "string") continue;
     const chat = providers.find((provider) => provider === row.chat) ?? providers[0];
-    let metadata: { sentAt: number; sharedTurnId: string } | undefined;
+    // Odpowiedź przed pierwszym pytaniem to powitanie. Pokazujemy je, ale nie wysyłamy modelowi.
+    if (whole && row.role === "assistant" && !chats[chat]) { greetings[chat] = row.content; continue; }
+    let metadata: { sentAt: number; sharedTurnId: string; greeting?: string } | undefined;
     if (row.role === "user") {
       // To samo pytanie z kilku czatów ma w kopii całości wystąpić raz.
       const key = `${chat}:${row.content}`, turn = (asked.get(key) ?? 0) + 1;
       asked.set(key, turn);
-      metadata = { sentAt: Date.parse(row.created_at), sharedTurnId: `${turn}:${row.content}` };
+      metadata = { sentAt: Date.parse(row.created_at), sharedTurnId: `${turn}:${row.content}`, ...(!chats[chat] && greetings[chat] ? { greeting: greetings[chat] } : {}) };
     }
     (chats[chat] ??= []).push({ id: `db-${row.id}`, role: row.role, parts: [{ type: "text", text: row.content }], ...(metadata ? { metadata } : {}) });
   }

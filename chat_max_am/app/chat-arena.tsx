@@ -53,7 +53,7 @@ function pasteMessage(event: ClipboardEvent<HTMLInputElement | HTMLTextAreaEleme
 }
 
 /** Pamięć rozmów w bazie; brak oznacza czat bez zapisu (analiza, generator, brak konfiguracji). */
-type ChatMemory = { saved?: SavedConversation["chats"]; ensure: (title: string) => Promise<number | undefined>; answered: () => void };
+type ChatMemory = { greeting: string; saved?: SavedConversation["chats"]; ensure: (title: string) => Promise<number | undefined>; answered: () => void };
 
 function useMaxChat(provider: Provider, mode: "chat" | "analysis", id: string, location?: WeatherLocation, onCompleted?: (message: UIMessage) => void, memory?: ChatMemory) {
   const uiSettings = useContext(StepLimitContext);
@@ -105,7 +105,7 @@ function useMaxChat(provider: Provider, mode: "chat" | "analysis", id: string, l
       lastLocation.current = location;
       const conversationId = lastConversation.current = await memory?.ensure(text || "[obraz]");
       startedAt.current = performance.now();
-      await chat.sendMessage({ text, files, metadata: { sentAt, ...(originalImagePrompt !== undefined ? { originalImagePrompt, exactImagePrompt } : {}), ...(sharedTurnId ? { sharedTurnId } : {}) } }, { body: { maxSteps, mode: mode === "analysis" ? "analyze" : mode, ...(conversationId ? { conversationId } : {}), ...(location ? { location } : {}) } });
+      await chat.sendMessage({ text, files, metadata: { sentAt, ...(memory && !chat.messages.length ? { greeting: memory.greeting } : {}), ...(originalImagePrompt !== undefined ? { originalImagePrompt, exactImagePrompt } : {}), ...(sharedTurnId ? { sharedTurnId } : {}) } }, { body: { maxSteps, mode: mode === "analysis" ? "analyze" : mode, ...(conversationId ? { conversationId } : {}), ...(location ? { location } : {}) } });
     },
     async retryLastRequest() {
       if (retrying.current || chat.status !== "error" || !chat.error) return;
@@ -121,7 +121,7 @@ function useMaxChat(provider: Provider, mode: "chat" | "analysis", id: string, l
       const conversationId = lastConversation.current = await memory?.ensure(text);
       startedAt.current = performance.now();
       lastReply.current = null;
-      await chat.sendMessage({ text, metadata: { sentAt: Date.now() } }, { body: { maxSteps, mode: "duel", ...(conversationId ? { conversationId } : {}), ...(location ? { location } : {}) } });
+      await chat.sendMessage({ text, metadata: { sentAt: Date.now(), ...(memory && !chat.messages.length ? { greeting: memory.greeting } : {}) } }, { body: { maxSteps, mode: "duel", ...(conversationId ? { conversationId } : {}), ...(location ? { location } : {}) } });
       return lastReply.current;
     },
   };
@@ -129,6 +129,8 @@ function useMaxChat(provider: Provider, mode: "chat" | "analysis", id: string, l
 
 type MaxChat = ReturnType<typeof useMaxChat>;
 type MaxChats = Record<Provider, MaxChat>;
+/** Powitanie jest częścią rozmowy: idzie z pierwszym pytaniem i razem z nim trafia do historii. */
+const greetingOf = (message?: UIMessage) => (message?.metadata as { greeting?: string } | undefined)?.greeting;
 type ModelNames = Partial<Record<Provider, string>>;
 
 /** Komplet czatów; hooki zawsze w tej samej liczbie i kolejności, niezależnie od zaznaczeń. */
@@ -476,6 +478,7 @@ function ChatPanel({ greeting, configured, unread, panelProps, chat, title, mode
   const [draft, setDraft] = useState("");
   const attachments = useImageAttachments();
   const conversationRef = useRef<HTMLElement>(null);
+  const shownGreeting = chat.messages.length ? greetingOf(chat.messages[0]) : greeting;
   useEffect(() => {
     const area = conversationRef.current;
     if (area) area.scrollTop = area.scrollHeight;
@@ -506,7 +509,7 @@ function ChatPanel({ greeting, configured, unread, panelProps, chat, title, mode
       <CopyButton text={formatConversation(chat.messages, title, false, chat.responseTimes)} html={formatConversation(chat.messages, title, false, chat.responseTimes, true)} label="Kopiuj czat" /><CopyButton text={formatConversation(chat.messages, title, true, chat.responseTimes)} html={formatConversation(chat.messages, title, true, chat.responseTimes, true)} label="Kopiuj czat z JSON" /><button type="button" className="copy-button clear-chat-button" disabled={chat.isBusy || dueling || generating || (!chat.messages.length && !chat.error)} aria-label={`Wyczyść ${title}`} onClick={() => { if (!chat.isBusy && !dueling) chat.clearConversation(); }}>Wyczyść</button>
     </PanelHeading>
     <section ref={conversationRef} className="conversation" role="log" aria-label={`Rozmowa: ${title}`} aria-live="polite" aria-busy={chat.isBusy}>
-      {greeting && !chat.messages.length && !chat.isBusy && <p className="chat-greeting">{greeting}</p>}
+      {shownGreeting && <p className="chat-greeting">{shownGreeting}</p>}
       {chat.messages.map((item) => {
         const result = messageResult(item);
         const images = messageImageUrls(item);
@@ -666,7 +669,8 @@ function ChatArenaContent({ account, memory, enabled, configured, maxActive = pr
     untitled.current = undefined;
     void authenticatedFetch("/api/history", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "title", id }) }).catch(() => { /* Zostaje tytuł z pytania. */ });
   }
-  const chats = useMaxChats("chat", "", location, undefined, memory ? { saved: memory.conversation?.chats, ensure: ensureConversation, answered: titleConversation } : undefined);
+  const greeting = memory ? `Cześć${userName ? `, ${userName}` : ""}! ${memory.started ? "W czym dziś pomóc?" : firstVisit}` : undefined;
+  const chats = useMaxChats("chat", "", location, undefined, memory && greeting ? { greeting, saved: memory.conversation?.chats, ensure: ensureConversation, answered: titleConversation } : undefined);
   const generators = useMaxChats("chat", "generator-", location);
   const { unread, markRead, panelProps } = useUnreadChats(chats);
   useEffect(() => {
@@ -1067,7 +1071,7 @@ function ChatArenaContent({ account, memory, enabled, configured, maxActive = pr
         {testQuestions.invalid && <p className="questions-error" role="alert">Nie można odczytać listy z config/test-questions.json. Sprawdź plik i format JSON. Nadal możesz wpisać własną wiadomość.</p>}
       </div>
       <div className="chat-grid" {...gridProps} style={{ ...gridProps.style, "--chat-height": `${chatHeight}px` } as CSSProperties}>
-        {providers.filter((provider) => active[provider]).map((provider) => <ChatPanel key={provider} greeting={memory ? `Cześć${userName ? `, ${userName}` : ""}! ${memory.started ? "W czym dziś pomóc?" : firstVisit}` : undefined} configured={configured[provider]} unread={unread.includes(provider)} panelProps={panelProps(provider)} generating={generatingImage} waiting={sendingShared} generationError={imageError} onSendText={(text, files) => sendPanelText(provider, text, files)} chat={chats[provider]} title={chatTitle(provider)} modelName={modelNames[provider]} mode={mode === "analysis" ? "analysis" : "chat"} dueling={dueling} showDuel={pair !== null} canDuel={pair !== null && !busy && !sendingShared} onStartDuel={(text) => startDuel(provider, text)} />)}
+        {providers.filter((provider) => active[provider]).map((provider) => <ChatPanel key={provider} greeting={greeting} configured={configured[provider]} unread={unread.includes(provider)} panelProps={panelProps(provider)} generating={generatingImage} waiting={sendingShared} generationError={imageError} onSendText={(text, files) => sendPanelText(provider, text, files)} chat={chats[provider]} title={chatTitle(provider)} modelName={modelNames[provider]} mode={mode === "analysis" ? "analysis" : "chat"} dueling={dueling} showDuel={pair !== null} canDuel={pair !== null && !busy && !sendingShared} onStartDuel={(text) => startDuel(provider, text)} />)}
       </div>
       {mode === "chat" && <UnreadNotice shown={providers.filter((provider) => active[provider])} unread={unread} onRead={markRead} />}
       <div className="duel-controls">

@@ -78,7 +78,7 @@ async function setup({ env = {}, allowed = true, steps = [], result = valid, fin
     loadProfile: async () => { if (memory.broken) throw Error('offline'); return structuredClone(memory.profile); },
     ownsConversation: async (_owner, id) => { if (memory.broken) throw Error('offline'); return !memory.foreign?.includes(id); },
     saveFacts: async (_owner, facts) => { if (memory.broken) throw Error('offline'); memory.facts.push(facts); return facts; },
-    saveTurn: async (_owner, ...turn) => { if (memory.broken) throw Error('offline'); memory.turns.push(turn); } };
+    saveTurn: async (_owner, ...turn) => { if (memory.broken) throw Error('offline'); memory.turns.push(turn.at(-1) === undefined ? turn.slice(0, -1) : turn); } };
   const memoryModule = new vm.SyntheticModule(Object.keys(memoryValues), function () { for (const [key, value] of Object.entries(memoryValues)) this.setExport(key, value); }, { context });
   const knowledgeValues = { isKnowledgeEnabled: () => !!knowledge, documentTitles: async () => { if (knowledge.broken) throw Error('offline'); return knowledge.titles; },
     searchKnowledge: async (_owner, question) => { knowledge.asked.push(question); return knowledge.fragments; } };
@@ -1140,4 +1140,27 @@ test('cudza rozmowa: 404 przed modelem i bez zapisu', async () => {
   const app = await setup({ memory });
   assert.equal((await app.post({ mode: 'chat', conversationId: 8, messages: user('Cześć') })).response.status, 404);
   assert.equal(app.requests.length + memory.turns.length, 0);
+});
+
+test('profil: po udanym zapisie model nie dostaje drugi raz zapiszProfil i odpowiada', async () => {
+  for (const provider of ['openrouter', 'google', 'openai', 'anthropic']) {
+    const app = await setup({ memory: memoryState(), steps: [{ name: 'zapiszProfil', input: factsInput }] });
+    const out = await app.post({ provider, mode: 'chat', messages: user('taki sobie') });
+    assert.equal(app.requests.length, 2, provider);
+    assert.ok(JSON.stringify(app.requests[0].tools).includes('zapiszProfil'));
+    assert.ok(!JSON.stringify(app.requests[1].tools).includes('zapiszProfil'));
+    assert.ok(JSON.stringify(app.requests[1].tools).includes('kalkulator'));
+    assert.ok(out.chunks.some((c) => c.type === 'data-chat-result'), out.text);
+  }
+});
+
+test('powitanie: zapisuje się z pierwszym pytaniem, model go nie dostaje', async () => {
+  const greet = (greeting) => user('Cześć').map((message) => ({ ...message, metadata: { sentAt: 1, greeting } }));
+  for (const [messages, expected] of [[greet('Cześć! W jakiej branży pracujesz?'), 'Cześć! W jakiej branży pracujesz?'], [greet(7), undefined], [greet('x'.repeat(900)), 'x'.repeat(500)]]) {
+    const memory = memoryState(), app = await setup({ memory });
+    await app.post({ mode: 'chat', conversationId: 5, messages });
+    assert.equal(memory.turns.length, 1);
+    assert.equal(memory.turns[0][4], expected);
+    assert.ok(!JSON.stringify(app.requests.map((request) => request.messages ?? request.contents)).includes('W jakiej branży pracujesz?'));
+  }
 });

@@ -28,7 +28,7 @@ Konta i baza (wymagane, bez nich logowanie jest zablokowane):
 - `NEXT_PUBLIC_SUPABASE_URL`
 - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
 
-Opcjonalne: `CHAT_DUEL_ROUNDS`, `CHAT_TEST_QUESTIONS_ENABLED`. Niepotrzebne od v07: `CHAT_PASSWORD`, `SESSION_SECRET`, `CHAT_MAX_ATTEMPTS`, `BLOB_READ_WRITE_TOKEN`, `SUPABASE_SECRET_KEY`.
+Opcjonalne: `CHAT_DUEL_ROUNDS`. Listę pytań włącza `config.json`. Niepotrzebne od v07: `CHAT_PASSWORD`, `SESSION_SECRET`, `CHAT_MAX_ATTEMPTS`, `BLOB_READ_WRITE_TOKEN`, `SUPABASE_SECRET_KEY`.
 
 Klucze modeli:
 

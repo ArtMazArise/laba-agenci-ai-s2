@@ -977,6 +977,7 @@ html[data-layout] :is(.chat-grid, .analysis-results):is([data-arrange="column"],
 .memory-empty, .chat-greeting { color: var(--muted); line-height: 1.7; }
 .memory-empty a { color: var(--accent); }
 .chat-greeting { margin: 0; }
+.chat-greeting:not(:last-child) { margin-bottom: 18px; }
 .profile-form { flex-direction: column; border: 1px solid var(--line); border-radius: 14px; padding: 20px; }
 .profile-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .profile-row > span, .profile-row > input:first-child { flex: 0 1 200px; }
