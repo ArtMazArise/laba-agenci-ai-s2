@@ -1,12 +1,19 @@
 # Zasady tego projektu
 
 - Pisz po polsku i krótko. Realizuj bieżący krok użytkownika.
-- Widoczna wersja ma format `v08.xx`; obecna to `v08.04`.
+- Widoczna wersja ma format `v09.xx`; obecna to `v09.01`.
 - W oznaczeniu wersji pokazuj tylko numer. Nie dodawaj opisów jego znaczenia ani tematu.
 - Przy kolejnej ukończonej zmianie aplikacji zwiększaj tylko `xx`, raz na spójny zestaw zmian.
-- Prefiks `08` zmieniaj wyłącznie na wyraźny sygnał użytkownika.
-- W `package.json` zachowuj poprawny SemVer: `0.8.4` odpowiada widocznemu `v08.04`. Synchronizuj wersję główną i pakietu głównego w `package-lock.json`. Stopka formatuje ją automatycznie.
+- Prefiks `09` zmieniaj wyłącznie na wyraźny sygnał użytkownika.
+- W `package.json` zachowuj poprawny SemVer: `0.9.1` odpowiada widocznemu `v09.01`. Synchronizuj wersję główną i pakietu głównego w `package-lock.json`. Stopka formatuje ją automatycznie.
 - Nie odczytuj ani nie wypisuj istniejących sekretów. Nie wykonuj samodzielnie płatnych wywołań modeli.
+
+## Dostęp
+
+- Endpoint dla człowieka najpierw wywołuje `requireUser`. Dane osoby czyta tylko jej połączeniem (`user.db`), pod kontrolą RLS.
+- Dwa świadome wyjątki: tabela `briefings` korzysta z klucza secret (`serviceDatabase`), bo wpisy są wspólne, a endpointy dla automatu (`/api/cron/morning`, `/api/webhook`) sprawdzają sekret z nagłówka `Authorization` zamiast zalogowanej osoby. Odmowa to 401, zanim ruszy baza lub model.
+- Kluczem secret nie czytaj rozmów, profili ani bazy wiedzy. Sekretu nie umieszczaj w adresie URL.
+- Agent niczego nie wysyła na zewnątrz.
 
 ## Historia zmian
 

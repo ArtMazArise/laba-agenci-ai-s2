@@ -177,6 +177,35 @@ export function aktualnyCzas(deps: Dependencies = {}, timezone = "Europe/Warsaw"
 }
 
 
+const entities: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const decodeXml = (value: string) => value.replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, "$1").replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(\w+));/gi, (whole, decimal, hex, name) => {
+  if (name) return entities[name.toLowerCase()] ?? whole;
+  const code = decimal ? Number(decimal) : parseInt(hex, 16);
+  return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : whole;
+}).replace(/\s+/g, " ").trim();
+
+/** Najnowsze wiadomości z ostatnich 7 dni z darmowego kanału RSS Google News. */
+export async function wiadomosciRSS(input: { topic: string; count: number }, deps: Dependencies = {}) {
+  const sourceUrl = `https://news.google.com/rss/search?q=${encodeURIComponent(`${input.topic} when:7d`)}&hl=pl&gl=PL&ceid=PL:pl`;
+  try {
+    const timeout = AbortSignal.timeout(10_000);
+    const response = await (deps.fetcher ?? fetch)(sourceUrl, { cache: "no-store", signal: deps.signal ? AbortSignal.any([deps.signal, timeout]) : timeout });
+    if (!response.ok) return failed(`Google News jest niedostępne (HTTP ${response.status}).`, deps);
+    const xml = await response.text();
+    if (!/<rss[\s>]/.test(xml)) return failed("Google News zwróciło nieprawidłowe dane.", deps);
+    const oldest = instant(deps).getTime() - 7 * 86_400_000, seen = new Set<string>();
+    const items = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map(([, item]) => {
+      const field = (name: string) => decodeXml(item.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`))?.[1] ?? "");
+      const source = field("source"), title = field("title");
+      return { title: (source && title.endsWith(` - ${source}`) ? title.slice(0, -source.length - 3) : title).slice(0, 300), source: source.slice(0, 100) || "nieznany serwis", link: field("link"), time: Date.parse(field("pubDate")) };
+    }).filter((item) => item.title && item.link.startsWith("https://") && item.time >= oldest)
+      .sort((left, right) => right.time - left.time)
+      .filter((item) => !seen.has(item.title) && seen.add(item.title)).slice(0, input.count)
+      .map(({ time, ...item }) => ({ ...item, publishedAt: new Date(time).toISOString() }));
+    return { ok: true as const, items, sourceUrl, fetchedAt: instant(deps).toISOString() };
+  } catch { return failed("Nie udało się pobrać wiadomości z Google News.", deps); }
+}
+
 // Kalendarz informacyjny PL: weekendy + ogólnopolskie święta z publicznego API v4.
 export async function dniWolnePL(input: { from: string; to: string }, deps: Dependencies = {}) {
   if (!input || typeof input.from !== "string" || typeof input.to !== "string") return failed("Podaj daty od/do w formacie RRRR-MM-DD.", deps);

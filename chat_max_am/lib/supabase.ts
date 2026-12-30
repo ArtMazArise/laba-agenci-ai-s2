@@ -6,7 +6,7 @@ export const AUTH_COOKIE = "max-auth";
 // Odczyt przez nazwę w nawiasach: wartości nie są wpisywane w kod podczas budowania.
 const env = (name: string) => process.env[name]?.trim();
 
-/** Klucz publishable sam niczego nie otwiera. Klucz secret omijałby RLS, więc go tu nie przyjmujemy. */
+/** Klucz publishable sam niczego nie otwiera. Klucz secret omija RLS, więc jako klucza kont go nie przyjmujemy. */
 export function supabaseSettings() {
   const url = env("NEXT_PUBLIC_SUPABASE_URL") || env("SUPABASE_URL"), key = env("NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY");
   return url && key && !key.startsWith("sb_secret_") ? { url, key } : null;
@@ -40,3 +40,15 @@ export function userDatabase(token: string) {
   return createClient(url, key, { accessToken: async () => token, db: { timeout: 6000 }, global: { fetch: noStore } });
 }
 export type Database = ReturnType<typeof userDatabase>;
+
+/**
+ * Jedyne połączenie z kluczem secret, który omija RLS. Służy wyłącznie tabeli briefings (lib/briefings.ts):
+ * harmonogram i webhook nie mają zalogowanej osoby. Rozmów, profili i bazy wiedzy tędy nie czytamy.
+ * Gdy brakuje zmiennej, zwraca jej nazwę.
+ */
+export function serviceDatabase() {
+  const url = env("NEXT_PUBLIC_SUPABASE_URL") || env("SUPABASE_URL"), key = env("SUPABASE_SECRET_KEY");
+  if (!url) return "NEXT_PUBLIC_SUPABASE_URL";
+  if (!key) return "SUPABASE_SECRET_KEY";
+  return createClient(url, key, { auth: plain, db: { timeout: 6000 }, global: { fetch: noStore } });
+}

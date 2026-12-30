@@ -1049,3 +1049,8 @@ html[data-layout] :is(.chat-grid, .analysis-results):is([data-arrange="column"],
 .mission-runs { grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .mission-runs summary { padding: 12px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); cursor: pointer; overflow-wrap: anywhere; }
 .mission-runs summary span { color: var(--muted); font-size: 13px; }
+.briefing-tag { display: inline-block; margin-left: 6px; padding: 2px 10px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; font-weight: 400; }
+.briefing-tag[data-trigger="cron"] { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.briefing-tag[data-status="ok"] { border-color: var(--accent); }
+.briefing-content { margin: 8px 0 14px; padding: 16px; border-radius: 10px; background: var(--field); color: var(--text); line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
+.briefing-content a { color: var(--accent); }

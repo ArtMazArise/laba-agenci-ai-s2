@@ -11,19 +11,20 @@ const order: ProviderId[] = ["google", "openai", "anthropic", "openrouter"];
 
 const MAX_OUTPUT = 8000;
 
-function setup(provider: ProviderId) {
+function setup(provider: ProviderId, chosen?: string) {
   const { modelSetting, enabledSetting } = providerInfo[provider];
-  const model = getSetting(modelSetting)?.trim(), connection = connectionFor(provider, model);
+  const model = chosen ?? getSetting(modelSetting)?.trim(), connection = connectionFor(provider, model);
   const apiKey = process.env[connections[connection].keyEnv]?.trim();
   return model && apiKey && getSetting(enabledSetting)?.trim().toLowerCase() !== "false" ? { model, apiKey, connection } : null;
 }
 /** Modele do wyboru: tylko włączone i z kluczem. Do przeglądarki trafiają same nazwy. */
-export const missionModels = () => order.filter(setup).map((id) => ({ id, label: providerInfo[id].label }));
+export const missionModels = () => order.filter((id) => setup(id)).map((id) => ({ id, label: providerInfo[id].label }));
 export const isMissionModel = (value: unknown): value is ProviderId => order.some((id) => id === value && setup(id));
 
+type Question<T> = { schema: z.ZodType<T>; instructions: string; data: unknown; signal: AbortSignal };
 /** Jedno wywołanie z wynikiem w ustalonych polach. Kształt sprawdza serwer; inny wynik to błąd. */
-export async function askModel<T>(provider: ProviderId, { schema, instructions, data, signal }: { schema: z.ZodType<T>; instructions: string; data: unknown; signal: AbortSignal }): Promise<T> {
-  const ready = setup(provider);
+export async function askModel<T>(provider: ProviderId, { schema, instructions, data, signal, model }: Question<T> & { model?: string }): Promise<T> {
+  const ready = setup(provider, model);
   if (!ready) throw new Error("Brak konfiguracji modelu.");
   const result = await generateText({
     model: createProviderModel(provider, { apiKey: ready.apiKey, model: ready.model, fetch, strictOutput: true }),
@@ -32,6 +33,15 @@ export async function askModel<T>(provider: ProviderId, { schema, instructions, 
     maxOutputTokens: MAX_OUTPUT,
   });
   return result.output;
+}
+
+/** Model automatów: OPENROUTER_BRIEFING_MODEL, a gdy go nie ma albo zawiedzie, Gemini z czatu. */
+export async function askBriefingModel<T>(question: Question<T>): Promise<T> {
+  const chosen = getSetting("OPENROUTER_BRIEFING_MODEL")?.trim();
+  const ask = (model?: string) => askModel("google", { ...question, model, signal: AbortSignal.any([question.signal, AbortSignal.timeout(40_000)]) });
+  if (!chosen) return ask();
+  try { return await ask(chosen); }
+  catch { console.error("Automat: OPENROUTER_BRIEFING_MODEL nie odpowiedział, używam modelu czatu."); return ask(); }
 }
 
 export type SearchResult = { ok: boolean; text: string; sources: { title: string; url: string }[] };

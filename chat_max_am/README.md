@@ -68,6 +68,15 @@ Kod 42703 lub 42501 w logu serwera: nie uruchomiono `baza-konta.sql`. Publikacja
 - Pięć ostatnich wyników notatki jest zapisanych na koncie. Wcześniej uruchom w SQL Editor `baza-misje.sql`. Bez tabeli misja działa, ale nie zapisuje.
 - Aplikacja niczego nie wysyła.
 
+## Briefing, harmonogram i webhook
+
+- **Briefing** (`GET /api/cron/morning`): pogoda, kursy NBP, dni wolne w ciągu 7 dni, trzy wiadomości z Google News RSS i podsumowanie modelu. Miasto, waluty i temat: `lib/briefing-config.ts`. Status `częściowy` mówi, czego brakuje; `błąd` oznacza, że nie odpowiedziało żadne źródło.
+- **Harmonogram** (`vercel.json`): `0 5 * * 1-5`, czyli dni robocze o 5:00 UTC. Zimą to między 6:00 a 7:00 czasu polskiego, latem między 7:00 a 8:00. Jeden briefing z harmonogramu na dzień.
+- **Webhook** (`POST /api/webhook`): zdarzenie `{ event_id, type, data }`. Typy i zasady: `lib/webhook-events.ts`. To samo `event_id` drugi raz nie tworzy wpisu.
+- Oba endpointy wymagają nagłówka `Authorization: Bearer …` z `CRON_SECRET` albo `WEBHOOK_SECRET`. Wyniki są wspólne: na `/briefings` widzi je każda zalogowana osoba.
+- Przygotowanie: uruchom w SQL Editor `baza-briefingi.sql`, uzupełnij zmienne z `.env.example` i zrestartuj serwer.
+- Testy na działającym serwerze: `npm run briefing:test`, `webhook:test`, `webhook:test:zapytanie`, `webhook:test:bad-secret`, `webhook:test:bad-data`, a dla Vercel `briefing:prod`. Briefing i każde nowe zdarzenie to jedno wywołanie modelu, przy błędzie do czterech.
+
 ## Sprawdzenie bez płatnych wywołań
 
 `npm test` sprawdza konfigurację obu dostawców, historię, błędy oraz naprzemienne tury, przerwanie i zatrzymywanie po błędzie. Testy podstawiają atrapę SDK oraz własne zmienne środowiskowe: nie czytają `.env.local` i nie łączą się z modelami. Pełne sprawdzenie typów po instalacji: `npx tsc --noEmit`.

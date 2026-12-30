@@ -1,0 +1,5 @@
+v09.01
+- Poranny briefing (/api/cron/morning): pogoda, kursy, dni wolne, trzy wiadomości z RSS i podsumowanie. Źródła i daty zapisane osobno, status ok / częściowy / błąd.
+- Harmonogram Vercel Cron w dni robocze o 5:00 UTC, jeden briefing z harmonogramu na dzień.
+- Webhook (/api/webhook) z sekretem, sprawdzaniem danych, dwoma typami zdarzeń i ochroną przed powtórką.
+- Strona /briefings z 20 ostatnimi wpisami. Wymaga skryptu baza-briefingi.sql oraz zmiennych SUPABASE_SECRET_KEY, CRON_SECRET i WEBHOOK_SECRET.
