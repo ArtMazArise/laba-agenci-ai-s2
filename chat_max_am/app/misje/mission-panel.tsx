@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import MicButton from "../mic-button";
 import ModelSelect, { type ModelChoice } from "../model-select";
 import { missionDate, type MissionInfo, type MissionResult, type MissionRun } from "@/lib/mission-types";
 import { postJson } from "@/lib/post-json";
@@ -34,8 +35,8 @@ export default function MissionPanel({ missions, models, runs }: { missions: Mis
       <h2>{mission.name}</h2>
       <details className="message-sources mission-contract"><summary>Kontrakt misji</summary><dl>{Object.entries(contractLabels).map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{mission.contract[key as keyof typeof contractLabels]}</dd></div>)}</dl></details>
       {mission.fields.map((field) => <label key={`${current}-${field.name}`}><span>{field.label}</span>{field.rows
-        ? <textarea rows={field.rows} maxLength={field.max} placeholder={field.placeholder} value={fields[field.name] ?? ""} disabled={!!busy} onChange={(event) => change({ [field.name]: event.target.value })} />
-        : <input maxLength={field.max} placeholder={field.placeholder} value={fields[field.name] ?? ""} disabled={!!busy} onChange={(event) => change({ [field.name]: event.target.value })} />}</label>)}
+        ? <span className="mic-field"><textarea rows={field.rows} maxLength={field.max} placeholder={field.placeholder} value={fields[field.name] ?? ""} disabled={!!busy} onChange={(event) => change({ [field.name]: event.target.value })} /><MicButton disabled={!!busy} /></span>
+        : <span className="mic-field"><input maxLength={field.max} placeholder={field.placeholder} value={fields[field.name] ?? ""} disabled={!!busy} onChange={(event) => change({ [field.name]: event.target.value })} /><MicButton disabled={!!busy} /></span>}</label>)}
       <div className="mission-options"><ModelSelect models={models} value={provider} disabled={!!busy} onChange={setProvider} /></div>
       <div className="profile-actions">
         <button type="submit" disabled={!!busy}>Uruchom misję</button>

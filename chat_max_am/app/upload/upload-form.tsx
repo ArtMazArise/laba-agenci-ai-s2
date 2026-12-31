@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import MicButton from "../mic-button";
 import { MAX_CONTENT, MAX_TITLE, type SplitMode } from "@/lib/knowledge-text";
 
 const stages: Record<string, string> = { split: "Dzielę tekst…", embed: "Tworzę embeddingi…", save: "Zapisuję…" };
@@ -46,8 +47,8 @@ export default function UploadForm() {
     try { await send(false); } catch { fail("Brak połączenia z serwerem. Spróbuj ponownie."); } finally { setBusy(false); }
   }
   return <form className="profile-form knowledge-form" onSubmit={(event) => void submit(event)} noValidate>
-    <label><span>Tytuł (będzie nazwą źródła)</span><input value={title} maxLength={MAX_TITLE} disabled={busy} onChange={(event) => setTitle(event.target.value)} placeholder="np. Cennik 2026" /></label>
-    <label><span>Treść (akapity oddziel pustą linią)</span><textarea value={content} rows={10} maxLength={MAX_CONTENT} disabled={busy} onChange={(event) => setContent(event.target.value)} /></label>
+    <label><span>Tytuł (będzie nazwą źródła)</span><span className="mic-field"><input value={title} maxLength={MAX_TITLE} disabled={busy} onChange={(event) => setTitle(event.target.value)} placeholder="np. Cennik 2026" /><MicButton disabled={busy} /></span></label>
+    <label><span>Treść (akapity oddziel pustą linią)</span><span className="mic-field"><textarea value={content} rows={10} maxLength={MAX_CONTENT} disabled={busy} onChange={(event) => setContent(event.target.value)} /><MicButton disabled={busy} /></span></label>
     <label><span>Podział tekstu</span><select value={split} disabled={busy} onChange={(event) => setSplit(event.target.value as SplitMode)}><option value="akapity">akapity</option><option value="kawalki">stałe kawałki (300 znaków, zakładka 50)</option></select></label>
     <div className="profile-actions">
       <button type="submit" disabled={busy}>Dodaj do bazy wiedzy</button>

@@ -13,6 +13,7 @@ function setup(){
   if(name==='react')return{useState,useRef:initial=>useState({current:initial})[0],useId:()=> 'test-city',useMemo:fn=>fn(),useEffect(){}};
   if(name==='react/jsx-runtime')return{jsx:element,jsxs:element,Fragment:'fragment'};
   if(name==='@/lib/city-options')return{filterCityOptions:query=>options.filter(x=>x.label.toLowerCase().includes(query.toLowerCase()))};
+  if(name==='./mic-button')return{default:'mic'};
   throw Error(name);
  }};
  vm.runInNewContext(ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}}).outputText,context);

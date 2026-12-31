@@ -7,6 +7,7 @@ import { createContext, useContext, useEffect, useId, useRef, useState, type Cli
 import { createDuelPause, duelPrefix, duelTurn, runDuel } from "@/lib/duel";
 import { isDuelConversation, mergeTimeline, type TimelineEntry } from "@/lib/chat-view";
 import duelTopics from "../config/duel-topics.json";
+import MicButton from "./mic-button";
 import type { WeatherLocation } from "@/lib/public-tools";
 import type { SavedConversation } from "@/lib/memory";
 import { keepsSelection, parseSavedView, savedViewKey, type SavedView, type ViewMode } from "@/lib/saved-view";
@@ -330,7 +331,7 @@ function AnalysisWorkspace({ gridProps, active, configured, toggles, modelNames,
     <p className="subtitle">{visionView ? "Dodaj zdjęcie lub grafikę. Otrzymasz konkretny opis widocznych elementów, napisów i kompozycji." : "Wklej wiadomość klienta lub dodaj obraz do analizy."}</p>
     <form className="analysis-form" onSubmit={(event) => void analyze(event)}>
       <label htmlFor="analysis-client-message">{visionView ? "Pytanie do obrazu (opcjonalnie)" : "Wiadomość klienta"}</label>
-      <textarea onKeyDown={submitOnEnter} id="analysis-client-message" rows={7} value={clientMessage} onChange={(event) => setClientMessage(event.target.value)} onPaste={(event) => { if (!attachments.paste(event)) pasteMessage(event, setClientMessage); }} disabled={busy} placeholder={visionView ? "Domyślnie: opis obrazu w trzech konkretnych punktach…" : "Wklej wiadomość klienta…"} />
+      <span className="mic-field"><textarea onKeyDown={submitOnEnter} id="analysis-client-message" rows={7} value={clientMessage} onChange={(event) => setClientMessage(event.target.value)} onPaste={(event) => { if (!attachments.paste(event)) pasteMessage(event, setClientMessage); }} disabled={busy} placeholder={visionView ? "Domyślnie: opis obrazu w trzech konkretnych punktach…" : "Wklej wiadomość klienta…"} /><MicButton disabled={busy} /></span>
       <ImageAttachments attachments={attachments} disabled={busy} />
       {toggles("Analizuj przez", busy)}
       <div className="analysis-action-bar">
@@ -597,6 +598,7 @@ function QuestionPicker({ id, listLabel, placeholder, questions, value, onChange
         }
       }}
       placeholder={placeholder} disabled={disabled} autoComplete="off" />
+    <MicButton disabled={disabled} onText={(text) => { onChange(text); setOpen(false); setHighlighted(-1); }} />
     {value && <button type="button" className="clear-question" aria-label="Wyczyść wiadomość" title="Wyczyść" disabled={disabled} onClick={() => { onChange(""); setFilter(false); setHighlighted(-1); inputRef.current?.focus(); }}>×</button>}
     {questions.length > 0 && <button type="button" className="toggle-questions" aria-label={expanded ? "Zwiń pytania" : "Rozwiń pytania"} aria-expanded={expanded} aria-controls={listId} disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={() => { setOpen(!expanded); setFilter(false); setHighlighted(-1); }}>▾</button>}
     {expanded && <ul id={listId} className="question-options" role="listbox" aria-label={listLabel}>
@@ -1035,7 +1037,7 @@ function ChatArenaContent({ admin = false, account, memory, enabled, configured,
         </div>
         <form className="weather-custom-city" onSubmit={(event) => { event.preventDefault(); void chooseWeatherCity(customWeatherCity); }}>
           <label className="sr-only" htmlFor="weather-custom-city">Inna miejscowość</label>
-          <input id="weather-custom-city" value={customWeatherCity} onChange={(event) => setCustomWeatherCity(event.target.value)} placeholder="Inna miejscowość…" maxLength={100} disabled={sharedDisabled || analysisBusy} />
+          <span className="mic-field"><input id="weather-custom-city" value={customWeatherCity} onChange={(event) => setCustomWeatherCity(event.target.value)} placeholder="Inna miejscowość…" maxLength={100} disabled={sharedDisabled || analysisBusy} /><MicButton disabled={sharedDisabled || analysisBusy} /></span>
           <button type="submit" className="secondary-button" disabled={sharedDisabled || analysisBusy || !customWeatherCity.trim()}>Sprawdź pogodę</button>
         </form>
       </div>}
@@ -1045,7 +1047,7 @@ function ChatArenaContent({ admin = false, account, memory, enabled, configured,
         <p className="message-metadata">Styl marki MAX · stosowany automatycznie</p>
         <form className="analysis-form" onSubmit={(event) => { event.preventDefault(); void generatePicture(generatorPrompt); }}>
           <label htmlFor="generator-prompt">Opis obrazu</label>
-          <textarea onKeyDown={submitOnEnter} id="generator-prompt" rows={2} maxLength={500} value={generatorPrompt} disabled={generatingImage} onChange={(event) => setGeneratorPrompt(event.target.value)} placeholder="Opisz grafikę, którą chcesz wygenerować…" />
+          <span className="mic-field"><textarea onKeyDown={submitOnEnter} id="generator-prompt" rows={2} maxLength={500} value={generatorPrompt} disabled={generatingImage} onChange={(event) => setGeneratorPrompt(event.target.value)} placeholder="Opisz grafikę, którą chcesz wygenerować…" /><MicButton disabled={generatingImage} /></span>
           <small className="message-metadata">{generatorPrompt.length}/500 znaków</small>
           <div className="image-prompt-suggestions" aria-label="Podpowiedzi opisów grafiki">{imagePrompts.prompts.map((item) => <button key={item.label} type="button" className="copy-button" disabled={generatingImage} onClick={() => setGeneratorPrompt(item.prompt)}>{item.label}</button>)}</div>
           {toggles("Zleć generowanie przez", busy || dueling || analysisBusy || generatingImage)}

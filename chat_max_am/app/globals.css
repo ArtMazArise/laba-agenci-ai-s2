@@ -110,7 +110,7 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); ou
 .arena-controls .provider-toggles { flex: 0 0 auto; align-self: stretch; margin: 0; gap: 12px; }
 .shared-composer { display: flex; flex: 1 1 330px; min-width: 0; align-items: center; border: 0; margin: 0; padding: 0; background: transparent; }
 .question-combo { position: relative; flex: 1; min-width: 0; }
-.question-combo textarea { display: block; width: 100%; min-height: 70px; padding: 14px 70px 14px 15px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--text); font: inherit; line-height: 1.5; }
+.question-combo textarea { display: block; width: 100%; min-height: 70px; padding: 14px 104px 14px 15px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--text); font: inherit; line-height: 1.5; }
 .question-combo textarea::placeholder { color: var(--muted); }
 .question-combo textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .clear-question { position: absolute; right: 34px; top: 50%; transform: translateY(-50%); padding: 0 5px; background: transparent; border: 0; color: var(--muted); font-size: 21px; line-height: 1; }
@@ -873,7 +873,7 @@ html[data-layout="mobile"] .dashboard-grid { grid-template-columns:minmax(0,1fr)
 .city-picker { position: relative; flex: 1 1 200px; min-width: 0; }
 .dashboard-form .city-picker > label { display: block; margin-bottom: 6px; }
 .city-picker-input { display: flex; position: relative; }
-.dashboard-form .city-picker-input input { padding-right: 40px; }
+.dashboard-form .city-picker-input input { padding-right: 76px; }
 .city-picker-toggle { position: absolute; right: 1px; top: 1px; bottom: 1px; width: 36px; padding: 0; border: 0; border-radius: 9px; background: var(--field); color: var(--accent-text); }
 .city-picker-options { position: absolute; z-index: 30; top: 100%; left: 0; right: 0; max-height: min(420px, 50dvh); overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 10px 30px var(--shadow); }
 .city-picker-options > button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 8px 12px; text-align: left; border: 0; border-radius: 0; background: var(--surface); color: var(--text); overflow-wrap: anywhere; }
@@ -1080,3 +1080,26 @@ html:has(.login-dialog[open]) { overflow: hidden; }
 .chat-example small { display: block; margin-bottom: 4px; color: var(--muted); }
 /* Rolka jest pełnoekranowa. */
 body:has(.landing) .layout-option, body:has(.reel) .appearance-settings { display: none; }
+
+/* Dyktowanie: przycisk leży w prawym rogu pola. */
+.mic-field { position: relative; display: block; min-width: 0; }
+.mic-field > input { display: block; width: 100%; padding-right: 48px; }
+.mic-field > textarea { display: block; width: 100%; padding-right: 56px; }
+.mic-button { position: absolute; z-index: 1; top: 50%; right: 8px; display: grid; place-items: center; width: 32px; height: 32px; min-height: 0; padding: 0; transform: translateY(-50%); border: 0; border-radius: 50%; background: transparent; color: var(--accent-text); box-shadow: none; }
+.mic-button:hover:enabled { background: var(--accent-soft); color: var(--accent-hover); box-shadow: none; transform: translateY(-50%); }
+.mic-button[aria-pressed="true"] { background: var(--danger); color: var(--field); animation: mic-pulse 1.4s ease-in-out infinite; }
+.mic-field > textarea + .mic-button { top: 8px; right: 18px; transform: none; }
+.question-combo > .mic-button { right: 62px; }
+.city-picker-input > .mic-button { right: 38px; }
+.mic-error { position: absolute; z-index: 40; right: 0; bottom: calc(100% + 6px); max-width: min(320px, 100%); padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--danger); font-size: 13px; line-height: 1.4; box-shadow: 0 10px 30px var(--shadow); }
+.weather-custom-city > .mic-field { flex: 1 1 180px; }
+.profile-row > .mic-field { flex: 1 1 170px; }
+.profile-row > .mic-field:first-child { flex: 0 1 200px; }
+@keyframes mic-pulse { 50% { opacity: .6; } }
+/* Na telefonie przyciski pola stoją jeden pod drugim, żeby zostało miejsce na tekst. */
+@media (max-width: 520px) {
+  html[data-layout] .question-combo textarea, .question-combo textarea { min-height: 104px; padding-right: 46px; }
+  .question-combo > .toggle-questions { top: 6px; height: 30px; min-height: 0; transform: none; }
+  .question-combo > .clear-question { right: 9px; height: 28px; min-height: 0; }
+  .question-combo > .mic-button, .question-combo > .mic-button:hover:enabled { top: auto; right: 6px; bottom: 6px; transform: none; }
+}

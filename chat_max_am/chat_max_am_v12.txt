@@ -15,3 +15,7 @@ v12.04
 - „Pojedynek!” jest osobnym trybem obok zwykłego czatu, z własną rozmową. Zawsze dwóch zawodników, trzeci zastępuje wybranego najdawniej.
 - Każdy zawodnik ma własną listę tematów: rozkminy i zaczepki. MAX-y mogą się lekko obrażać.
 - Pytania o branżę i znajomość AI pojawiają się tylko przy pierwszym wejściu.
+
+v12.05
+- Dyktowanie: przycisk mikrofonu przy polach tekstowych w czacie, pojedynku, analizie, generatorze, pogodzie, dashboardzie, misjach, triage, dokumentach i profilu. Tekst dopisuje się do pola, nic nie wysyła się samo.
+- Mowę rozpoznaje usługa przeglądarki, bez kosztu modeli. Przeglądarka bez tej funkcji pokazuje komunikat.

@@ -23,6 +23,7 @@ Pliki `.env` i `.env.local` są ignorowane przez `.gitignore`. Klucze są używa
 - Zwykły czat: jeden wybrany model. Okno pokazuje wspólny podgląd rozmowy ze wszystkimi modelami, ale każdy model dostaje tylko swoje pytania i odpowiedzi.
 - Pojedynek: zawsze dwa modele, na start dwa pierwsze z kluczem. Trzeci zaznaczony zastępuje wybranego najdawniej. Wspólne pole jest ukryte, a każdy MAX ma własną listę tematów z `config/duel-topics.json`. W Historii pojedynek ma tytuł „Pojedynek: temat” i otwiera się w swoim trybie.
 
+- Mikrofon przy polu dopisuje podyktowany tekst (po polsku), a wysyłasz go sam. Drugie kliknięcie kończy dyktowanie. Działa w Chrome, Edge i Safari, wymaga HTTPS albo localhost. Kod: `app/mic-button.tsx`.
 - `config.json`: `CHAT_MAX_ACTIVE` (1–4) to największa liczba modeli naraz w analizie i generatorze, a `GLM_ENABLED`, `GEMINI_ENABLED`, `GPT_ENABLED`, `CLAUDE_ENABLED` z wartością `false` wyłączają dostawcę w API i usuwają jego checkbox. Klucze pozostają w `.env.local`; wzór to `.env.example`. Po zmianie uruchom serwer ponownie. Do przeglądarki przekazywane są tylko booleany dostępności, bez kluczy.
 - Zmiana modelu nie usuwa historii, a wybór pamięta przeglądarka. Podczas odpowiedzi i pojedynku wybór jest zablokowany. Przy nazwie widać „brak klucza” albo „brak środków”, jeśli ostatnia odpowiedź skończyła się takim błędem.
 - Trzy ikony na pasku wybierają układ czatów i analizy: pionowo, w kwadracie (3–4 czaty w 2×2, 5–9 w 3×3) albo poziomo. Wybór zapisuje przeglądarka. Bez wyboru czaty stoją obok siebie, gdy się mieszczą, a w przeciwnym razie w kwadracie. Układ poziomy na wąskim ekranie przewija się w bok.
@@ -90,6 +91,7 @@ Kod 42703 lub 42501 w logu serwera: nie uruchomiono `baza-konta.sql`. Publikacja
   - Użycie z 7 lub 30 dni. Koszt to szacunek: tokeny × ceny z `lib/model-prices.ts`. Rozmowy wymagają uprawnienia z `baza-panel.sql`.
   - Użytkownicy: blokada działa od następnego pytania i zostawia ślad w `security_events`. Konta administratorów nie da się zablokować.
   - Bezpieczeństwo: alerty, zużycie i 50 ostatnich zdarzeń.
+- **Dyktowanie**: nagranie nie trafia na serwer aplikacji. Rozpoznaje je usługa przeglądarki (w Chrome zwykle serwery Google), więc nie dyktuj danych poufnych.
 - **Strony publiczne**: `/` bez logowania pokazuje stronę powitalną, `/rolka` 15-sekundowy film 9:16 (klawisz R odtwarza od nowa). Teksty: `lib/product.ts`, opis: `PRODUKT.md`.
 
 Sprawdzenie liczb panelu w Supabase (SQL Editor), okres 7 dni:

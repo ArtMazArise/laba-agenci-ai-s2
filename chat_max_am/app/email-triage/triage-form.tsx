@@ -1,6 +1,7 @@
 "use client";
 import { useState, type FormEvent } from "react";
 import CopyButton from "../copy-button";
+import MicButton from "../mic-button";
 import ModelSelect, { type ModelChoice } from "../model-select";
 import { postJson } from "@/lib/post-json";
 import { countPriorities, MAX_MAILS, MAX_TRIAGE_TEXT, triageExamples, triageSets, type TriageCard, type TriageSet } from "@/lib/triage";
@@ -25,7 +26,7 @@ export default function TriageForm({ models }: { models: ModelChoice[] }) {
   }
   return <>
     <form className="profile-form knowledge-form" onSubmit={(event) => void submit(event)} noValidate>
-      <label><span>Maile (najwyżej {MAX_MAILS}, oddziel linią ---)</span><textarea value={text} rows={12} maxLength={MAX_TRIAGE_TEXT} disabled={busy} onChange={(event) => setText(event.target.value)} placeholder={"Od: …\nTemat: …\nTreść\n---\nOd: …"} /></label>
+      <label><span>Maile (najwyżej {MAX_MAILS}, oddziel linią ---)</span><span className="mic-field"><textarea value={text} rows={12} maxLength={MAX_TRIAGE_TEXT} disabled={busy} onChange={(event) => setText(event.target.value)} placeholder={"Od: …\nTemat: …\nTreść\n---\nOd: …"} /><MicButton disabled={busy} /></span></label>
       <div className="mission-options">
         <label><span>Kategorie</span><select value={set} disabled={busy} onChange={(event) => setSet(event.target.value as TriageSet)}>{Object.entries(triageSets).map(([id, item]) => <option key={id} value={id}>{item.label}</option>)}</select></label>
         <ModelSelect models={models} value={provider} disabled={busy} onChange={setProvider} />

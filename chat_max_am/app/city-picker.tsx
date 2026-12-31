@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import MicButton from "./mic-button";
 import { filterCityOptions } from "@/lib/city-options";
 const ROW_HEIGHT = 56, WINDOW_SIZE = 24;
 export default function CityPicker({ label, value, onChange, disabled }: { label: string; value: string; onChange: (value: string) => void; disabled: boolean }) {
@@ -27,6 +28,7 @@ export default function CityPicker({ label, value, onChange, disabled }: { label
         if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); setOpen(true); setHighlight((old) => Math.max(0, Math.min(options.length - 1, old + (event.key === "ArrowDown" ? 1 : -1)))); }
         if (event.key === "Enter" && open && highlight >= 0 && options[highlight]) { event.preventDefault(); choose(options[highlight].value); }
       }} />
+      <MicButton disabled={disabled} onText={choose} />
       <button type="button" className="city-picker-toggle" aria-label={`Pokaż listę: ${label}`} disabled={disabled} onClick={() => { setFilter(false); setOpen(!open); setHighlight(-1); resetScroll(); }}>▾</button>
     </div>
     {open && !disabled && <div className="city-picker-options" role="listbox" id={`${id}-list`} aria-label={`Propozycje: ${label}`} ref={list} onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}>

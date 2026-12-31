@@ -1,5 +1,6 @@
 "use client";
 import { useRef, useState, type FormEvent } from "react";
+import MicButton from "../mic-button";
 import { guidedPreferences, type Profile } from "@/lib/profile";
 
 type Row = { id: number; key: string; value: string };
@@ -29,10 +30,10 @@ export default function ProfileForm({ initial }: { initial: Profile }) {
     void send({ action: "save", name, preferences: Object.fromEntries(rows.filter((row) => row.key.trim() && row.value.trim()).map((row) => [row.key, row.value])) }, "Zapisano.");
   }
   return <form className="profile-form" onSubmit={save}>
-    <label className="profile-row"><span>Imię</span><input value={name} maxLength={80} disabled={busy} onChange={(event) => setName(event.target.value)} placeholder="Jak się do Ciebie zwracać?" /></label>
+    <label className="profile-row"><span>Imię</span><span className="mic-field"><input value={name} maxLength={80} disabled={busy} onChange={(event) => setName(event.target.value)} placeholder="Jak się do Ciebie zwracać?" /><MicButton disabled={busy} /></span></label>
     {rows.map((row) => <div className="profile-row" key={row.id}>
-      <input aria-label="Nazwa" value={row.key} maxLength={60} disabled={busy} onChange={(event) => change(row.id, { key: event.target.value })} placeholder="np. miasto" />
-      <input aria-label={`Wartość: ${row.key}`} value={row.value} placeholder={guidedPreferences[row.key as keyof typeof guidedPreferences]} maxLength={300} disabled={busy} onChange={(event) => change(row.id, { value: event.target.value })} />
+      <span className="mic-field"><input aria-label="Nazwa" value={row.key} maxLength={60} disabled={busy} onChange={(event) => change(row.id, { key: event.target.value })} placeholder="np. miasto" /><MicButton disabled={busy} /></span>
+      <span className="mic-field"><input aria-label={`Wartość: ${row.key}`} value={row.value} placeholder={guidedPreferences[row.key as keyof typeof guidedPreferences]} maxLength={300} disabled={busy} onChange={(event) => change(row.id, { value: event.target.value })} /><MicButton disabled={busy} /></span>
       <button type="button" className="copy-button" disabled={busy} aria-label={`Usuń: ${row.key}`} onClick={() => setRows((old) => old.filter((item) => item.id !== row.id))}>Usuń</button>
     </div>)}
     <div className="profile-actions">
