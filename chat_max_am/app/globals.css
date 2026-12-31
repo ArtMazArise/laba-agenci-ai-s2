@@ -79,22 +79,11 @@ input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); ou
 .footer-note { text-align: center; color: var(--muted); font-size: var(--text-small); margin-top: 20px; letter-spacing: 1px; }
 .build-info { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin: 12px 0 0; color: var(--muted); font-size: var(--text-small); line-height: 1.6; text-align: center; }
 .build-info span { color: var(--muted); }
-.login-page { width: min(560px, calc(100% - 32px)); margin: 12vh auto; }
 .login-card { background: var(--surface); border: 1px solid var(--line-accent); border-radius: 16px; padding: 28px; box-shadow: 0 24px 100px var(--shadow); }
-.login-card h1 { font-size: 36px; }
+.login-card h2 { font-size: 36px; }
 .login-card form { margin-top: 24px; padding: 0; border: 0; background: transparent; flex-wrap: wrap; }
 .login-card .chat-error { margin-top: 18px; border: 1px solid var(--danger-line); border-radius: 8px; }
-.login-scene .skeleton-left { left: max(20px, calc(50% - 440px)); }
-.login-scene .skeleton-right { right: max(20px, calc(50% - 440px)); }
-.login-scene .skeleton { top: 25%; width: 130px; opacity: .8; }
-.login-scene .floating-skull { opacity: .55; }
 .login-card .usage-note { margin: 16px 0 0; }
-@media (max-width: 900px) {
-  .login-page { margin-top: 185px; }
-  .login-scene .skeleton { top: 15px; width: 65px; }
-  .login-scene .skeleton-left { left: calc(50% - 95px); right: auto; }
-  .login-scene .skeleton-right { right: calc(50% - 95px); }
-}
 .arena-header-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .arena-header-row .eyebrow { margin: 0; min-width: 0; }
 .arena-header-row .eyebrow span { flex-shrink: 0; }
@@ -440,9 +429,8 @@ input, .question-combo textarea, .analysis-form textarea, .chat-grid form textar
 .generated-image, .message-image { border-radius: 12px; }
 .image-preview-dialog { background: var(--surface); color: var(--text); border-color: var(--line-accent); }
 .image-preview-dialog .generator-actions { background: var(--surface); }
-.login-page { width: min(520px, calc(100% - 32px)); margin: max(64px, 8vh) auto 40px; }
 .login-card { background: var(--surface); padding: 36px; border-color: var(--line); border-radius: 24px; box-shadow: 0 20px 80px var(--shadow); }
-.login-card h1 { margin-top: 24px; font-size: 38px; letter-spacing: -1.2px; }
+.login-card h2 { margin-top: 24px; font-size: 38px; letter-spacing: -1.2px; }
 .login-card form { gap: 12px; margin-top: 28px; }
 .login-card input { min-width: 0; width: 100%; flex: 1 1 220px; min-height: 52px; }
 .login-card button[type="submit"] { min-height: 52px; flex: 1 1 100%; }
@@ -450,7 +438,6 @@ input, .question-combo textarea, .analysis-form textarea, .chat-grid form textar
 .skeleton-left { left: max(4px, calc(50% - 800px)); }
 .skeleton-right { right: max(4px, calc(50% - 800px)); }
 .floating-skull { color: var(--decoration); opacity: .18; }
-.login-scene .skeleton { width: 110px; opacity: .6; top: 32%; }
 html:not([data-theme="skeleton"]) .haunted-scene :is(.skeleton, .floating-skull) { display: none; }
 .appearance-settings { position: relative; z-index: 60; border-bottom: 1px solid var(--line); background: var(--page); }
 .appearance-inner { width: min(1380px, calc(100% - 64px)); min-height: 70px; margin: auto; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; padding-block: 12px; }
@@ -517,11 +504,10 @@ html:not([data-layout="desktop"]) .generator-toolbar > .chat-mode-buttons { grid
 html:not([data-layout="desktop"]) .generator-toolbar > .generator-actions { justify-content: center; }
 html:not([data-layout="desktop"]) .chat-height-controls .height-editor { grid-row: 2; justify-self: center; }
 html:not([data-layout="desktop"]) .chat-resizer { font-size: var(--text-small); padding-inline: 6px; }
-html:not([data-layout="desktop"]) .login-page { width: calc(100% - 24px); max-width: 520px; margin-top: 40px; }
 html:not([data-layout="desktop"]) .login-card { padding: 26px 22px; }
-html:not([data-layout="desktop"]) .login-card h1 { font-size: 34px; }
+html:not([data-layout="desktop"]) .login-card h2 { font-size: 34px; }
 html:not([data-layout="desktop"]) .login-card input { font-size: 16px; }
-html:not([data-layout="desktop"]) .login-scene .skeleton, html:not([data-layout="desktop"]) .skeleton { opacity: .15; width: 60px; top: 26%; }
+html:not([data-layout="desktop"]) .skeleton { opacity: .15; width: 60px; top: 26%; }
 html:not([data-layout="desktop"]) .exact-image-prompt { font-size: 13px; }
 html:not([data-layout="desktop"]) .chat-retry { align-items: flex-start; }
 html:not([data-layout="desktop"]) .chat-retry button { min-height: 44px; }
@@ -578,11 +564,10 @@ html[data-layout="mobile"] .generator-toolbar > .chat-mode-buttons { grid-row: 1
 html[data-layout="mobile"] .generator-toolbar > .generator-actions { justify-content: center; }
 html[data-layout="mobile"] .chat-height-controls .height-editor { grid-row: 2; justify-self: center; }
 html[data-layout="mobile"] .chat-resizer { font-size: var(--text-small); padding-inline: 6px; }
-html[data-layout="mobile"] .login-page { width: calc(100% - 24px); max-width: 520px; margin-top: 40px; }
 html[data-layout="mobile"] .login-card { padding: 26px 22px; }
-html[data-layout="mobile"] .login-card h1 { font-size: 34px; }
+html[data-layout="mobile"] .login-card h2 { font-size: 34px; }
 html[data-layout="mobile"] .login-card input { font-size: 16px; }
-html[data-layout="mobile"] .login-scene .skeleton, html[data-layout="mobile"] .skeleton { opacity: .15; width: 60px; top: 26%; }
+html[data-layout="mobile"] .skeleton { opacity: .15; width: 60px; top: 26%; }
 html[data-layout="mobile"] .exact-image-prompt { font-size: 13px; }
 html[data-layout="mobile"] .chat-retry { align-items: flex-start; }
 html[data-layout="mobile"] .chat-retry button { min-height: 44px; }
@@ -756,13 +741,13 @@ html[data-layout="mobile"] .skull-three { right: max(6px, calc(50% - 405px)); bo
 :root[data-theme="newyear"] .theme-intro-newyear { display: inline; }
 
 /* Ikona przy nazwie AI odpowiada faktycznemu motywowi, również Auto. */
-.panel-identity > .panel-theme-icon { display: none; color: var(--accent-text); }
-.panel-identity > .panel-theme-skeleton { display: block; }
-:root:not([data-theme="skeleton"]) .panel-identity > .panel-theme-skeleton { display: none; }
-:root[data-theme="halloween"] .panel-identity > .panel-theme-halloween,
-:root[data-theme="gothic"] .panel-identity > .panel-theme-gothic,
-:root[data-theme="christmas"] .panel-identity > .panel-theme-christmas,
-:root[data-theme="newyear"] .panel-identity > .panel-theme-newyear { display: block; }
+:is(.panel-identity, .theme-mark) > .panel-theme-icon { display: none; color: var(--accent-text); }
+:is(.panel-identity, .theme-mark) > .panel-theme-skeleton { display: block; }
+:root:not([data-theme="skeleton"]) :is(.panel-identity, .theme-mark) > .panel-theme-skeleton { display: none; }
+:root[data-theme="halloween"] :is(.panel-identity, .theme-mark) > .panel-theme-halloween,
+:root[data-theme="gothic"] :is(.panel-identity, .theme-mark) > .panel-theme-gothic,
+:root[data-theme="christmas"] :is(.panel-identity, .theme-mark) > .panel-theme-christmas,
+:root[data-theme="newyear"] :is(.panel-identity, .theme-mark) > .panel-theme-newyear { display: block; }
 
 .local-step-limit { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin: 0 0 18px; color: var(--muted); font-size: 12px; }
 .local-step-limit label { display: flex; align-items: center; gap: 8px; }
@@ -1002,6 +987,14 @@ a:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px soli
 .knowledge-form select option { background: var(--surface); color: var(--text); }
 
 /* Konta */
+html:has(.login-dialog) { scrollbar-gutter: stable; }
+html:has(.login-dialog[open]) { overflow: hidden; }
+.login-dialog { width: min(520px, calc(100% - 24px)); max-width: none; max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow: auto; overscroll-behavior: contain; border: 0; border-radius: 24px; background: transparent; color: var(--text); }
+.login-dialog::backdrop { background: rgb(0 0 0 / 65%); backdrop-filter: blur(4px); }
+.login-dialog .login-card { position: relative; box-shadow: none; }
+.login-dialog .login-card h2 { margin: 0; padding-right: 48px; line-height: 1.15; }
+.login-close { position: absolute; top: 16px; right: 16px; width: 44px; height: 44px; padding: 0; border-color: transparent; background: transparent; color: var(--muted); font-size: 28px; line-height: 1; }
+.login-close:hover:enabled { background: var(--accent-soft); color: var(--text); box-shadow: none; }
 .login-tabs { display: flex; gap: 8px; margin-top: 20px; }
 .login-tabs button { flex: 1; min-height: 44px; }
 .login-card form label { flex: 1 1 100%; margin-bottom: -6px; font-size: 14px; color: var(--muted); }

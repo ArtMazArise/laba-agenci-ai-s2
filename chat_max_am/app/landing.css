@@ -6,6 +6,15 @@
 .landing section { padding: clamp(48px, 7vw, 88px) 0; }
 .landing-nav { position: relative; display: flex; justify-content: space-between; align-items: center; width: min(1180px, calc(100% - 40px)); margin: 0 auto; padding: 18px 0; }
 .landing-nav a { padding: 10px 0; color: var(--accent-text); }
+.landing-nav b { display: flex; align-items: center; gap: 10px; }
+.theme-mark { display: inline-flex; }
+.theme-mark svg { width: 30px; height: 30px; overflow: visible; }
+.landing-mascot { animation: bob 6s ease-in-out infinite; filter: drop-shadow(0 0 22px var(--glow)); }
+.landing-mascot svg { width: 100px; height: 100px; }
+.landing-demo .landing-mascot { position: absolute; top: -62px; right: 26px; }
+.landing-end .landing-mascot { margin-bottom: 24px; }
+.landing-icon { display: block; width: 38px; height: 38px; margin-bottom: 16px; color: var(--accent); }
+.landing-who dt .landing-icon { flex: none; width: 26px; height: 26px; margin: 0; }
 .landing-sky { position: absolute; inset: 0 0 auto; height: 900px; overflow: hidden; pointer-events: none; mask-image: linear-gradient(#000 60%, transparent); }
 .landing-sky::before { content: ""; position: absolute; inset: 0; opacity: .35; background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% 72px, linear-gradient(90deg, var(--line) 1px, transparent 1px) 0 0 / 72px 100%; mask-image: radial-gradient(ellipse at 70% 30%, #000, transparent 65%); }
 .landing-sky i { position: absolute; width: 520px; height: 520px; border-radius: 50%; background: radial-gradient(circle, var(--accent), transparent 65%); opacity: .13; animation: drift 24s ease-in-out infinite alternate; }
@@ -20,7 +29,7 @@
 .landing-start:hover { transform: translateY(-3px); background: var(--accent-hover); }
 .landing-start:active { transform: scale(.97); }
 .landing a:focus-visible, .landing summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-.landing-demo { margin: 0; padding: 24px; border: 1px solid var(--line-accent); border-radius: 20px; background: var(--surface); box-shadow: 0 30px 80px #0003; }
+.landing-demo { position: relative; margin: 0; padding: 24px; border: 1px solid var(--line-accent); border-radius: 20px; background: var(--surface); box-shadow: 0 30px 80px #0003; }
 .landing-demo figcaption { margin-bottom: 18px; color: var(--accent); font-size: 14px; font-weight: 700; }
 .landing-demo p { padding: 14px 18px; border-radius: 14px; font-size: 16px; color: var(--text); }
 .landing-ask { margin: 0 0 14px 32px !important; background: var(--accent-soft); animation: rise .6s both .3s; }
@@ -44,7 +53,7 @@
 .landing-who dl { margin: 0; }
 .landing-who dl div { padding: 22px 0; border-bottom: 1px solid var(--line); }
 .landing-who dl div:first-child { padding-top: 0; }
-.landing-who dt { margin-bottom: 6px; font-size: 20px; font-weight: 700; }
+.landing-who dt { display: flex; align-items: center; gap: 12px; margin-bottom: 6px; font-size: 20px; font-weight: 700; }
 .landing-faq { max-width: 780px; margin: 0 auto; }
 .landing-faq h2 { margin-bottom: 26px; }
 .landing-faq details { border-top: 1px solid var(--line); }
@@ -56,11 +65,15 @@
 .landing-foot { padding: 28px; border-top: 1px solid var(--line); color: var(--muted); text-align: center; }
 @keyframes drift { to { transform: translate(90px, 60px) scale(1.15); } }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+@keyframes bob { 50% { transform: translateY(-10px) rotate(4deg); } }
 @keyframes appear { from { opacity: 0; } }
 @supports (animation-timeline: view()) { .reveal { animation: rise linear both; animation-timeline: view(); animation-range: entry 0% entry 35%; } }
+.landing .landing-scene .skull-two { display: none !important; }
+/* Postacie po bokach tylko tam, gdzie zostaje wolny margines. */
+@media (max-width: 1420px) { .landing .landing-scene :is(.decor-rail, .skeleton, .floating-skull) { display: none !important; } }
 @media (max-width: 800px) {
   .landing .landing-hero, .landing-change, .landing-who, .landing-steps ol { grid-template-columns: minmax(0, 1fr); }
-  .landing .landing-hero { gap: 40px; padding-top: 16px; }
+  .landing .landing-hero { gap: 84px; padding-top: 16px; }
   .landing-hero > div > p { margin-bottom: 22px; }
   .landing-change > div { border-radius: 20px 20px 0 0; }
   .landing-change > div + div { border-radius: 0 0 20px 20px; }

@@ -1,2 +1,8 @@
 v12.01
 - Pięć kafelków panelu mieści się w jednym rzędzie.
+
+v12.02
+- Logowanie i zakładanie konta otwiera się w okienku nad stroną powitalną, także po wejściu na /login. Zamknięcie okienka wraca na stronę główną.
+- Po wylogowaniu widać stronę powitalną.
+- Numer wersji jest w stopce strony powitalnej.
+- Strona powitalna ma ikony i znak wybranego motywu, a na szerokim ekranie postacie po bokach.

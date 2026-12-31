@@ -26,7 +26,7 @@ export default function AccountBar({ account, beforeLogout }: { account: Account
       const response = await fetch("/api/logout", { method: "POST" });
       if (!response.ok) throw new Error("Logout failed");
       document.body.hidden = true;
-      window.location.replace("/login");
+      window.location.replace("/");
     } catch { setError("Nie udało się wylogować. Spróbuj ponownie."); setPending(false); }
   }
   const label = account.name || account.email || "Konto";
