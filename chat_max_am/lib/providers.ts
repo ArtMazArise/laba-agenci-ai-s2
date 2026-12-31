@@ -55,6 +55,16 @@ export function initialSelection(enabled: ProviderFlags, configured: ProviderFla
   return (ready.length ? ready : allowed).slice(0, 1);
 }
 
+/** Para do pojedynku: dwa ostatnio wybrane czaty, a brakujące miejsca zajmują pierwsze z listy, najpierw te z kluczem. */
+export function pairSelection(order: ProviderId[], enabled: ProviderFlags, configured: ProviderFlags): ProviderId[] {
+  const chosen = activeSelection(order, enabled, 2);
+  const others = providers.filter((provider) => enabled[provider] && !chosen.includes(provider));
+  return [...chosen, ...others.filter((provider) => configured[provider]), ...others.filter((provider) => !configured[provider])].slice(0, 2);
+}
+
+/** Zawsze dwa zaznaczenia: trzeci czat zastępuje wybranego najdawniej, a odznaczyć się nie da. */
+export const choosePair = (pair: ProviderId[], provider: ProviderId) => pair.includes(provider) ? pair : [...pair, provider].slice(-2);
+
 /** Pojedynek toczą dokładnie dwa zaznaczone czaty. */
 export function duelPair(active: ProviderFlags): [ProviderId, ProviderId] | null {
   const pair = providers.filter((provider) => active[provider]);

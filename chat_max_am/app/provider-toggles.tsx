@@ -19,7 +19,7 @@ export function usePhoneLayout() {
   return useSyncExternalStore(subscribe, isPhoneLayout, () => false);
 }
 
-export default function ProviderToggles({ legend, active, enabled, configured, issues = {}, disabled, limit, onToggle }: {
+export default function ProviderToggles({ legend, active, enabled, configured, issues = {}, disabled, limit, choice, onToggle }: {
   legend: string;
   active: ProviderFlags;
   enabled: ProviderFlags;
@@ -29,6 +29,8 @@ export default function ProviderToggles({ legend, active, enabled, configured, i
   disabled: boolean;
   /** Największa liczba zaznaczeń naraz; kolejne zastępuje najdawniejsze. */
   limit: number;
+  /** Czat: jeden model. Pojedynek: zawsze dwa. Bez tego: dowolna liczba do limitu. */
+  choice?: "one" | "pair";
   onToggle: (provider: ProviderId, checked: boolean) => void;
 }) {
   // Dostawca wyłączony w konfiguracji znika z listy.
@@ -37,9 +39,10 @@ export default function ProviderToggles({ legend, active, enabled, configured, i
     <legend>{legend}</legend>
     {available.map((provider) => <label key={provider}>
       {/* Bez autoComplete przeglądarka po powrocie na stronę wstawia dawne zaznaczenia, niezgodne z widocznymi czatami. */}
-      <input type="checkbox" autoComplete="off" checked={active[provider]} onChange={(event) => onToggle(provider, event.target.checked)} />
+      <input type={choice === "one" ? "radio" : "checkbox"} name={choice === "one" ? "chat-provider" : undefined} autoComplete="off" checked={active[provider]} onChange={(event) => onToggle(provider, event.target.checked)} />
       <span>{providerInfo[provider].label}{!configured[provider] ? <small title="Uzupełnij klucz API w konfiguracji serwera">brak klucza</small> : issues[provider] && <small>{issues[provider]}</small>}</span>
     </label>)}
-    {limit < available.length && <small className="provider-limit">{limit === 1 ? "Jeden czat naraz. Nowy wybór zastępuje poprzedni." : `Najwyżej ${limit} naraz. Kolejny zastępuje najdawniej zaznaczony.`}</small>}
+    {choice === "pair" && available.length > 2 && <small className="provider-limit">Zawsze dwa. Trzeci zastępuje wybranego najdawniej.</small>}
+    {!choice && limit < available.length && <small className="provider-limit">{limit === 1 ? "Jeden czat naraz. Nowy wybór zastępuje poprzedni." : `Najwyżej ${limit} naraz. Kolejny zastępuje najdawniej zaznaczony.`}</small>}
   </fieldset>;
 }

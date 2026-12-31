@@ -18,14 +18,16 @@ Pliki `.env` i `.env.local` są ignorowane przez `.gitignore`. Klucze są używa
 
 ## Czaty i pojedynek
 
-Pojedynek jest dostępny tylko przy dokładnie dwóch zaznaczonych czatach, w dowolnej parze. W układzie telefonu (szerokość do 850 px albo wybrany „Telefon”) czaty są zawsze jeden pod drugim, a ich liczbę ogranicza `CHAT_MAX_ACTIVE_PHONE`. Kolejny zaznaczony ponad limit zastępuje najdawniej zaznaczony. Przy innej liczbie niż dwa przyciski pojedynku są ukryte. Na start zaznaczone są najwyżej dwa pierwsze czaty, które mają klucz.
+„Zwykły czat” i „Pojedynek!” to osobne tryby z osobnymi rozmowami.
 
-- `config.json`: `CHAT_MAX_ACTIVE` (1–4) to największa liczba czatów naraz, a `GLM_ENABLED`, `GEMINI_ENABLED`, `GPT_ENABLED`, `CLAUDE_ENABLED` z wartością `false` wyłączają dostawcę w API i usuwają jego checkbox. Klucze pozostają w `.env.local`; wzór to `.env.example`. Po zmianie uruchom serwer ponownie. Do przeglądarki przekazywane są tylko booleany dostępności, bez kluczy.
-- Checkboxy „Aktywne czaty” na stronie pozwalają przełączyć się na od jednego do czterech dostępnych modeli bez edycji plików. Ukrycie okna nie usuwa historii; wybór obowiązuje do odświeżenia strony. Podczas odpowiedzi i pojedynku checkboxy są zablokowane. Przy nazwie widać „brak klucza” albo „brak środków”, jeśli ostatnia odpowiedź skończyła się takim błędem.
+- Zwykły czat: jeden wybrany model. Okno pokazuje wspólny podgląd rozmowy ze wszystkimi modelami, ale każdy model dostaje tylko swoje pytania i odpowiedzi.
+- Pojedynek: zawsze dwa modele, na start dwa pierwsze z kluczem. Trzeci zaznaczony zastępuje wybranego najdawniej. Wspólne pole jest ukryte, a każdy MAX ma własną listę tematów z `config/duel-topics.json`. W Historii pojedynek ma tytuł „Pojedynek: temat” i otwiera się w swoim trybie.
+
+- `config.json`: `CHAT_MAX_ACTIVE` (1–4) to największa liczba modeli naraz w analizie i generatorze, a `GLM_ENABLED`, `GEMINI_ENABLED`, `GPT_ENABLED`, `CLAUDE_ENABLED` z wartością `false` wyłączają dostawcę w API i usuwają jego checkbox. Klucze pozostają w `.env.local`; wzór to `.env.example`. Po zmianie uruchom serwer ponownie. Do przeglądarki przekazywane są tylko booleany dostępności, bez kluczy.
+- Zmiana modelu nie usuwa historii, a wybór pamięta przeglądarka. Podczas odpowiedzi i pojedynku wybór jest zablokowany. Przy nazwie widać „brak klucza” albo „brak środków”, jeśli ostatnia odpowiedź skończyła się takim błędem.
 - Trzy ikony na pasku wybierają układ czatów i analizy: pionowo, w kwadracie (3–4 czaty w 2×2, 5–9 w 3×3) albo poziomo. Wybór zapisuje przeglądarka. Bez wyboru czaty stoją obok siebie, gdy się mieszczą, a w przeciwnym razie w kwadracie. Układ poziomy na wąskim ekranie przewija się w bok.
 - Nowa odpowiedź oznacza panel jako nieodczytany. Gdy panel jest poza ekranem, pasek „Nieodczytane: …” przewija do niego. Oznaczenie znika po najechaniu, kliknięciu lub fokusie, a na ekranie dotykowym także po chwili z panelem na widoku.
-- Własne pole pod każdym oknem wysyła wiadomość tylko do tego dostawcy.
-- Obok „Ślij” przy każdym czacie jest „Pojedynek!”. Wpisz temat w polu tego MAX-a, który ma zacząć, i kliknij jego „Pojedynek!”. Oba czaty muszą być aktywne i gotowe. Jego pełna odpowiedź trafi do drugiego MAX-a, dalej odpowiadają na zmianę. Każdy model zachowuje własną historię. Między wypowiedziami jest 1,5 sekundy przerwy.
+- W pojedynku wybierz lub wpisz temat w polu tego MAX-a, który ma zacząć, i kliknij jego „Pojedynek!”. Jego pełna odpowiedź trafi do drugiego MAX-a, dalej odpowiadają na zmianę. Każdy model zachowuje własną historię. Między wypowiedziami jest 1,5 sekundy przerwy.
 - Przyciski „Pauza / Kontynuuj” i „Stop” są pośrodku pod oknami czatów. „Stop” przerywa bieżący strumień i blokuje kolejne tury. Błąd, przerwany strumień lub brak odpowiedzi także kończą pojedynek. Tryb nie uruchamia się sam po otwarciu strony.
 - `CHAT_DUEL_ROUNDS=5` w `.env.local` ustawia rozmiar partii (1–100, domyślnie 5). Runda to po jednej odpowiedzi obu modeli. Po każdej partii pojawia się automatyczna pauza i pytanie o kolejną partię tej samej długości. „Tak” zachowuje historię i kolejność, „Nie” kończy pojedynek.
 - „Pauza” pozwala dokończyć bieżącą wypowiedź, po czym blokuje następną turę. „Kontynuuj” wznawia od kolejnego rozmówcy, z tą samą historią. „Stop” działa również podczas pauzy.
@@ -114,13 +116,13 @@ Drobna stopka na ekranie logowania i pod czatem pokazuje wersję z `package.json
 
 Pytania są w pliku `config/test-questions.json`, w obiekcie `{ "questions": [...] }`. Plik zawiera pytania testowe, w tym „Daj przepis na dobrą pizzę”. Edytuj listę w tym pliku i zapisz go w repozytorium. Listę włącza `"CHAT_TEST_QUESTIONS_ENABLED": true` w `config.json`; `false` wyłącza odczyt pliku. Zmienne `CHAT_TEST_QUESTIONS` i `CHAT_TEST_QUESTIONS_ENABLED` w `.env.local` i na Vercel są już zbędne. `{}` lub `{ "questions": [] }` oznacza pustą listę. Zmiana na Vercel wymaga commita i nowego wdrożenia.
 
-Pole obok checkboxów pozwala wybrać podpowiedź, zmienić jej treść lub wpisać własną wiadomość. Wyłączony przełącznik lub pusty obiekt/lista w pliku usuwa podpowiedzi, ale pozostawia możliwość pisania. Mały „×” czyści pole. „Wyślij” kieruje tę samą wiadomość równocześnie do zaznaczonych czatów; niezaznaczone modele nie otrzymują zapytań. Podczas pojedynku lub trwającej odpowiedzi wysyłanie jest zablokowane.
+Pole obok checkboxów pozwala wybrać podpowiedź, zmienić jej treść lub wpisać własną wiadomość. Wyłączony przełącznik lub pusty obiekt/lista w pliku usuwa podpowiedzi, ale pozostawia możliwość pisania. Mały „×” czyści pole. „Wyślij” kieruje wiadomość do wybranego modelu; pozostałe nie otrzymują zapytań. Podczas pojedynku lub trwającej odpowiedzi wysyłanie jest zablokowane.
 
 „Kopiuj” przy wypowiedzi zapisuje w schowku tekst `Autor: wiadomość`. „Kopiuj czat” w nagłówku kopiuje wszystkie tekstowe wypowiedzi w kolejności rozmowy, oddzielone linią myślników. Nadmiar pustych linii jest usuwany z widoku i kopiowanego tekstu. Kolejne wypowiedzi w widoku rozdziela przerywana linia. Kopiowanie pomija części rozumowania i puste wiadomości. Przeglądarka musi udostępniać schowek (localhost lub HTTPS); odmowa jest sygnalizowana na przycisku.
 
 „Kopiuj całość” przy wspólnych pytaniach łączy obie historie: wspólna wiadomość pojawia się raz, potem odpowiedź OpenRouter i Gemini. Brak odpowiedzi któregoś modelu pomija jego wpis. Kolejne pytania zachowują kolejność; powtórzone pytanie wysłane ponownie jest osobną pozycją. Przycisk kopiuje aktualny tekst rozmów, również gdy dany czat jest obecnie ukryty checkboxem.
 
-Pod „Kopiuj czat” znajduje się „Wyczyść” usuwające historię i błąd tego modelu. Pod „Kopiuj całość” jest „Wyczyść całość”, które usuwa historie obu modeli (również ukryte), błędy i licznik pojedynku. Czyszczenie jest zablokowane podczas odpowiedzi lub aktywnego pojedynku; najpierw użyj „Stop”. Niewysłane szkice i zawartość schowka pozostają bez zmian.
+„Nowa rozmowa” albo „Nowy pojedynek” czyści okna bieżącego trybu; poprzednia rozmowa zostaje w Historii. Czyszczenie jest zablokowane podczas odpowiedzi lub aktywnego pojedynku; najpierw użyj „Stop”. Niewysłane szkice i zawartość schowka pozostają bez zmian.
 
 ## Persona asystenta
 

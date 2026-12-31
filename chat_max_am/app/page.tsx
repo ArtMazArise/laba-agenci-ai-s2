@@ -18,11 +18,12 @@ async function loadMemory(owner: Owner, params: { rozmowa?: string | string[]; n
   const asked = Number(params.rozmowa);
   let missing = false;
   try {
-    const [profile, id] = await Promise.all([loadProfile(owner), params.nowa ? null : isConversationId(asked) ? asked : latestConversationId(owner)]);
+    const [profile, latest] = await Promise.all([loadProfile(owner), latestConversationId(owner)]);
+    const id = params.nowa ? null : isConversationId(asked) ? asked : latest;
     const conversation = id ? await loadConversation(owner, id) : null;
     // Własna rozmowa bez wiadomości jest w porządku. Cudza wygląda jak nieistniejąca.
     missing = !!id && !conversation && !await ownsConversation(owner, id);
-    if (!missing) return { name: profile.name, started: Object.keys(profile.preferences).length > 0, conversation, problem: false };
+    if (!missing) return { name: profile.name, started: latest !== null || Object.keys(profile.preferences).length > 0, conversation, problem: false };
   } catch { return { name: "", started: true, conversation: null, problem: true }; }
   if (missing) notFound();
 }

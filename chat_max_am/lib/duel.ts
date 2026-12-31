@@ -1,3 +1,12 @@
+/** Teksty tur są też znakiem, po którym rozpoznajemy zapisany pojedynek. */
+export const duelPrefix = "Rozpocznij żartobliwy, mroczny pojedynek na temat: ";
+export const duelReplyPattern = /^Twój rozmówca MAX (.+?) powiedział:\n+([\s\S]*?)\n+Twoja riposta\?$/;
+/** Wiadomość tury w postaci dla człowieka: sam temat albo sama wypowiedź rozmówcy. */
+export function duelTurn(text: string): { author?: string; text: string } {
+  const reply = text.match(duelReplyPattern);
+  return reply ? { author: reply[1], text: reply[2] } : { text: text.startsWith(duelPrefix) ? text.slice(duelPrefix.length) : text };
+}
+
 type Responder = (text: string) => Promise<string | null>;
 
 export function getDuelBatchSize(value?: string | number) {
@@ -55,7 +64,7 @@ export async function runDuel({ initialPrompt, responders, names, signal, onTurn
   pause?: (signal: AbortSignal) => Promise<void>;
   waitForResume?: (signal: AbortSignal) => Promise<void>;
 }) {
-  let prompt = `Rozpocznij żartobliwy, mroczny pojedynek na temat: ${initialPrompt}`;
+  let prompt = `${duelPrefix}${initialPrompt}`;
   let turn = 0;
   const turnsPerBatch = getDuelBatchSize(roundsPerBatch) * 2;
   while (!signal.aborted) {

@@ -10,8 +10,8 @@ Obsługiwane pola:
 | --- | --- |
 | `GLM_MODEL`, `GEMINI_MODEL`, `GPT_MODEL`, `CLAUDE_MODEL` | tekst |
 | `GLM_ENABLED`, `GEMINI_ENABLED`, `GPT_ENABLED`, `CLAUDE_ENABLED` | boolean `true`/`false` |
-| `CHAT_MAX_ACTIVE` | liczba 1–4 (większa działa jak 4); ile czatów naraz |
-| `CHAT_MAX_ACTIVE_PHONE` | liczba 1–4; ile czatów naraz na telefonie, nie więcej niż `CHAT_MAX_ACTIVE` |
+| `CHAT_MAX_ACTIVE` | liczba 1–4 (większa działa jak 4); ile modeli naraz w analizie i generatorze |
+| `CHAT_MAX_ACTIVE_PHONE` | liczba 1–4; to samo na telefonie, nie więcej niż `CHAT_MAX_ACTIVE` |
 | `CHAT_DUEL_ROUNDS` | liczba całkowita 1–100 |
 | `CHAT_TEST_QUESTIONS_ENABLED` | boolean `true`/`false` |
 

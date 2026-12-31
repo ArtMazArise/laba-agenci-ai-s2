@@ -15,12 +15,12 @@ const { parseSavedView, keepsSelection } = (await load('../lib/saved-view.ts', {
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 test('zapisany widok wraca bez zmian, także z pustym wyborem czatów', () => {
-  for (const view of [{ chats: ['anthropic', 'openrouter'], conversation: 5, mode: 'analysis', height: 800, steps: 3 }, { chats: [], conversation: null, mode: 'chat', height: 600, steps: null }])
+  for (const view of [{ chat: 'openai', duel: ['google', 'openai'], chats: ['anthropic', 'openrouter'], conversation: 5, mode: 'duel', height: 800, steps: 3 }, { chat: null, duel: [], chats: [], conversation: null, mode: 'chat', height: 600, steps: null }])
     assert.deepEqual(plain(parseSavedView(JSON.stringify(view))), view);
 });
 test('uszkodzony zapis nie psuje ekranu', () => {
   for (const text of [null, '', '{', '[]', '{}']) assert.equal(parseSavedView(text), null);
-  assert.deepEqual(plain(parseSavedView('{"chats":["obcy","google","google"],"mode":"x","height":5,"steps":-1,"conversation":"a"}')), { chats: ['google'], conversation: null, mode: 'chat', height: 600, steps: null });
+  assert.deepEqual(plain(parseSavedView('{"chats":["obcy","google","google"],"mode":"x","height":5,"steps":-1,"conversation":"a"}')), { chat: null, duel: [], chats: ['google'], conversation: null, mode: 'chat', height: 600, steps: null });
 });
 test('inna rozmowa z Historii pokazuje własne czaty', () => {
   const saved = parseSavedView('{"chats":["google"],"conversation":5}');
