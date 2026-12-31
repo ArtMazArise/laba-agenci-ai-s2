@@ -6,3 +6,6 @@ v12.02
 - Po wylogowaniu widać stronę powitalną.
 - Numer wersji jest w stopce strony powitalnej.
 - Strona powitalna ma ikony i znak wybranego motywu, a na szerokim ekranie postacie po bokach.
+
+v12.03
+- Po zalogowaniu literówka w adresie prowadzi do czatu zamiast na „Nie znaleziono”.

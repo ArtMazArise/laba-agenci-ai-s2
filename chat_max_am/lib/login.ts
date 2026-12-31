@@ -2,12 +2,15 @@
 export const MIN_PASSWORD = 8;
 export const NEXT_COOKIE = "max-next";
 
-/** Adres powrotu tylko wewnątrz aplikacji; wszystko inne prowadzi do czatu. */
+/** Strony, na które wolno wrócić po zalogowaniu. Test pilnuje zgodności z katalogiem app. */
+const pages = new Set(["/", "/admin/dashboard", "/admin/security", "/admin/users", "/briefings", "/email-triage", "/history", "/misje", "/profile", "/rolka", "/upload"]);
+
+/** Adres powrotu tylko do istniejącej strony aplikacji; literówka i wszystko inne prowadzi do czatu. */
 export function safeNext(value: unknown): string {
   if (typeof value !== "string" || value.length > 500 || !value.startsWith("/") || /[\\\x00-\x20\x7f]/.test(value)) return "/";
   try {
     const base = "http://max.invalid", url = new URL(value, base);
-    if (url.origin !== base || url.pathname.startsWith("//") || /^\/(?:login|auth|api|_next)(?:\/|$)/.test(url.pathname)) return "/";
+    if (url.origin !== base || !pages.has(url.pathname)) return "/";
     return url.pathname + url.search;
   } catch { return "/"; }
 }

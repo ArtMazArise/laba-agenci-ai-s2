@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
 import ts from "typescript";
@@ -98,7 +98,11 @@ test("logowanie i rejestracja: komunikaty po polsku, złe dane nie docierają do
 test("adres powrotu prowadzi tylko do stron aplikacji", async () => {
   const { safeNext, publicOrigin } = (await setup()).rules;
   for (const good of ["/upload", "/?rozmowa=7", "/history"]) assert.equal(safeNext(good), good);
-  for (const bad of ["https://evil.example", "//evil.example", "/\\evil.example", "/\t/evil.example", "/x/..//evil.example", "/login", "/auth/callback?code=1", "/api/history", "javascript:alert(1)", "", null, ["/upload"]]) assert.equal(safeNext(bad), "/", String(bad));
+  for (const bad of ["https://evil.example", "//evil.example", "/\\evil.example", "/\t/evil.example", "/x/..//evil.example", "/login", "/logn", "/history/x", "/auth/callback?code=1", "/api/history", "javascript:alert(1)", "", null, ["/upload"]]) assert.equal(safeNext(bad), "/", String(bad));
+  const files = await readdir(new URL("../app", import.meta.url), { recursive: true });
+  const pages = files.filter((file) => file.endsWith("/page.tsx")).map((file) => `/${file.slice(0, -9)}`).filter((path) => path !== "/login");
+  assert.ok(pages.length > 5);
+  for (const path of pages) assert.equal(safeNext(path), path);
   assert.equal(publicOrigin(new Request("http://internal:3000/x", { headers: { host: "max.example", "x-forwarded-proto": "https" } })), "https://max.example");
   assert.equal(publicOrigin(new Request("http://0.0.0.0:3000/x", { headers: { host: "localhost:3000" } })), "http://localhost:3000");
 });
