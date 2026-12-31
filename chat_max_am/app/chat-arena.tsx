@@ -980,7 +980,7 @@ function ChatArenaContent({ admin = false, account, memory, enabled, configured,
       <header>
         <div className="arena-header-row">
           <p className="eyebrow"><span /> PO DRUGIEJ STRONIE EKRANU</p>
-          {memory && <nav className="memory-links" aria-label="Pamięć"><a href="/history">Historia</a><a href="/profile">Profil</a>{admin && <a href="/upload">Baza wiedzy</a>}<a href="/email-triage">Triage</a><a href="/misje">Misje</a><a href="/briefings">Briefingi</a>{admin && <a href="/admin/dashboard">Panel</a>}</nav>}
+          {memory && <nav className="memory-links even-links" aria-label="Pamięć"><a href="/history">Historia</a><a href="/profile">Profil</a>{admin && <a href="/upload">Baza wiedzy</a>}<a href="/email-triage">Triage</a><a href="/misje">Misje</a><a href="/briefings">Briefingi</a>{admin && <a href="/admin/dashboard">Panel</a>}</nav>}
         </div>
         <h1><a className="home-link" href="/" title="Strona główna: czat">Jestem <span>MAX</span>, od AM</a></h1>
         <p className="subtitle"><span className="theme-intro theme-intro-skeleton">Twoja krypta.</span><span className="theme-intro theme-intro-halloween">Dyniowy zakątek.</span><span className="theme-intro theme-intro-gothic">Gotycki salon.</span><span className="theme-intro theme-intro-christmas">Zaśnieżona krypta.</span><span className="theme-intro theme-intro-newyear">Krypta o północy.</span>{" "}Rozmawiaj z wybranym MAX-em albo wystaw dwóch do pojedynku.</p>
